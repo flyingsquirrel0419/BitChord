@@ -50,13 +50,13 @@ extension PlaybackController {
         }
         var entries = canonicalEntries
         var index = index
-        if shuffleStart, useShuffle, !automixSequencingEnabled {
+        if shuffleStart, useShuffle {
             entries = PlaybackQueuePolicy.startingWith(entries, seed: Int.random(in: entries.indices))
             index = 0
         }
         let ordered = PlaybackQueuePolicy.orderList(
-            entries, after: index, automix: automixSequencingEnabled,
-            shuffle: useShuffle, scores: tasteScores(entries)
+            entries, after: index, automix: automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true),
+            shuffle: useShuffle, scores: useShuffle ? [] : tasteScores(entries)
         )
         contextContinuationTask?.cancel()
         contextContinuationTask = nil
@@ -109,7 +109,7 @@ extension PlaybackController {
     }
 
     var automixSequencingEnabled: Bool {
-        automixEnabled && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true)
+        automixEnabled && !shuffleEnabled && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true)
     }
 
     func isPlaybackContextActive(_ contextID: String) -> Bool {

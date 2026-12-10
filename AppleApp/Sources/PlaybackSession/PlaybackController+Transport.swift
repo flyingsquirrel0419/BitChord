@@ -381,7 +381,7 @@ extension PlaybackController {
     func applyListOrder() {
         queue = PlaybackQueuePolicy.orderList(
             queue, after: playingIndex, automix: automixSequencingEnabled,
-            shuffle: shuffleEnabled, scores: tasteScores(queue)
+            shuffle: shuffleEnabled, scores: shuffleEnabled ? [] : tasteScores(queue)
         )
         queueEditRevision &+= 1
         persistSession()

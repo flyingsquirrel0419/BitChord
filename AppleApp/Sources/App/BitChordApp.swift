@@ -1,6 +1,7 @@
 import SwiftUI
 import Observation
 import BitChordShared
+import UserNotifications
 
 @main
 struct BitChordApp: App {
@@ -99,6 +100,13 @@ struct BitChordApp: App {
                         return
                     }
                     #endif
+                    Task {
+                        let center = UNUserNotificationCenter.current()
+                        let settings = await center.notificationSettings()
+                        if settings.authorizationStatus == .notDetermined {
+                            _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+                        }
+                    }
                     #if os(macOS)
                     MacAppDelegate.controller = controller
                     #endif

@@ -172,10 +172,10 @@ struct UpNextPane: View {
                     .onChange(of: controller.playingIndex) { _, _ in
                         if hasScrolledOnce {
                             withAnimation {
-                                proxy.scrollTo(showQueueHistory ? "nowPlaying" : "queueTop", anchor: .top)
+                                proxy.scrollTo("nowPlaying", anchor: .top)
                             }
                         } else {
-                            proxy.scrollTo(showQueueHistory ? "nowPlaying" : "queueTop", anchor: .top)
+                            proxy.scrollTo("nowPlaying", anchor: .top)
                             hasScrolledOnce = true
                         }
                     }

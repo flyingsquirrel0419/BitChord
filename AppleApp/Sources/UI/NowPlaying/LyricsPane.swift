@@ -23,7 +23,7 @@ struct LyricsPane: View {
     /// so the list itself redraws once per line rather than once per frame.
     var clock: LyricsClock
     /// The sung line's type size; the Mac inspector column asks for less.
-    var fontSize: CGFloat = 34
+    var fontSize: CGFloat = 26
     var hasTrack: Bool
     var sourceLabel: String? = nil
     var alignmentInProgress: Bool = false

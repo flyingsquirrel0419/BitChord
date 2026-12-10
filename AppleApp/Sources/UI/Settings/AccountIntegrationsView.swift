@@ -21,6 +21,8 @@ struct AccountIntegrationsView: View {
     @State private var lastFmNowPlaying = PlatformSettings.shared.getBoolean(key: "lastfm_nowplaying", default: true)
     @State private var lastFmKey = PlatformSettings.shared.getSecret(key: "lastfm_api_key") ?? ""
     @State private var lastFmSecret = PlatformSettings.shared.getSecret(key: "lastfm_secret") ?? ""
+    @State private var lastFmPendingToken: String?
+    @State private var lastFmMessage: String?
     @State private var listenToken = PlatformSettings.shared.getSecret(key: "listenbrainz_token") ?? ""
     @State private var listenEnabled = PlatformSettings.shared.getBoolean(key: "listenbrainz_enabled", default: false)
     @State private var discordToken = PlatformSettings.shared.getSecret(key: "discord_token") ?? ""
@@ -270,8 +272,12 @@ struct AccountIntegrationsView: View {
                         AppSettings.shared.setLastFmUsername(value: "")
                     }
                 } else {
-                    Button("Authorise Last.fm") { controller.authoriseLastFm() }
+                    Button("Authorise Last.fm") { beginLastFmAuthorisation() }
+                    if lastFmPendingToken != nil {
+                        Button("Complete Last.fm sign in") { completeLastFmAuthorisation() }
+                    }
                 }
+                if let lastFmMessage { Text(lastFmMessage).font(.footnote) }
                 TextField("API key", text: $lastFmKey)
                 SecureField("Shared secret", text: $lastFmSecret)
             } footer: {
@@ -326,6 +332,49 @@ struct AccountIntegrationsView: View {
         }
     }
 
+    private func beginLastFmAuthorisation() {
+        lastFmPendingToken = nil
+        lastFmMessage = nil
+        ScrobbleBridge.shared.lastFmAuthUrl(callback: AuthAdapter { ok, message in
+            DispatchQueue.main.async {
+                guard ok, let message else {
+                    lastFmMessage = message ?? "Could not contact Last.fm."
+                    return
+                }
+                let parts = message.split(separator: "\n", maxSplits: 1).map(String.init)
+                guard parts.count == 2, let url = URL(string: parts[0]) else {
+                    lastFmMessage = "Last.fm returned an invalid authorisation link."
+                    return
+                }
+                lastFmPendingToken = parts[1]
+                lastFmMessage = "Approve access in your browser, then complete sign in here."
+                #if os(macOS)
+                NSWorkspace.shared.open(url)
+                #else
+                UIApplication.shared.open(url)
+                #endif
+            }
+        })
+    }
+
+    private func completeLastFmAuthorisation() {
+        guard let token = lastFmPendingToken else { return }
+        ScrobbleBridge.shared.lastFmComplete(token: token, callback: AuthAdapter { ok, message in
+            DispatchQueue.main.async {
+                guard ok else {
+                    lastFmMessage = message ?? "Could not complete Last.fm sign in."
+                    return
+                }
+                lastFmUser = message ?? ""
+                lastFmSession = PlatformSettings.shared.getSecret(key: "lastfm_session") ?? ""
+                lastFmEnabled = true
+                AppSettings.shared.setLastFmEnabled(value: true)
+                lastFmPendingToken = nil
+                lastFmMessage = nil
+            }
+        })
+    }
+
     private var discordSubtitle: String {
         if discordToken.isEmpty { return "Tap to connect" }
         if !discordRpc { return "Connected, presence off" }
@@ -367,7 +416,6 @@ private struct AccountScrobblePersist: ViewModifier {
         content
             .onChange(of: lastFmEnabled) { _, value in
                 AppSettings.shared.setLastFmEnabled(value: value)
-                if value { controller.authoriseLastFm() }
             }
             .onChange(of: lastFmScrobble) { _, value in AppSettings.shared.setLastFmScrobble(value: value) }
             .onChange(of: lastFmNowPlaying) { _, value in AppSettings.shared.setLastFmNowPlaying(value: value) }

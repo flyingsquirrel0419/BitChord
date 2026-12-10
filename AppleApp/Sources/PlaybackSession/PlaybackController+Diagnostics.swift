@@ -484,7 +484,7 @@ extension PlaybackController {
         play(list, at: 1, context: "Automix list", contextID: "automix-list", shuffleRequested: true)
         checks["automix_row_keeps_selected_and_prefix"] = current?.id == second.id && playingIndex == 1 && queue[0].id == entry.id
         play(list, context: "Automix hero", contextID: "automix-hero", shuffleRequested: true, shuffleStart: true)
-        checks["automix_overrides_shuffle_seed"] = current?.id == entry.id && playingIndex == 0
+        checks["shuffle_hero_with_automix_keeps_all_tracks"] = Set(queue.map(\.id)) == Set(list.map(\.id)) && playingIndex == 0 && current?.id == queue.first?.id
         setAutomixEnabled(false)
         play(list, context: "Shuffle list", contextID: "shuffle-list", shuffleRequested: true, shuffleStart: true)
         checks["shuffle_hero_keeps_all_tracks"] = Set(queue.map(\.id)) == Set(list.map(\.id)) && playingIndex == 0

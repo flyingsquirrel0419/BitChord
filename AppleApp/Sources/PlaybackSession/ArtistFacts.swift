@@ -33,7 +33,7 @@ actor ArtistFacts {
 
     nonisolated static var genresEnabled: Bool {
         PlatformSettings.shared.getBoolean(key: "replay_genres", default: true)
-            && !PlatformSettings.shared.getString(key: "lastfm_api_key", default: "").isEmpty
+            && !(PlatformSettings.shared.getSecret(key: "lastfm_api_key") ?? "").isEmpty
     }
 
     func genresFor(_ artist: String) -> [String] {
@@ -54,7 +54,7 @@ actor ArtistFacts {
     }
 
     private func fetch(_ name: String) async {
-        let apiKey = PlatformSettings.shared.getString(key: "lastfm_api_key", default: "")
+        let apiKey = PlatformSettings.shared.getSecret(key: "lastfm_api_key") ?? ""
         guard !apiKey.isEmpty,
               var comps = URLComponents(string: "https://ws.audioscrobbler.com/2.0/") else { return }
         comps.queryItems = [

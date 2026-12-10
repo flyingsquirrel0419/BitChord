@@ -18,7 +18,7 @@ object ScrobbleBridge {
 
     fun lastFmAuthUrl(callback: AuthCallback) {
         scope.launch {
-            val token = LastFM.getToken()
+            val token = runCatching { LastFM.getToken() }.getOrNull()
             if (token == null) {
                 callback.onResult(false, "Need a Last.fm API key and secret in Settings.")
             } else {
@@ -29,7 +29,7 @@ object ScrobbleBridge {
 
     fun lastFmComplete(token: String, callback: AuthCallback) {
         scope.launch {
-            val session = LastFM.getSession(token)
+            val session = runCatching { LastFM.getSession(token) }.getOrNull()
             if (session == null) {
                 callback.onResult(false, "Last.fm didn't return a session. Authorise the token first.")
             } else {
