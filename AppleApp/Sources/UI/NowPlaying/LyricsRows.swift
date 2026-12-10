@@ -356,11 +356,6 @@ struct LyricSweepRenderer: TextRenderer {
     var ms: Int64
     var glow: Bool
 
-    var displayPadding: EdgeInsets {
-        let room = LyricStyle.glowRadius * 2
-        return EdgeInsets(top: room, leading: room, bottom: room, trailing: room)
-    }
-
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
         for line in layout {
             for run in line {
@@ -523,6 +518,7 @@ struct LyricRowView: View, Equatable {
         .foregroundStyle(.white)
         .multilineTextAlignment(row.secondVoice ? .trailing : .leading)
         .lineSpacing(size * 0.06)
+        .frame(maxWidth: .infinity, alignment: row.secondVoice ? .trailing : .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 }

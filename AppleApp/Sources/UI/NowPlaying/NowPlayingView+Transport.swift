@@ -7,8 +7,22 @@ import CoreImage.CIFilterBuiltins
 #if os(iOS)
 import UIKit
 import AVFAudio
+import MediaPlayer
 #else
 import AppKit
+#endif
+
+#if os(iOS)
+private struct SystemVolumeSlider: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let view = MPVolumeView(frame: .zero)
+        view.showsRouteButton = false
+        view.tintColor = .white
+        return view
+    }
+
+    func updateUIView(_ view: MPVolumeView, context: Context) {}
+}
 #endif
 
 // Position, volume and transport controls, the More menu, and nerd stats.
@@ -73,6 +87,18 @@ extension NowPlayingView {
     /// `hugsGlyphs` pins the speakers to the row's outer edges, so its ends are
     /// the speakers' own rather than their 16pt frames'.
     func volumeRow(hugsGlyphs: Bool) -> some View {
+        #if os(iOS)
+        HStack(spacing: 10) {
+            Image(systemName: "speaker.fill")
+                .scaledFont(size: 12, weight: .semibold)
+                .foregroundStyle(.white.opacity(0.7))
+            SystemVolumeSlider()
+                .frame(height: 30)
+            Image(systemName: "speaker.wave.3.fill")
+                .scaledFont(size: 12, weight: .semibold)
+                .foregroundStyle(.white.opacity(0.7))
+        }
+        #else
         HStack(spacing: 10) {
             Image(systemName: controller.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
                 .scaledFont(size: 12, weight: .semibold)
@@ -124,6 +150,7 @@ extension NowPlayingView {
             default: break
             }
         }
+        #endif
     }
 
     /// Music's order: shuffle · previous · play-in-circle · next · repeat.

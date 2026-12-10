@@ -422,7 +422,11 @@ extension PlaybackController {
         duration = current?.durationSeconds ?? 0
         repeatMode = snap.repeatMode
         shuffleEnabled = snap.shuffleEnabled
+        #if os(iOS)
+        volume = 1.0
+        #else
         volume = snap.volume
+        #endif
         repeatAllStash = []
         repeatAllStashSeed = nil
         rememberRestoredStart(snap.position, of: current?.id)

@@ -485,6 +485,11 @@ object Innertube {
             params?.let { put("params", it) }
         }
 
+    /** Retry public pages without account-specific context when a session rejects them. */
+    suspend fun browsePublic(browseId: String): JsonObject = postMusic("browse", anonymous = true) {
+        put("browseId", browseId)
+    }
+
     /**
      * The next page of a paged browse response — playlists come back roughly
      * 100 rows at a time. The token is sent in the body and as query
@@ -1013,7 +1018,7 @@ object Innertube {
         Http.postJson(request.url, request.body, request.headers, request.query, timeoutMillis = PLAYER_TIMEOUT_MS)
     }
 
-    private val PERSONAL_BROWSE = setOf("FEmusic_history", "FEmusic_liked_videos", "FEmusic_liked_playlists",
+    private val PERSONAL_BROWSE = setOf("VLLM", "FEmusic_history", "FEmusic_liked_videos", "FEmusic_liked_playlists",
         "FEmusic_liked_albums", "FEmusic_library_corpus_track_artists", "FEmusic_library_corpus_artists", "FEmusic_library_non_music_audio_list")
 
     private val SAFE_MUSIC_READS = setOf("browse", "search", "music/get_search_suggestions", "account/account_menu", "next", "player", "get_transcript")
@@ -1027,9 +1032,12 @@ object Innertube {
         bodyExtras: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         val generation = sessionGeneration
-        ensureSessionScope()
+        if (!anonymous) ensureSessionScope()
         checkSession(generation)
-        val session = requestSession()
+        val session = if (anonymous) {
+            val state = sessionState.load()
+            RequestSession(state.generation, null, null, null, null, state.visitor, WEB_REMIX_VERSION)
+        } else requestSession()
         val clientVersion = session.clientVersion
         val safeRead = endpoint in SAFE_MUSIC_READS
         if ((!safeRead || requireIdentity) && session.cookie == null) throw NotSignedInException()

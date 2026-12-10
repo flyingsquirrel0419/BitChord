@@ -7,6 +7,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 
 /**
@@ -68,8 +69,19 @@ object DetailBridge {
         bridgeScope.launch {
             try {
                 Innertube.checkSession(generation)
-                val response = Innertube.browse(browseId)
-                val artistPage = InnertubeParser.parseArtistPage(response)
+                val response = try {
+                    Innertube.browse(browseId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    Innertube.checkSession(generation)
+                    Innertube.browsePublic(browseId)
+                }
+                var artistPage = InnertubeParser.parseArtistPage(response)
+                if (artistPage.name.isNullOrBlank() && artistPage.songs.isEmpty() && artistPage.sections.isEmpty()) {
+                    Innertube.checkSession(generation)
+                    artistPage = InnertubeParser.parseArtistPage(Innertube.browsePublic(browseId))
+                }
                 val page = DetailPage(
                     browseId = browseId,
                     title = artistPage.name ?: "",

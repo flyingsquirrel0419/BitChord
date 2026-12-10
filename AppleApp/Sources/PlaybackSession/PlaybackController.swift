@@ -193,7 +193,7 @@ final class PlaybackController {
 
     /// Where the volume slider sits, 0…1 — a position, not an amplitude. See
     /// `outputGain(forVolume:)` for what the output is multiplied by.
-    var volume: Double = 0.9 {
+    var volume: Double = 1.0 {
         didSet { applyOutputGain() }
     }
 

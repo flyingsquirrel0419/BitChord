@@ -222,10 +222,12 @@ object LibraryActionsBridge {
                 Innertube.checkSession(generation)
                 val menu = InnertubeParser.parseSongMenu(Innertube.next(videoId), videoId)
                     ?: SongMenu()
-                menu.likeStatus?.let {
-                    runCatching { LikeState.set(videoId, LikeStatus.valueOf(it)) }
-                }
                 Innertube.checkSession(generation)
+                menu.likeStatus?.let {
+                    if (LikeState.get(videoId) == null) {
+                        runCatching { LikeState.set(videoId, LikeStatus.valueOf(it)) }
+                    }
+                }
                 callback.onResult(json.encodeToString(SongMenu.serializer(), menu), null)
             } catch (e: Throwable) {
                 callback.onResult(null, e.message ?: e.toString())

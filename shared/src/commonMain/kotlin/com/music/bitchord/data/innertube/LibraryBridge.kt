@@ -56,11 +56,20 @@ object LibraryBridge {
                     )
                     return@launch
                 }
-                val songs = InnertubeParser.collectSongsDeep(Innertube.browse(LIBRARY_SONGS))
-                    .distinctBy { it.videoId }
+                val songs = linkedMapOf<String, Song>()
+                var page = Innertube.browse(LIBRARY_SONGS)
+                val seenTokens = mutableSetOf<String>()
+                for (attempt in 0 until 50) {
+                    Innertube.checkSession(generation)
+                    InnertubeParser.collectSongsDeep(page).forEach { song -> songs.getOrPut(song.videoId) { song } }
+                    val token = InnertubeParser.continuationToken(page) ?: break
+                    if (!seenTokens.add(token)) break
+                    if (attempt == 49) break
+                    page = Innertube.browseContinuation(token)
+                }
                 Innertube.checkSession(generation)
-                com.music.bitchord.data.LikeState.seedLiked(songs.map { it.videoId }.toSet())
-                callback.onResult(json.encodeToString(ListSerializer(Song.serializer()), songs), null)
+                com.music.bitchord.data.LikeState.seedLiked(songs.keys)
+                callback.onResult(json.encodeToString(ListSerializer(Song.serializer()), songs.values.toList()), null)
             } catch (e: Throwable) {
                 callback.onResult(null, e.message ?: e.toString())
             }

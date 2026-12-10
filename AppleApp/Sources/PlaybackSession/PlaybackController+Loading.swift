@@ -78,12 +78,16 @@ extension PlaybackController {
         playingIndex = index
         current = entry
         if let videoId = entry.videoId, AuthStore.cookie != nil, LibraryActions.cachedLike(videoId).isEmpty {
-            let ratingEpoch = LikeStore.shared.epoch
             Task { @MainActor [weak self] in
-                guard let menu = await LibraryActions.songMenu(videoId: videoId),
-                      let status = menu.likeStatus,
-                      self?.current?.videoId == videoId,
-                      LikeStore.shared.epoch == ratingEpoch else { return }
+                let generation = PageSession.generation()
+                let menu = await LibraryActions.songMenu(videoId: videoId)
+                var status = menu?.likeStatus
+                if status == nil, let songs = try? await InnertubeFeed.shared.librarySongs() {
+                    if songs.contains(where: { $0.videoId == videoId }) { status = "LIKE" }
+                }
+                guard let status, self?.current?.videoId == videoId,
+                      generation == PageSession.generation(),
+                      LibraryActions.cachedLike(videoId).isEmpty || LibraryActions.cachedLike(videoId) == status else { return }
                 LikeStore.shared.set(videoId, status)
             }
         }

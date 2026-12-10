@@ -835,6 +835,9 @@ object InnertubeParser {
     fun parseSongMenu(root: JsonElement, videoId: String): SongMenu? {
         val row = collectRenderers(root, "playlistPanelVideoRenderer")
             .firstOrNull { it.s("videoId") == videoId }
+            ?: collectRenderers(root, "musicResponsiveListItemRenderer")
+                .firstOrNull { it.o("playlistItemData").s("videoId") == videoId }
+            ?: collectRenderers(root, "musicPlayerBarRenderer").firstOrNull()
             ?: return null
         val likeStatus = when (
             collectRenderers(row, "likeButtonRenderer").firstOrNull().s("likeStatus")
