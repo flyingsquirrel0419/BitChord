@@ -1360,11 +1360,6 @@ struct DetailView: View {
                 let result = try await InnertubeDetail.shared.browseArtist(browseId: browseId, force: force)
                 guard generation == PageSession.generation(), pageRequestID == request, !Task.isCancelled else { return }
                 page = result
-                if page?.songs.isEmpty == true {
-                    let result = try await InnertubeDetail.shared.browse(browseId: browseId, force: force)
-                guard generation == PageSession.generation(), pageRequestID == request, !Task.isCancelled else { return }
-                page = result
-                }
             } else {
                 let result = try await InnertubeDetail.shared.browse(browseId: browseId, force: force)
                 guard generation == PageSession.generation(), pageRequestID == request, !Task.isCancelled else { return }

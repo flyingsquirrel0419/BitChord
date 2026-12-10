@@ -561,14 +561,21 @@ object InnertubeParser {
      * are credited to the artist by the page they sit on.
      */
     fun parseArtistPage(response: JsonObject): ArtistPage {
-        val sections = response.o("contents")
-            .o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
-            .o("tabRenderer").o("content").o("sectionListRenderer").a("contents")
-            .orEmpty()
+        val contents = response.o("contents")
+        val two = contents.o("twoColumnBrowseResultsRenderer")
+        val sections = listOf(
+            contents.o("singleColumnBrowseResultsRenderer").a("tabs")?.firstOrNull()
+                .o("tabRenderer").o("content").o("sectionListRenderer").a("contents"),
+            two.o("primaryContents").o("sectionListRenderer").a("contents"),
+            two.o("secondaryContents").o("sectionListRenderer").a("contents"),
+            two.a("tabs")?.firstOrNull()
+                .o("tabRenderer").o("content").o("sectionListRenderer").a("contents"),
+        ).filterNotNull().flatten()
 
         val songs = mutableListOf<Song>()
         val shelves = mutableListOf<HomeShelf>()
-        val header = response["header"]
+        val header = response["header"] ?: sequenceOf("musicImmersiveHeaderRenderer", "musicVisualHeaderRenderer")
+            .firstNotNullOfOrNull { key -> collectRenderers(response, key).firstOrNull()?.let { JsonObject(mapOf(key to it)) } }
         // "Top songs" rows are billed by the page they sit on: the subtitle
         // beside them counts plays where a search row names the artist.
         val credit = Credits(artistName = artistName(header))

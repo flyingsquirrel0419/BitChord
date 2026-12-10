@@ -3,23 +3,17 @@ import SwiftUI
 /// One line that crawls in place, only when it is too long for its width.
 ///
 /// Upstream's `MarqueeText`: idle text never moves. A line that would need an
-/// ellipsis is drawn twice with a gap between the copies and the pair slides
-/// left by exactly one copy plus the gap, so the copy chasing the first lands
-/// where the first started and the reset cannot be seen. A pass waits
-/// `startDelay`, crawls once at 26 points a second, then rests five seconds.
+/// ellipsis slides to its end and back, without showing a second copy. A pass
+/// waits `startDelay`, crawls at 26 points a second, then rests five seconds.
 /// The line fades out at its end while it overflows, and at its start while it
 /// is away from its resting place.
 ///
 /// A timeline marks only where each pass starts and ends; the crawl between is
-/// one linear animation. Recomputing the offset sixty times a second redrew the
-/// text (and its fade mask) on the CPU every frame: a long title held the main
-/// thread at about a third of a core for as long as it scrolled. Animated, the
-/// text is drawn once and only its position moves. The start fade is on for
-/// the pass and off at rest. The content is the same view in both copies, so a
-/// link in it answers a click on the name that is under the pointer.
+/// one linear animation per direction, avoiding per-frame CPU redraws. Links in
+/// the content remain tappable at their visible position.
 struct Marquee<Content: View>: View {
     var enabled = true
-    var startDelay: Double = 0
+    var startDelay: Double = 0.5
     var onOverflowChange: (Bool) -> Void = { _ in }
     @ViewBuilder var content: Content
 
@@ -27,14 +21,13 @@ struct Marquee<Content: View>: View {
     @State private var boxWidth: CGFloat = 0
     @State private var anchor = Date()
 
-    private static var gap: CGFloat { 48 }
     private static var speed: CGFloat { 26 }
     private static var rest: Double { 5 }
     private static var fade: CGFloat { 20 }
 
     private var overflowing: Bool { boxWidth > 0 && contentWidth > boxWidth + 0.5 }
     private var crawls: Bool { enabled && overflowing }
-    private var travel: CGFloat { contentWidth + Self.gap }
+    private var travel: CGFloat { max(0, contentWidth - boxWidth) }
     private var passDuration: Double { max(0.4, Double(travel / Self.speed)) }
 
     var body: some View {
@@ -48,21 +41,15 @@ struct Marquee<Content: View>: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { boxWidth = $0 }
             .overlay(alignment: .leading) {
                 TimelineView(MarqueeSchedule(
-                    anchor: anchor, startDelay: startDelay, pass: passDuration,
+                    anchor: anchor, startDelay: max(0.5, startDelay), pass: passDuration,
                     rest: Self.rest, paused: !crawls
                 )) { context in
-                    let left = crawls ? remainingPass(at: context.date) : nil
-                    HStack(spacing: Self.gap) {
-                        content.fixedSize()
-                        if crawls { content.fixedSize() }
-                    }
-                    .offset(x: left == nil ? 0 : -travel)
-                    // Out to the end over what is left of the pass; back to the
-                    // start at once, where the second copy stands in for the
-                    // first so the jump cannot be seen.
-                    .animation(left.map { .linear(duration: $0) }, value: left == nil)
+                    let phase = crawls ? phase(at: context.date) : (0, 0.0)
+                    content.fixedSize()
+                    .offset(x: phase.0 == 1 ? -travel : 0)
+                    .animation(phase.0 == 0 ? nil : .linear(duration: phase.1), value: phase.0)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    .mask(fadeMask(away: left != nil))
+                    .mask(fadeMask(away: phase.0 == 1))
                 }
             }
             .clipped()
@@ -73,16 +60,15 @@ struct Marquee<Content: View>: View {
             .onChange(of: contentWidth) { anchor = Date() }
     }
 
-    /// Seconds left in the pass under way at `date`, or nil during the start
-    /// delay and the rest.
-    private func remainingPass(at date: Date) -> Double? {
-        let elapsed = date.timeIntervalSince(anchor) - startDelay
-        guard elapsed >= 0 else { return nil }
-        let cycle = passDuration + Self.rest
+    /// Motion phase and seconds left in that phase.
+    private func phase(at date: Date) -> (Int, Double) {
+        let elapsed = date.timeIntervalSince(anchor) - max(0.5, startDelay)
+        guard elapsed >= 0 else { return (0, 0) }
+        let cycle = passDuration * 2 + Self.rest
         let within = elapsed.truncatingRemainder(dividingBy: cycle)
-        let left = passDuration - within
-        // A boundary entry can land a hair either side of the end.
-        return left > 0.05 ? left : nil
+        if within < passDuration { return (1, passDuration - within) }
+        if within < passDuration * 2 { return (2, passDuration * 2 - within) }
+        return (0, 0)
     }
 
     @ViewBuilder
@@ -120,7 +106,7 @@ private struct MarqueeSchedule: TimelineSchedule {
             }
         }
         let origin = anchor.addingTimeInterval(startDelay)
-        let cycle = pass + rest
+        let cycle = pass * 2 + rest
         var next: Date? = startDate
         return AnyIterator {
             guard let current = next else { return nil }
@@ -130,7 +116,8 @@ private struct MarqueeSchedule: TimelineSchedule {
             } else {
                 let within = elapsed.truncatingRemainder(dividingBy: cycle)
                 // Just past the boundary, so the entry reads as the new state.
-                next = current.addingTimeInterval((within < pass ? pass - within : cycle - within) + 0.001)
+                let boundary = within < pass ? pass : (within < pass * 2 ? pass * 2 : cycle)
+                next = current.addingTimeInterval(boundary - within + 0.001)
             }
             return current
         }
