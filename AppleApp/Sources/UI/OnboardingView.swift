@@ -64,8 +64,8 @@ struct OnboardingView: View {
                 .font(.largeTitle.weight(.bold))
                 .multilineTextAlignment(.center)
             VStack(alignment: .leading, spacing: 16) {
-                feature("dot.radiowaves.left.and.right", "Dolby Atmos and bit-perfect output",
-                        "Apple's spatial renderer, and untouched lossless to your DAC on a Mac.")
+                feature("dot.radiowaves.left.and.right", "Dolby Atmos and high-quality audio",
+                        "Enjoy immersive audio on supported devices.")
                 feature("shuffle", "Automix that DJs",
                         "Echo outs, loop rolls, cuts on the one — not just a crossfade.")
                 feature("quote.bubble", "Lyrics in time, word by word",

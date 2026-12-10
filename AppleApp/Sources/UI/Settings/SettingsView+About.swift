@@ -119,6 +119,7 @@ extension SettingsView {
                 isOn: $showQueueHistory
             )
         }
+        #if os(macOS)
         rows.row("Stop When Backgrounded", "background", "stop", "pause", "close", "quit") {
             SettingsToggleLine(
                 glyph: .video,
@@ -127,7 +128,6 @@ extension SettingsView {
                 isOn: $stopBackground
             )
         }
-        #if os(macOS)
         rows.row("Stop Music on Close", "close", "window", "quit", "pause", "stop") {
             SettingsToggleLine(
                 glyph: .video,
@@ -214,10 +214,10 @@ extension SettingsView {
         }
         buildUpdateRows(&rows)
         rows.row("GitHub", "github", "source", "code", "repository") {
-            Link("GitHub", destination: URL(string: "https://github.com/bagumamartin/BitChord")!)
+            Link("GitHub", destination: URL(string: "https://github.com/flyingsquirrel0419/BitChord")!)
         }
         rows.row("Developer", "developer", "author", "github") {
-            Link("Developer", destination: URL(string: "https://github.com/bagumamartin")!)
+            Link("Developer", destination: URL(string: "https://github.com/flyingsquirrel0419")!)
         }
         rows.row("Open-source licenses", "open source", "licenses", "license", "acknowledgements", "third party") {
             PushLink {

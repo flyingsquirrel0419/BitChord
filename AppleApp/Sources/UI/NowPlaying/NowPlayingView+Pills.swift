@@ -56,7 +56,7 @@ extension NowPlayingView {
             Spacer(minLength: 10)
             if auth.signedIn, current?.videoId != nil {
                 GlassCircleButton(
-                    system: controller.isLiked ? "star.fill" : "star",
+                    system: controller.isLiked ? "heart.fill" : "heart",
                     selected: controller.isLiked,
                     label: controller.isLiked ? "Remove from Liked" : "Like"
                 ) {

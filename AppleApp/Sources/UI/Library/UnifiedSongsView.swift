@@ -47,7 +47,7 @@ struct UnifiedSongsView: View {
             } else {
                 List {
                     if auth.signedIn {
-                        Section("Your Songs") {
+                        Section("Liked Songs") {
                             if songsLoading {
                                 SkeletonRows(count: 6)
                                     .listRowSeparator(.hidden)
@@ -173,6 +173,9 @@ struct UnifiedSongsView: View {
             }
         }
         .task(id: auth.sessionEpoch) { await loadSongs() }
+        .onReceive(NotificationCenter.default.publisher(for: .likedSongsChanged)) { _ in
+            Task { await loadSongs(force: true) }
+        }
     }
 
     private func loadSongs(force: Bool = false) async {

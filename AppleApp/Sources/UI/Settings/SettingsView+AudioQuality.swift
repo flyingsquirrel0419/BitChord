@@ -24,7 +24,7 @@ extension SettingsView {
                 }
             }
         } else {
-            for item in AudioSettingsItem.allCases where item != .sources {
+            for item in AudioSettingsItem.allCases where item != .sources && item.availableOnPlatform {
                 rows.row(item.title, keywords: item.keywords + [item.page.title]) {
                     audioLink(page: item == .technical ? .technical : item.page, focus: item == .technical ? nil : item)
                 }

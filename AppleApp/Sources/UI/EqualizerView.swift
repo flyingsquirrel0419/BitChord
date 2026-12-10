@@ -175,8 +175,9 @@ struct EqualizerView: View {
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(abs(bands[i]) < 0.05 ? Color.secondary : Color.accentColor)
                         Slider(value: $bands[i], in: -12...12, step: 0.5)
-                            .rotationEffect(.degrees(-90))
                             .frame(width: 120, height: 28)
+                            .rotationEffect(.degrees(-90))
+                            .frame(width: 28, height: 120)
                         Text(Self.labels[i]).font(.caption2).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity)

@@ -77,6 +77,16 @@ extension PlaybackController {
         let wasAudible = state == .playing || (state == .paused && engineLoadedId != nil)
         playingIndex = index
         current = entry
+        if let videoId = entry.videoId, AuthStore.cookie != nil, LibraryActions.cachedLike(videoId).isEmpty {
+            let ratingEpoch = LikeStore.shared.epoch
+            Task { @MainActor [weak self] in
+                guard let menu = await LibraryActions.songMenu(videoId: videoId),
+                      let status = menu.likeStatus,
+                      self?.current?.videoId == videoId,
+                      LikeStore.shared.epoch == ratingEpoch else { return }
+                LikeStore.shared.set(videoId, status)
+            }
+        }
         historyVideoID = youtubeVideoID(for: entry)
         let outgoingPosition = position
         position = startAt ?? 0

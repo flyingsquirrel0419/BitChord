@@ -27,7 +27,7 @@ struct AudioSettingsPageView: View {
         ScrollViewReader { proxy in
             Form {
                 Section {
-                    ForEach(AudioSettingsItem.allCases.filter { $0.page == page }) { item in
+                    ForEach(AudioSettingsItem.allCases.filter { $0.page == page && $0.availableOnPlatform }) { item in
                         itemView(item).id(item)
                     }
                 } header: {

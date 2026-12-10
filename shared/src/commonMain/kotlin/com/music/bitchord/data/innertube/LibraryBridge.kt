@@ -20,7 +20,7 @@ import kotlinx.serialization.json.Json
  */
 object LibraryBridge {
 
-    private const val LIBRARY_SONGS = "FEmusic_liked_videos"
+    private const val LIBRARY_SONGS = "VLLM"
 
     private val bridgeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val json = Json { ignoreUnknownKeys = true }
@@ -38,8 +38,7 @@ object LibraryBridge {
     }
 
     /**
-     * Songs explicitly added to the library (`FEmusic_liked_videos`) —
-     * distinct from Liked Music, which is a rating, not membership. Same
+     * The account's Liked Music playlist, shared with the player's like button. Same
      * `[Song]` JSON contract as the history bridge, decoded Apple-side into
      * `[YouTubeSong]`.
      */
@@ -60,6 +59,7 @@ object LibraryBridge {
                 val songs = InnertubeParser.collectSongsDeep(Innertube.browse(LIBRARY_SONGS))
                     .distinctBy { it.videoId }
                 Innertube.checkSession(generation)
+                com.music.bitchord.data.LikeState.seedLiked(songs.map { it.videoId }.toSet())
                 callback.onResult(json.encodeToString(ListSerializer(Song.serializer()), songs), null)
             } catch (e: Throwable) {
                 callback.onResult(null, e.message ?: e.toString())

@@ -469,6 +469,7 @@ struct LyricRowView: View, Equatable {
     let offsetMs: Int32
     let clock: LyricsClock
     let onTap: () -> Void
+    @ScaledMetric(relativeTo: .body) var scale: CGFloat = 1
 
     static func == (lhs: LyricRowView, rhs: LyricRowView) -> Bool {
         lhs.row.id == rhs.row.id && lhs.document == rhs.document && lhs.active == rhs.active &&
@@ -510,16 +511,15 @@ struct LyricRowView: View, Equatable {
         Group {
             if active, let swept {
                 TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !clock.playing)) { timeline in
-                    swept.textRenderer(LyricSweepRenderer(
+                    swept.font(.system(size: size * scale, weight: .heavy)).textRenderer(LyricSweepRenderer(
                         ms: clock.lyricMs(at: timeline.date, offsetMs: offsetMs),
                         glow: glow
                     ))
                 }
             } else {
-                Text(verbatim: plain)
+                Text(verbatim: plain).font(.system(size: size * scale, weight: .heavy))
             }
         }
-        .scaledFont(size: size, weight: .heavy, design: .default)
         .foregroundStyle(.white)
         .multilineTextAlignment(row.secondVoice ? .trailing : .leading)
         .lineSpacing(size * 0.06)

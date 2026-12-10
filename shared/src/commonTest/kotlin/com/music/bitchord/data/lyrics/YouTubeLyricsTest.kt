@@ -6,6 +6,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 
 /**
  * The two video-id sources, tested against the response shapes they parse.
@@ -16,6 +18,18 @@ import kotlin.test.assertTrue
  * traversal walks rather than following a path, and that walk is what these pin.
  */
 class YouTubeLyricsTest {
+
+    @Test fun `only a lyrics tab is used for lyrics`() {
+        val other = Json.parseToJsonElement("""{"title":"Related","endpoint":{"browseEndpoint":{"browseId":"other"}}}""") as JsonObject
+        val lyrics = Json.parseToJsonElement("""{"title":"가사","endpoint":{"browseEndpoint":{"browseId":"MPLYt_lyrics_1"}}}""") as JsonObject
+        assertNull(lyricsTabEndpoint(other))
+        assertNotNull(lyricsTabEndpoint(lyrics))
+    }
+
+    @Test fun `video descriptions are not lyrics`() {
+        assertTrue(looksLikeVideoDescription("Provided to YouTube by Example\nhttps://example.com\n© Example"))
+        assertFalse(looksLikeVideoDescription("First lyric line\nSecond lyric line\nThird lyric line"))
+    }
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 

@@ -33,6 +33,9 @@ enum LibraryActions {
             // `rate` already wrote `next` optimistically; put it back.
             LikeStore.shared.set(videoId, previous)
         }
+        if failure == nil, generation == PageSession.generation() {
+            NotificationCenter.default.post(name: .likedSongsChanged, object: nil)
+        }
         return failure
     }
 
@@ -171,6 +174,10 @@ enum LibraryActions {
     static func cachedLike(_ videoId: String) -> String {
         LikeStore.shared.status(videoId)
     }
+}
+
+extension Notification.Name {
+    static let likedSongsChanged = Notification.Name("bitchord.likedSongsChanged")
 }
 
 /// Optimistic ratings so hearts update immediately — same role as upstream `LikeState`.

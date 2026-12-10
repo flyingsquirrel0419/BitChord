@@ -27,6 +27,13 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
     case spatial, equalizer, dolby, requested, decoded, device, activeProcessing, pipeline, technical
     case pcm, sampleRate, bitPerfect, usb
     var id: String { rawValue }
+    var availableOnPlatform: Bool {
+        #if os(iOS)
+        self != .bitPerfect
+        #else
+        true
+        #endif
+    }
     var page: AudioSettingsPage {
         switch self {
         case .sources, .wifi, .cellular: return .source
