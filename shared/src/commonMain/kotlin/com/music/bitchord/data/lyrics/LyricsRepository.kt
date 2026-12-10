@@ -65,7 +65,7 @@ object LyricsRepository {
      * after everything named, in [LyricsSource]'s own order.
      *
      * [prioritizeSyllableSync] decides what happens once *something* has come
-     * back: off, the first source's answer is taken as-is, word-synced or not. On,
+     * back: off, the first timed answer is preferred over plain text. On,
      * an exact-video transcript is preferred over fuzzy catalog matches, and a
      * merely line-synced answer is kept as a fallback while the search checks for
      * word timings that agree with the exact text.
@@ -152,11 +152,7 @@ object LyricsRepository {
 
         try {
             if (!prioritizeSyllableSync) {
-                for ((_, job) in racing) {
-                    val found = runCatching { job.await() }.getOrNull() ?: continue
-                    return@coroutineScope found
-                }
-                return@coroutineScope null
+                return@coroutineScope firstTimedOrPlain(racing.map { it.second })
             }
 
             val exactVideoSources = racing.filter { (source, _) -> source in VIDEO_ID_SOURCES }
@@ -164,7 +160,7 @@ object LyricsRepository {
             var exactVideoLineSynced: Result? = null
             var exactVideoUnsynced: Result? = null
             for ((_, job) in exactVideoSources) {
-                val found = runCatching { job.await() }.getOrNull() ?: continue
+                val found = job.await() ?: continue
                 if (found.lines.any { it.isWordSynced }) return@coroutineScope found
                 if (found.lines.any(::hasAnyTiming)) {
                     if (exactVideoLineSynced == null) exactVideoLineSynced = found
@@ -180,7 +176,7 @@ object LyricsRepository {
             var catalogTimedFallback: Result? = null
             var catalogUnsyncedFallback: Result? = null
             for ((_, job) in catalogSources) {
-                val found = runCatching { job.await() }.getOrNull() ?: continue
+                val found = job.await() ?: continue
                 if (found.lines.any { it.isWordSynced }) {
                     val exactText = exactVideoUnsynced
                     if (exactText != null && !LyricsMatching.documentsAgree(exactText.lines, found.lines)) {
@@ -248,6 +244,18 @@ object LyricsRepository {
     private fun hasAnyTiming(line: LyricLineDto): Boolean =
         line.timeMs > 0L || line.words.any { it.startMs > 0L || it.endMs > 0L } ||
             line.background?.let(::hasAnyTiming) == true
+
+    internal fun hasTiming(lines: List<LyricLineDto>): Boolean = lines.any(::hasAnyTiming)
+
+    internal suspend fun firstTimedOrPlain(jobs: List<Deferred<Result?>>): Result? {
+        var plainFallback: Result? = null
+        for (job in jobs) {
+            val found = job.await() ?: continue
+            if (hasTiming(found.lines)) return found
+            if (plainFallback == null) plainFallback = found
+        }
+        return plainFallback
+    }
 
     internal fun identityAwareOrder(sequence: List<LyricsSource>, videoId: String): List<LyricsSource> {
         if (!isVideoId(videoId)) return sequence

@@ -93,13 +93,6 @@ extension NowPlayingView {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .overlay(alignment: .bottomTrailing) {
-                if pane == .lyrics {
-                    lyricsToolsButton
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 12)
-                }
-            }
             .animation(.snappy(duration: 0.28), value: pane)
             // Additive sleeve swipe, upstream's vertical drag: up past 60pt
             // opens Up Next, down while a panel is up returns to the player.

@@ -66,6 +66,7 @@ extension NowPlayingView {
                 }
                 .help(sharePicking ? "Stop picking lyrics" : "Share lyrics")
             }
+            lyricsToolsButton
         }
         .padding(.horizontal, 24)
         .padding(.top, 8)

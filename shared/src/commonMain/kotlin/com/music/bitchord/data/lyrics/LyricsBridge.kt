@@ -46,8 +46,8 @@ object LyricsBridge {
      * the provider refuses third-party access
      * settles, and a cancelled race loser returns to NOT_FETCHED. The winner
      * also arrives through [callback], so the lyrics pane and the picker
-     * cannot disagree about who won. Both passes of a romanised retry report
-     * into the same stream, each source once per state.
+     * cannot disagree about who won. A romanised retry reports its state changes
+     * into the same stream so the picker can show the later result.
      *
      * [onSourceState] fires from the repository's provider jobs — background,
      * concurrently — so the host must hop to its main actor before touching
@@ -65,19 +65,14 @@ object LyricsBridge {
     ) {
         scope.launch {
             // The repository fires started and result from the provider job
-            // itself — concurrently, on Dispatchers.Default — so the dedupe
-            // books sit behind a mutex; each source is reported once per
-            // state, first answer wins.
+            // itself — concurrently, on Dispatchers.Default — so the last state
+            // per source sits behind a mutex. A retry can update an earlier miss.
             val lock = Mutex()
-            val started = mutableSetOf<String>()
-            val settled = mutableSetOf<String>()
+            val states = mutableMapOf<String, LyricsProviderState>()
             suspend fun report(source: LyricsSource, state: LyricsProviderState, lines: List<LyricLineDto> = emptyList()) {
                 val fresh = lock.withLock {
-                    when (state) {
-                        LyricsProviderState.FETCHING -> started.add(source.name)
-                        LyricsProviderState.FOUND, LyricsProviderState.NOT_FOUND, LyricsProviderState.BLOCKED -> settled.add(source.name)
-                        LyricsProviderState.NOT_FETCHED -> false
-                    }
+                    if (states[source.name] == state) false
+                    else { states[source.name] = state; true }
                 }
                 if (fresh) onSourceState.onSourceState(source.name, source.label, state, lines)
             }
@@ -169,12 +164,11 @@ object LyricsBridge {
         onSourceCancelled: (suspend (LyricsSource) -> Unit)? = null,
         onSourceBlocked: (suspend (LyricsSource) -> Unit)? = null,
     ): Pair<LyricsSource?, List<LyricLineDto>> {
-        if (!localPath.isNullOrBlank()) {
-            EmbeddedLyrics.forPath(localPath)?.let { return null to it }
-        }
-        if (!AppSettings.syncedLyrics.value) return null to emptyList()
+        val embedded = if (!localPath.isNullOrBlank()) EmbeddedLyrics.forPath(localPath) else null
+        if (!embedded.isNullOrEmpty() && LyricsRepository.hasTiming(embedded)) return null to embedded
+        if (!AppSettings.syncedLyrics.value) return null to embedded.orEmpty()
         val sources = AppSettings.lyricsSourcesSet()
-        if (sources.isEmpty()) return null to emptyList()
+        if (sources.isEmpty()) return null to embedded.orEmpty()
         // An unknown duration is not a reason to give up. Upstream defers and
         // re-runs when the length arrives rather than answering "no lyrics" for
         // the whole track — a length-dependent provider matching worse is a
@@ -194,12 +188,11 @@ object LyricsBridge {
             onSourceCancelled = onSourceCancelled,
             onSourceBlocked = onSourceBlocked,
         )
-        if (found != null && found.lines.isNotEmpty()) {
+        if (found != null && LyricsRepository.hasTiming(found.lines)) {
             return found.source to found.lines
         }
 
-        // F13: Romanised second pass if title or artist contain non-Latin characters
-        // (Japanese, Korean, Chinese, Cyrillic, etc.) and no lyrics were found under native script.
+        // Retry non-Latin queries in Latin script when no timed lyric was found.
         if (title.any { isNonLatinLetter(it) } || artist.any { isNonLatinLetter(it) }) {
             val romanizedTitle = LyricsTranslation.romanizeText(title) ?: title
             val romanizedArtist = LyricsTranslation.romanizeText(artist) ?: artist
@@ -214,12 +207,20 @@ object LyricsBridge {
                     sources = sources,
                     order = AppSettings.lyricsSourceOrderList(),
                     prioritizeSyllableSync = AppSettings.prioritizeSyllableSync.value,
+                    onSourceStarted = onSourceStarted,
+                    onSourceResult = onSourceResult,
+                    onSourceCancelled = onSourceCancelled,
+                    onSourceBlocked = onSourceBlocked,
                 )
-                if (secondPass != null && secondPass.lines.isNotEmpty()) {
+                if (secondPass != null && LyricsRepository.hasTiming(secondPass.lines)) {
+                    return secondPass.source to secondPass.lines
+                }
+                if (found == null && embedded.isNullOrEmpty() && secondPass != null) {
                     return secondPass.source to secondPass.lines
                 }
             }
         }
+        if (!embedded.isNullOrEmpty()) return null to embedded
         return found?.source to found?.lines.orEmpty()
     }
 
