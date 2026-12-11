@@ -29,8 +29,11 @@ class AddonSource(override val config: SourceConfig) : MusicSource, ConfigBacked
     suspend fun allowsDownloads(): Boolean = manifestFlags()?.downloadsAllowed ?: true
 
     /** `checkValidLossless` against the output in use right now. */
-    private suspend fun outputPermitted(): Boolean =
-        PlaybackCodecCapabilities.losslessOutput || manifestFlags()?.requiresLosslessOutput != true
+    private suspend fun outputPermitted(): Boolean {
+        val permitted = PlaybackCodecCapabilities.losslessOutput || manifestFlags()?.requiresLosslessOutput != true
+        if (!permitted) SourceResolutionReport.record("output_incompatible")
+        return permitted
+    }
 
     override val configId: String get() = config.id
     override val kind: SourceKind get() = config.kind
@@ -95,6 +98,7 @@ class AddonSource(override val config: SourceConfig) : MusicSource, ConfigBacked
             // only place that knows why an addon did not answer.
             if (failure !is AddonNotFound) {
                 DebugLog.w("${config.displayName} search failed: ${failure.message}")
+                SourceResolutionReport.record("source_error")
             }
             return emptyList()
         }
@@ -111,6 +115,7 @@ class AddonSource(override val config: SourceConfig) : MusicSource, ConfigBacked
         result.exceptionOrNull()?.let { failure ->
             if (failure !is AddonNotFound) {
                 DebugLog.w("${config.displayName} stream failed: ${failure.message}")
+                SourceResolutionReport.record("source_error")
             }
             // A null return is a *miss*, not an error, and lets the resolver move
             // to the next source without recording a failure against this one.

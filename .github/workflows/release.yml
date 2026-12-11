@@ -10,6 +10,9 @@ on:
         type: choice
         options: [build, draft, prerelease, publish]
         default: draft
+      prerelease_number:
+        description: Optional preview number (e.g. 2); only for prerelease mode
+        required: false
 
 permissions:
   contents: write
@@ -25,6 +28,7 @@ jobs:
     env:
       VERSION: ${{ inputs.version }}
       MODE: ${{ inputs.mode }}
+      PREVIEW_NUMBER: ${{ inputs.prerelease_number }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +37,15 @@ jobs:
       - name: Validate version
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ -n "$PREVIEW_NUMBER" ]]; then
+            [[ "$MODE" == prerelease && "$PREVIEW_NUMBER" =~ ^[1-9][0-9]*$ ]]
+            tag="v$VERSION-rc.$PREVIEW_NUMBER"
+          else
+            tag="v$VERSION"
+          fi
           grep -Fq "MARKETING_VERSION: \"$VERSION\"" AppleApp/project.yml
           test -f "release-notes/$VERSION.md"
-          if [[ "$MODE" != build ]] && gh release view "v$VERSION" >/dev/null 2>&1; then
+          if [[ "$MODE" != build ]] && gh release view "$tag" >/dev/null 2>&1; then
             echo 'Release already exists'; exit 1
           fi
       - name: Select Xcode
@@ -80,7 +90,13 @@ jobs:
           flags=()
           [[ "$MODE" == draft ]] && flags+=(--draft)
           [[ "$MODE" == prerelease ]] && flags+=(--prerelease)
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "BitChord $VERSION" \
+          tag="v$VERSION"
+          title="BitChord $VERSION"
+          if [[ -n "$PREVIEW_NUMBER" ]]; then
+            tag="$tag-rc.$PREVIEW_NUMBER"
+            title="$title Preview $PREVIEW_NUMBER"
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$title" \
             --notes-file "release-notes/$VERSION.md" "${flags[@]}" \
             build/release/BitChord-*-ios-unsigned.ipa build/release/release.json \
             build/release/SHA256.txt build/release/INSTALL.md

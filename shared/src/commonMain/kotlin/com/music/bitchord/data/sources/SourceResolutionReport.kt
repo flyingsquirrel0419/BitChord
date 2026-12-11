@@ -16,6 +16,7 @@ internal class SourceResolutionReport : AbstractCoroutineContextElement(Key) {
         "provider_lossy" in reasons.value -> "The provider supplied compressed audio instead of Lossless."
         "verification_failed" in reasons.value -> "A preferred source could not be verified by the audio decoder in time."
         "source_error" in reasons.value -> "A preferred source failed while searching or opening its stream. Check the source's connection and authorization."
+        "output_incompatible" in reasons.value -> "A preferred addon requires a lossless-capable output; the current audio route does not qualify."
         "timeout" in reasons.value -> "Preferred sources did not answer within the lookup window."
         "no_match" in reasons.value -> "No matching recording was found on the preferred sources."
         else -> null

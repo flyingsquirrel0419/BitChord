@@ -123,4 +123,13 @@ class VerifiedQualityTest {
         assertTrue(report.summary()!!.contains("failed"))
         assertFalse(report.summary()!!.contains("private service details"))
     }
+
+    @Test fun incompatibleOutputIsNotReportedAsMissingRecording() = runTest {
+        val report = SourceResolutionReport()
+        withContext(report) {
+            SourceResolutionReport.record("output_incompatible")
+            SourceResolutionReport.record("no_match")
+        }
+        assertTrue(report.summary()!!.contains("output"))
+    }
 }
