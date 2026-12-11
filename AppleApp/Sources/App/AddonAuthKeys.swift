@@ -137,9 +137,9 @@ enum AddonAuthKeysWiring {
                 let signed = try withKey { try $0.sign(message: data) }
                 let result = KotlinByteArray(size: Int32(signed.count))
                 for (index, byte) in signed.enumerated() { result.set(index: Int32(index), value: Int8(bitPattern: byte)) }
-                completion.onResult(value: result, error: nil)
+                completion.onResult(value: result, error_: nil)
             } catch {
-                completion.onResult(value: nil, error: String(describing: error))
+                completion.onResult(value: nil, error_: String(describing: error))
             }
         }
 
