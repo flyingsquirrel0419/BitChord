@@ -6,10 +6,9 @@ import BitChordShared
 ///
 /// Discord drops gateway connections as a matter of course: it asks clients to
 /// reconnect (op 7), invalidates sessions (op 9), and a Mac that sleeps or changes
-/// network loses the socket without either. The connection is therefore treated as
-/// something to keep alive rather than open once — every way it can end leads back
-/// to a fresh connect, and the track playing is sent again once the new session is
-/// READY, so presence does not quietly stop until the next relaunch.
+/// network loses the socket without either. Recoverable failures reconnect; a
+/// permanent protocol error stops instead of looping. The current track is
+/// sent again after READY on a recovered session.
 final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     static let shared = DiscordGateway()
     private var session: URLSession?
