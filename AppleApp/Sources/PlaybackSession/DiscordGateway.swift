@@ -141,8 +141,24 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
                 }
                 self.scheduleReconnect(closeCode: self.task?.closeCode.rawValue)
             case .success(let message):
-                if case .string(let text) = message {
+                switch message {
+                case .string(let text):
                     self.handle(text)
+                case .data(let data):
+                    // This endpoint requests JSON without zlib-stream. A
+                    // binary UTF-8 frame can still be read; an unexpected
+                    // compressed frame cannot be parsed as JSON, so stop
+                    // instead of silently waiting forever for READY.
+                    guard let text = String(data: data, encoding: .utf8) else {
+                        PlaybackDebugLog.shared.record("Discord gateway received unsupported binary frame size=\(data.count); automatic reconnect stopped")
+                        self.stopForPermanentFailure()
+                        return
+                    }
+                    self.handle(text)
+                @unknown default:
+                    PlaybackDebugLog.shared.record("Discord gateway received unknown frame; automatic reconnect stopped")
+                    self.stopForPermanentFailure()
+                    return
                 }
                 if generation == self.generation { self.listen(generation) }
             }
