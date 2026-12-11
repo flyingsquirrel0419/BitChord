@@ -275,7 +275,7 @@ extension NowPlayingView {
 
     func nerdLine(_ nerd: NerdStatsRec) -> String {
         var parts = [nerd.codec]
-        if nerd.kbps > 0 { parts.append("\(nerd.kbps) kbps") }
+        if let kbps = controller.displayedBitrateKbps { parts.append("\(kbps) kbps") }
         if nerd.bitDepth > 0 { parts.append("\(nerd.bitDepth)-bit") }
         if nerd.sampleRate > 0 { parts.append("\(nerd.sampleRate) Hz") }
         if nerd.channels > 0 { parts.append("\(nerd.channels) ch") }

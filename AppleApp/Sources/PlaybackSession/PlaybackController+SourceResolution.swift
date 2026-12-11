@@ -42,6 +42,7 @@ extension PlaybackController {
         var resolutionAt: TimeInterval? = nil
         var origin: Origin = .other
         var youtubeVideoId: String? = nil
+        var sourceConfigId: String? = nil
 
         enum Origin: String, Sendable { case local, cache, youtube, substitute, other }
 
@@ -55,7 +56,7 @@ extension PlaybackController {
 
         func asCandidate() -> QualityUpgrade.Candidate {
             QualityUpgrade.Candidate(
-                url: source, headers: headers, format: format, durationSec: durationSec
+                url: source, headers: headers, format: format, durationSec: durationSec, sourceConfigId: sourceConfigId
             )
         }
     }
@@ -114,7 +115,7 @@ extension PlaybackController {
                 kbps: verified.estimatedKbps.map(Int.init) ?? metadata?.kbps ?? 0,
                 lossless: verified.format.losslessPcm, codec: verified.format.codec,
                 durationSec: metadata?.durationSeconds, loudnessDb: metadata?.relativeLoudnessDb,
-                clientName: "cache", origin: .cache, youtubeVideoId: metadata?.youtubeVideoId), leftover: nil)
+                clientName: "cache", origin: .cache, youtubeVideoId: metadata?.youtubeVideoId, sourceConfigId: metadata?.sourceConfigId), leftover: nil)
             }
         }
         if entry.source.hasPrefix("saavn:") || entry.id.hasPrefix("saavn:") {
@@ -149,7 +150,7 @@ extension PlaybackController {
                     source: ResolvedSource(
                         source: stream.url, headers: stream.headers, kbps: stream.kbps ?? 0,
                         lossless: stream.lossless, codec: stream.codec,
-                        durationSec: stream.durationSec, origin: .substitute
+                        durationSec: stream.durationSec, origin: .substitute, sourceConfigId: stream.sourceConfigId
                     ),
                     leftover: nil, decisionNote: report.explanation
                 )
@@ -232,7 +233,7 @@ extension PlaybackController {
                 return stream.map { QualityUpgrade.Candidate(
                     url: $0.url, headers: $0.headers,
                     format: QualityUpgrade.Format(codec: $0.codec, kbps: $0.kbps, lossless: $0.lossless),
-                    durationSec: $0.durationSec
+                    durationSec: $0.durationSec, sourceConfigId: $0.sourceConfigId
                 ) }
             }
             return await Self.resolveSubstitute(entry, prefs: prefs, diagnostic: report.record)?.asCandidate()
@@ -256,7 +257,7 @@ extension PlaybackController {
                         kbps: stream.format.kbps ?? 0,
                         lossless: stream.format.lossless, codec: stream.format.codec,
                         durationSec: stream.durationSec,
-                        origin: .substitute
+                        origin: .substitute, sourceConfigId: stream.sourceConfigId
                     ),
                     leftover: nil
                 )
@@ -564,7 +565,7 @@ extension PlaybackController {
             kbps: stream.kbps ?? 0,
             lossless: stream.lossless, codec: stream.codec,
             durationSec: stream.durationSec,
-            origin: .substitute
+            origin: .substitute, sourceConfigId: stream.sourceConfigId
         )
     }
 
@@ -604,13 +605,13 @@ extension PlaybackController {
                 videoId: "\(mediaId)#prepared-\(DiskCache.hashName(chosen.source))",
                 url: chosen.source, headers: chosen.headers,
                 codec: chosen.codec ?? "unknown", kbps: chosen.kbps,
-                durationSeconds: chosen.durationSec
+                durationSeconds: chosen.durationSec, sourceConfigId: chosen.sourceConfigId
             )
             try Task.checkCancellation()
             let buffered = ResolvedSource(
                 source: path, headers: [:], kbps: chosen.kbps,
                 lossless: chosen.lossless, codec: chosen.codec,
-                durationSec: chosen.durationSec, origin: .substitute
+                durationSec: chosen.durationSec, origin: .substitute, sourceConfigId: chosen.sourceConfigId
             )
             return ResolveOutcome(source: buffered, leftover: outcome.leftover, decisionNote: outcome.decisionNote)
         } catch is CancellationError {
@@ -728,12 +729,12 @@ extension PlaybackController {
     /// appending; [StreamFileCache] is filled when the last one lands so a
     /// re-tap does not fetch again.
     static func streamViaKtor(
-        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0
+        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0
     ) async throws -> String {
         let taskKey = videoId + "|" + StreamFileCache.qualityIdentity + "|" + DiskCache.hashName(url)
         let flight: (id: UUID, task: Task<String, Error>) = streamGate.lock.withLock {
             if let existing = streamGate.tasks[taskKey] { return existing }
-            let created = Task { try await streamViaKtorOnce(videoId: videoId, url: url, headers: headers, codec: codec, kbps: kbps, relativeLoudnessDb: relativeLoudnessDb, youtubeVideoId: youtubeVideoId, durationSeconds: durationSeconds, maxKbps: maxKbps, expectedMimeType: expectedMimeType, firstRangeRetry: firstRangeRetry) }
+            let created = Task { try await streamViaKtorOnce(videoId: videoId, url: url, headers: headers, codec: codec, kbps: kbps, relativeLoudnessDb: relativeLoudnessDb, youtubeVideoId: youtubeVideoId, durationSeconds: durationSeconds, sourceConfigId: sourceConfigId, maxKbps: maxKbps, expectedMimeType: expectedMimeType, firstRangeRetry: firstRangeRetry) }
             let flight = (id: UUID(), task: created)
             streamGate.tasks[taskKey] = flight
             return flight
@@ -753,7 +754,7 @@ extension PlaybackController {
     }
 
     private static func streamViaKtorOnce(
-        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0
+        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0
     ) async throws -> String {
         let qualityIdentity = StreamFileCache.qualityIdentity
         let requestID = "playback:" + UUID().uuidString
@@ -802,7 +803,7 @@ extension PlaybackController {
                 if waiting, let path { continuation.resume(returning: path) }
                 if let path {
                     Task {
-                        await StreamFileCache.shared.store(videoId, path: path, sourceIdentity: DiskCache.hashName(url), codec: codec, kbps: kbps, quality: qualityIdentity, relativeLoudnessDb: relativeLoudnessDb, youtubeVideoId: youtubeVideoId, durationSeconds: durationSeconds)
+                        await StreamFileCache.shared.store(videoId, path: path, sourceIdentity: DiskCache.hashName(url), codec: codec, kbps: kbps, quality: qualityIdentity, relativeLoudnessDb: relativeLoudnessDb, youtubeVideoId: youtubeVideoId, durationSeconds: durationSeconds, sourceConfigId: sourceConfigId)
                         streamGate.lock.withLock {
                             if streamGate.growing[videoId] == path { streamGate.growing[videoId] = nil; streamGate.growingQuality[videoId] = nil; streamGate.growingKbps[videoId] = nil; streamGate.durations[videoId] = nil }
                             streamGate.retired[path] = String(videoId.prefix(while: { $0 != "#" }))

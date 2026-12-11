@@ -115,6 +115,7 @@ extension PlaybackController {
                 duration: info.durationSeconds, artworkData: entry.artworkData,
                 thumbnailUrl: entry.thumbnailUrl, isPlaying: isPlaying, position: position
             )
+            nowPlaying.updateAnimatedArtwork(for: entry.id, url: canvasURL, fallback: canvasFallbackURL)
             engineLoadedId = entry.id
             loadedSourcePath = info.source
             loadedSourceHeaders = sourceHeadersByPath.removeValue(forKey: info.source) ?? [:]

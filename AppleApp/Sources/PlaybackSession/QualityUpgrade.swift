@@ -44,6 +44,7 @@ enum QualityUpgrade {
         var headers: [String: String]
         var format: Format
         var durationSec: Int?
+        var sourceConfigId: String? = nil
     }
 
     struct Target: Sendable {

@@ -725,8 +725,13 @@ struct ArtistCreditText: View {
     var marquee: (enabled: Bool, startDelay: Double)? = nil
     @Environment(AppModel.self) private var appModel
 
+    private var displayCredit: String {
+        let trimmed = credit.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.caseInsensitiveCompare("song") == .orderedSame ? "Unknown artist" : credit
+    }
+
     private var names: [String] {
-        credit.split(whereSeparator: { $0 == "," || $0 == "&" || $0 == "/" })
+        displayCredit.split(whereSeparator: { $0 == "," || $0 == "&" || $0 == "/" })
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
     }
@@ -743,6 +748,7 @@ struct ArtistCreditText: View {
                 }
             }
             .buttonStyle(.plain)
+            .disabled(name.caseInsensitiveCompare("Unknown artist") == .orderedSame)
         } else if let marquee {
             Marquee(enabled: marquee.enabled, startDelay: marquee.startDelay) { line }
         } else {
@@ -751,7 +757,7 @@ struct ArtistCreditText: View {
     }
 
     private var singleArtistLine: some View {
-        Text(credit + (suffix ?? ""))
+        Text(displayCredit + (suffix ?? ""))
             .font(font)
             .foregroundStyle(color)
     }

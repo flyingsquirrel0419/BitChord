@@ -38,25 +38,11 @@ struct SearchHitDTO: Codable, Identifiable, Hashable {
         guard let raw = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return ""
         }
-        if raw.caseInsensitiveCompare("Unknown artist") == .orderedSame {
-            return ""
-        }
-        if raw.contains(" • ") {
-            let segments = raw.components(separatedBy: " • ").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            for seg in segments {
-                let lower = seg.lowercased()
-                if ["song", "video", "album", "single", "ep", "artist", "playlist"].contains(lower) {
-                    continue
-                }
-                if seg.range(of: #"^\d+:\d{2}$"#, options: .regularExpression) != nil {
-                    continue
-                }
-                if seg.caseInsensitiveCompare("Unknown artist") != .orderedSame {
-                    return seg
-                }
-            }
-        }
-        return raw
+        let segments = raw.components(separatedBy: " • ").map { $0.trimmingCharacters(in: .whitespaces) }
+        return segments.first { segment in
+            !segment.isEmpty && !["song", "video", "album", "single", "ep", "artist", "playlist", "unknown artist"].contains(segment.lowercased()) &&
+                segment.range(of: #"^\d+:\d{2}$"#, options: .regularExpression) == nil
+        } ?? ""
     }
 
     func asEntry() -> QueueEntry {

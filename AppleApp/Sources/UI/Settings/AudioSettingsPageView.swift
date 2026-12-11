@@ -254,7 +254,7 @@ struct AudioSettingsPageView: View {
         guard let stats = controller.nerd else { return "Waiting for decoder measurements." }
         var values: [String] = []
         if !stats.codec.isEmpty { values.append(stats.codec) }
-        if stats.kbps > 0 { values.append("\(stats.kbps) kbps") }
+        if let kbps = controller.displayedBitrateKbps { values.append("\(kbps) kbps") }
         if stats.bitDepth > 0 { values.append("\(stats.bitDepth)-bit") }
         if stats.sampleRate > 0 { values.append("\(stats.sampleRate) Hz") }
         if stats.channels > 0 { values.append("\(stats.channels) ch") }

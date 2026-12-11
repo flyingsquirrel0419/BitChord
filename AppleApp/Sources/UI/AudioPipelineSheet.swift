@@ -237,7 +237,7 @@ struct AudioPipelineSheet: View {
 
     private var codec: String { nerd?.codec.isEmpty == false ? nerd!.codec : "—" }
     private var bitDepth: String { (nerd?.bitDepth ?? 0) > 0 ? "\(nerd!.bitDepth)-bit" : "—" }
-    private var bitrate: String { (nerd?.kbps ?? 0) > 0 ? "\(nerd!.kbps) kbps" : "—" }
+    private var bitrate: String { controller.displayedBitrateKbps.map { "\($0) kbps" } ?? "—" }
     private var sourceRate: String { (nerd?.sampleRate ?? 0) > 0 ? "\(nerd!.sampleRate) Hz" : "—" }
     private var claimedQuality: String {
         let metered = NetworkQuality.shared.metered

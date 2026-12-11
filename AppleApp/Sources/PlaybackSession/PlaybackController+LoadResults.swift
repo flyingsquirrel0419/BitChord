@@ -56,6 +56,7 @@ extension PlaybackController {
         position = startAt
         positionSampledAt = Date()
         duration = info.durationSeconds
+        refreshCachedAverageBitrate()
         repairMissingDuration(entry: entry, info: info)
         lastError = nil
         automaticLoadEntryId = nil
@@ -90,6 +91,7 @@ extension PlaybackController {
         )
         nowPlaying.updateAnimatedArtwork(for: entry.id, url: canvasURL, fallback: canvasFallbackURL)
         nowPlaying.playbackDidStart()
+        recoverArtistCredit(for: entry)
         widgetPublisher.publish(entry: entry, isPlaying: true,
                                 canNext: playingIndex + 1 < queue.count,
                                 canPrevious: index > 0)
@@ -136,6 +138,7 @@ extension PlaybackController {
                   let self, self.playGeneration == generation, self.engineLoadedId == entry.id,
                   self.loadedSourcePath == info.source, let current = self.current else { return }
             self.duration = Double(seconds)
+            self.refreshCachedAverageBitrate()
             self.nowPlaying.update(id: current.id, title: current.title, artist: current.artist,
                 duration: self.duration, artworkData: current.artworkData, thumbnailUrl: current.thumbnailUrl,
                 isPlaying: self.isPlaying, position: self.position)

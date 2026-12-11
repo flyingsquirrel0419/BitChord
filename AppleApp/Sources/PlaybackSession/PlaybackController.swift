@@ -367,6 +367,8 @@ final class PlaybackController {
     var canvasLookupGeneration: UInt64 = 0
     var canvasIdentity: String?
     var nerd: NerdStatsRec?
+    var cachedAverageBitrateKbps: Int?
+    @ObservationIgnored var cachedBitrateTask: Task<Void, Never>?
     /// True while a lossless/module lookup is still running for the playing track
     /// (upstream `NerdStats.racingLossless`).
     var racingLossless = false
@@ -501,6 +503,7 @@ final class PlaybackController {
     var loudnessMeasurementTask: Task<Void, Never>?
     var loadedSourcePath: String? {
         didSet { if oldValue != loadedSourcePath {
+            refreshCachedAverageBitrate()
             scheduleLoudnessMeasurement()
             if let source = loadedSourcePath {
                 DownloadStore.shared.retainPlayback(paths: Set([source] + Array(sourceHeadersByPath.keys)))
@@ -1016,6 +1019,7 @@ final class PlaybackController {
     @ObservationIgnored var playbackRate = 1.0
 
     var resolvedOrigin: [String: ResolvedSource.Origin] = [:]
+    var resolvedProviderName: [String: String] = [:]
 
 
     /// The provider picker's model, upstream's `lyricsProviderStates`: every

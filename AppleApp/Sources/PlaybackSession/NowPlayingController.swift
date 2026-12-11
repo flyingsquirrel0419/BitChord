@@ -394,12 +394,11 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                     return try ArtworkRepresentation(data: data)
                 },
                 video: { _, _ in
-                    let cached = await CanvasFileCache.shared.cachedFile(for: animatedURL)
-                    if cached.isFileURL { return cached }
+                    if let cached = await CanvasFileCache.shared.localArtworkVideo(for: animatedURL) { return cached }
                     if let fallbackURL {
-                        let fallback = await CanvasFileCache.shared.cachedFile(for: fallbackURL)
-                        if fallback.isFileURL { return fallback }
+                        if let fallback = await CanvasFileCache.shared.localArtworkVideo(for: fallbackURL) { return fallback }
                     }
+                    PlaybackDebugLog.shared.record("Now Playing animated artwork unavailable as a local video")
                     throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
                 }
             )

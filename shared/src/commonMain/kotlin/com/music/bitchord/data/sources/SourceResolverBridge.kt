@@ -62,6 +62,8 @@ object SourceResolverBridge {
      */
     fun canSubstituteForYouTube(): Boolean = runCatching { SourceResolver.canSubstituteForYouTube() }.getOrDefault(false)
 
+    fun sourceName(configId: String): String? = SourceRegistry.config(configId)?.displayName
+
     /** A stream that genuinely satisfies the request, for a track already playing. */
     fun worthSwapping(candidateJson: String, playingJson: String?): Boolean {
         val candidate = readFormat(candidateJson) ?: return false

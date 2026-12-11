@@ -37,6 +37,7 @@ actor StreamFileCache {
         var playbackMediaId: String? = nil
         var recordingVerified: Bool? = nil
         var entry: QueueEntry? = nil
+        var sourceConfigId: String? = nil
     }
     private var inFlight: [String: (path: String, quality: String, kbps: Int, loudnessDb: Double?, youtubeVideoId: String?, durationSeconds: Int?)] = [:]
     nonisolated static var qualityIdentity: String {
@@ -184,7 +185,7 @@ actor StreamFileCache {
         if path == nil || inFlight[videoId]?.path == path { inFlight.removeValue(forKey: videoId) }
     }
 
-    func store(_ videoId: String, path: String, sourceIdentity: String = "unknown", codec: String = "unknown", kbps: Int = 0, quality: String? = nil, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil) {
+    func store(_ videoId: String, path: String, sourceIdentity: String = "unknown", codec: String = "unknown", kbps: Int = 0, quality: String? = nil, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil) {
         defer { if inFlight[videoId]?.path == path { inFlight.removeValue(forKey: videoId) } }
         guard !FileManager.default.fileExists(atPath: path + ".failed"),
               !FileManager.default.fileExists(atPath: path + ".grow") || FileManager.default.fileExists(atPath: path + ".complete") else { return }
@@ -209,7 +210,7 @@ actor StreamFileCache {
         let cachedCodec = codec == "unknown" ? (AudioDownloadContainer.fileExtension(at: dest.path)?.uppercased() ?? codec) : codec
         let recordingVerified = playbackMediaId.map { $0.hasPrefix("src:") || $0.hasPrefix("saavn:") || (verifiedSources[videoId]?.hash == hash && verifiedSources[videoId]?.mediaID == $0) } ?? true
         let entry = rememberedEntries[playbackMediaId ?? videoId]
-        let manifest = Manifest(codec: cachedCodec, kbps: kbps, quality: quality ?? Self.qualityIdentity, sourceIdentity: sourceIdentity, recordingIdentity: videoId, complete: true, bytes: bytes.int64Value, sha256: hash, youtubeVideoId: youtubeVideoId, relativeLoudnessDb: relativeLoudnessDb, durationSeconds: durationSeconds, playbackMediaId: playbackMediaId, recordingVerified: recordingVerified, entry: entry)
+        let manifest = Manifest(codec: cachedCodec, kbps: kbps, quality: quality ?? Self.qualityIdentity, sourceIdentity: sourceIdentity, recordingIdentity: videoId, complete: true, bytes: bytes.int64Value, sha256: hash, youtubeVideoId: youtubeVideoId, relativeLoudnessDb: relativeLoudnessDb, durationSeconds: durationSeconds, playbackMediaId: playbackMediaId, recordingVerified: recordingVerified, entry: entry, sourceConfigId: sourceConfigId)
         guard let data = try? JSONEncoder().encode(manifest), (try? data.write(to: manifestURL(dest.path), options: .atomic)) != nil else { return }
         inFlight.removeValue(forKey: videoId)
         if let playbackMediaId { aliases?[playbackMediaId]?.removeAll { $0 == dest } }
@@ -432,6 +433,28 @@ actor CanvasFileCache {
     private var inFlight: [URL: InFlightDownload] = [:]
 
     var folder: URL { DiskCache.cachesSubfolder("canvas") }
+
+    /// The system artwork API needs a local movie. Some clip CDNs use URLs
+    /// without an extension; only accept those after checking their media type.
+    func localArtworkVideo(for remote: URL) async -> URL? {
+        let cached = await cachedFile(for: remote)
+        if cached.isFileURL { return cached }
+        guard remote.pathExtension.isEmpty, ["https", "http"].contains(remote.scheme?.lowercased() ?? "") else { return nil }
+        let dest = folder.appendingPathComponent("\(DiskCache.hashName(remote.absoluteString)).mp4")
+        if FileManager.default.fileExists(atPath: dest.path) {
+            DiskCache.allowLockedPlayback(dest)
+            return dest
+        }
+        guard let (data, response) = try? await URLSession.shared.data(for: CanvasMediaRequest.download(remote)),
+              !data.isEmpty, let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              ["video/mp4", "video/quicktime", "video/x-m4v"].contains(response.mimeType?.lowercased() ?? "") else { return nil }
+        do {
+            try data.write(to: dest, options: .atomic)
+            DiskCache.allowLockedPlayback(dest)
+            DiskCache.trimFolder(folder, limitBytes: Self.limit)
+            return FileManager.default.fileExists(atPath: dest.path) ? dest : nil
+        } catch { return nil }
+    }
 
     func cachedFile(for remote: URL) async -> URL {
         if remote.isFileURL { return remote }

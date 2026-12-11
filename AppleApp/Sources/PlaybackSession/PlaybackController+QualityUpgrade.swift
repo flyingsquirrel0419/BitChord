@@ -15,6 +15,7 @@ extension PlaybackController {
 
     var playbackSourceName: String? {
         guard let current else { return nil }
+        if let provider = resolvedProviderName[current.id] { return provider }
         return PlaybackSourceLabel.name(
             origin: resolvedOrigin[current.id]?.rawValue,
             source: current.source,
@@ -24,6 +25,9 @@ extension PlaybackController {
 
     func noteResolved(_ entry: QueueEntry, outcome: ResolveOutcome, prefs: ResolvePrefs) {
         resolvedOrigin[entry.id] = outcome.source.origin
+        if let id = outcome.source.sourceConfigId, let name = SourceResolverBridge.shared.sourceName(configId: id) {
+            resolvedProviderName[entry.id] = name
+        } else { resolvedProviderName[entry.id] = nil }
         sourceDecisionNotes[entry.id] = outcome.decisionNote
         if let videoId = outcome.source.youtubeVideoId { resolvedVideoIds[outcome.source.source] = videoId }
         prepareRegions(source: outcome.source.source, videoId: outcome.source.youtubeVideoId)
@@ -252,7 +256,7 @@ extension PlaybackController {
                 videoId: "\(mediaId)#\(QualityUpgrade.upgraded)",
                 url: stream.url,
                 headers: stream.headers, codec: stream.format.codec ?? "unknown", kbps: stream.format.kbps ?? 0,
-                durationSeconds: stream.durationSec
+                durationSeconds: stream.durationSec, sourceConfigId: stream.sourceConfigId
             )
         }
         guard let path else {
@@ -407,7 +411,7 @@ extension PlaybackController {
                 videoId: "\(mediaId)#\(QualityUpgrade.upgraded)",
                 url: stream.url,
                 headers: stream.headers, codec: stream.format.codec ?? "unknown", kbps: stream.format.kbps ?? 0,
-                durationSeconds: stream.durationSec
+                durationSeconds: stream.durationSec, sourceConfigId: stream.sourceConfigId
             )
         }
         QualityUpgrade.endAudition(mediaId)
@@ -543,6 +547,13 @@ extension PlaybackController {
                 self.loadedSourceHeaders = stream.headers
                 self.resolvedOrigin[mediaId] = .substitute
                 self.duration = info.durationSeconds
+                self.refreshCachedAverageBitrate()
+                if let id = stream.sourceConfigId, let name = SourceResolverBridge.shared.sourceName(configId: id) {
+                    self.resolvedProviderName[mediaId] = name
+                } else { self.resolvedProviderName[mediaId] = nil }
+                self.sourceDecisionNotes[mediaId] = stream.format.lossless
+                    ? "Playing verified lossless audio from \(self.resolvedProviderName[mediaId] ?? "the selected source")."
+                    : "Playing verified audio from \(self.resolvedProviderName[mediaId] ?? "the selected source")."
                 // The playhead is continuous across a swap; the engine keeps it.
                 self.position = engine.positionSeconds()
                 self.positionSampledAt = Date()
