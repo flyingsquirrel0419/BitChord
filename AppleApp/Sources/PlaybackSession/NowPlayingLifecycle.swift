@@ -1,4 +1,5 @@
 import Foundation
+import BitChordShared
 
 enum NowPlayingClaimFailure: Equatable {
     case transient, ineligible, invalidated
@@ -173,7 +174,12 @@ final class NowPlayingLifecycle {
                 record(driver.isSystemPrimary ? "prominence granted" : "prominence not granted", reason: reason)
             } catch {
                 guard current(intent, driver), foreground() else { return }
+                #if os(iOS)
+                let mixing = PlatformSettings.shared.getBoolean(key: "mix_with_other_audio", default: false)
+                record("prominence failed: \(error) mixWithOtherAudio=\(mixing)", reason: reason)
+                #else
                 record("prominence failed: \(error)", reason: reason)
+                #endif
                 if driver.classify(error) == .invalidated, recreate(driver, reason: reason) {
                     continue
                 }

@@ -539,12 +539,19 @@ final class AppModel {
     @MainActor
     func openArtist(named name: String, knownId: String?) {
         Task { @MainActor in
+            let name = ArtistCreditName.cleaned(name)
+            guard !name.isEmpty else { return }
             let known = knownId?.trimmingCharacters(in: .whitespacesAndNewlines)
             var browseId = known.flatMap { $0.hasPrefix("UC") ? $0 : nil }
             if browseId == nil {
                 let hits = (try? await InnertubeSearch.shared.search(name, scope: "artists")) ?? []
                 browseId = Self.artistMatch(name, in: hits)?.browseId
+                if browseId == nil {
+                    let allHits = (try? await InnertubeSearch.shared.search(name, scope: "all")) ?? []
+                    browseId = Self.artistMatch(name, in: allHits)?.browseId
+                }
             }
+            PlaybackDebugLog.shared.record("artist navigation name=\(name) found=\(browseId != nil) known=\(known != nil)")
             guard let browseId else {
                 nowPlayingPresented = false
                 pendingSearchQuery = name

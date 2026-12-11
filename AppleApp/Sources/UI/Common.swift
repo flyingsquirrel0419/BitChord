@@ -726,8 +726,8 @@ struct ArtistCreditText: View {
     @Environment(AppModel.self) private var appModel
 
     private var displayCredit: String {
-        let trimmed = credit.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty || trimmed.caseInsensitiveCompare("song") == .orderedSame ? "Unknown artist" : credit
+        let cleaned = ArtistCreditName.cleaned(credit)
+        return cleaned.isEmpty ? "Unknown artist" : cleaned
     }
 
     private var names: [String] {

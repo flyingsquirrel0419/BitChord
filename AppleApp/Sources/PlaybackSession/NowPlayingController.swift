@@ -327,6 +327,7 @@ final class NowPlayingController {
 /// the same local playback through both APIs.
 @available(iOS 27, *)
 @Observable
+@Observable
 @MainActor
 private final class ModernNowPlaying: MediaSessionRepresentable {
     let id = "bitchord-player-\(UUID().uuidString)"
