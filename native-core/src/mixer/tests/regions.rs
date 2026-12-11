@@ -107,8 +107,13 @@ fn aac_region_cuts_advance_without_reseeking_preroll() {
             }
             assert!(voice.finished, "AAC voice must complete");
             assert!(peak > 0.1, "AAC voice must produce audible PCM");
+            // The fixture's encoded container runs longer than its rounded
+            // three-second declaration. Compare against the decoder-backed
+            // duration the voice actually uses for its region boundaries.
+            let expected = voice.known_duration.unwrap() - voice.regions.audible_start_seconds
+                - (voice.regions.excluded[0].end_seconds - voice.regions.excluded[0].start_seconds);
             assert!(
-                (frames as f64 / 48000.0 - 2.309999).abs() < 0.03,
+                (frames as f64 / 48000.0 - expected).abs() < 0.03,
                 "trim and skip must retain exact source timing: {frames} frames"
             );
             assert!(voice.skipped_regions[0]);
