@@ -8,7 +8,7 @@ on:
         required: true
       mode:
         type: choice
-        options: [build, draft, publish]
+        options: [build, draft, prerelease, publish]
         default: draft
 
 permissions:
@@ -79,6 +79,7 @@ jobs:
         run: |
           flags=()
           [[ "$MODE" == draft ]] && flags+=(--draft)
+          [[ "$MODE" == prerelease ]] && flags+=(--prerelease)
           gh release create "v$VERSION" --target "$GITHUB_SHA" --title "BitChord $VERSION" \
             --notes-file "release-notes/$VERSION.md" "${flags[@]}" \
             build/release/BitChord-*-ios-unsigned.ipa build/release/release.json \

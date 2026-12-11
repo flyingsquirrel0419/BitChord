@@ -105,4 +105,22 @@ class VerifiedQualityTest {
         assertTrue(two.summary()!!.contains("compressed"))
         assertFalse(one.summary()!!.contains("https://"))
     }
+
+    @Test fun sourceFailuresAreNotReportedAsMissingTracks() = runTest {
+        val failing = object : MusicSource {
+            override val configId = "failing"
+            override val kind = SourceKind.ADDON
+            override val displayName = "Failing source"
+            override suspend fun health(): SourceHealth = SourceHealth.Ok()
+            override suspend fun search(query: String, limit: Int, waitForAll: Boolean, request: StreamRequest?): List<Song> =
+                throw IllegalStateException("private service details")
+            override suspend fun stream(trackId: String, request: StreamRequest): SourceStream = error("not reached")
+        }
+        val report = SourceResolutionReport()
+        withContext(report) {
+            SourceResolver.bestAcross(listOf(failing), TrackMatcher.Target("Example", "Artist", 300), StreamRequest.Lossless)
+        }
+        assertTrue(report.summary()!!.contains("failed"))
+        assertFalse(report.summary()!!.contains("private service details"))
+    }
 }

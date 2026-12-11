@@ -142,6 +142,7 @@ extension PlaybackController {
         racingLossless = true
         let eng = engine
         let log = debugLog
+        let lookupReport = PlaybackLookupReport()
         qualityUpgradeTask?.cancel()
         qualityUpgradeTask = Task.detached(priority: .utility) { [weak self] in
             let better: QualityUpgrade.Candidate?
@@ -167,7 +168,8 @@ extension PlaybackController {
                             return Int(self.duration.rounded())
                         }
                         guard let hit = await Self.resolveSubstitute(
-                            entry, prefs: prefs, waitForAll: true, playingDurationSec: dur, playing: playing
+                            entry, prefs: prefs, waitForAll: true, playingDurationSec: dur, playing: playing,
+                            diagnostic: lookupReport.record
                         ) else { return nil }
                         let format = hit.format
                         let allowsLosslessSources = await MainActor.run { PlaybackCodecCapabilities.shared.allowLosslessSources }
@@ -203,9 +205,11 @@ extension PlaybackController {
                 return "gone"
             }
             guard let better else {
+                let explanation = lookupReport.explanation ?? "No verified upgrade was found. Playback continues from the original source."
+                log.record("quality upgrade: \(explanation)", about: mediaId)
                 await MainActor.run { [weak self] in
                     guard let self, self.playGeneration == generation, self.current?.id == mediaId else { return }
-                    self.sourceDecisionNotes[mediaId] = "No verified upgrade was found. Playback continues from the original source."
+                    self.sourceDecisionNotes[mediaId] = explanation
                 }
                 return
             }

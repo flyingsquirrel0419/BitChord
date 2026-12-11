@@ -722,6 +722,7 @@ object SourceResolver {
             if (matches.isEmpty()) continue
             return streamBest(source, matches, target, request, allowLossless)
         }
+        SourceResolutionReport.record("no_match")
         return null
     }
 
@@ -889,6 +890,7 @@ object SourceResolver {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
+        SourceResolutionReport.record("source_error")
         DebugLog.w("${source.displayName} failed: ${e::class.simpleName}: ${e.message}")
         null
     }

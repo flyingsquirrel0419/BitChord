@@ -212,6 +212,9 @@ extension SettingsView {
                  "acknowledgements", "privacy policy") {
             LabeledContent("Version", value: update.currentVersion)
         }
+        rows.row("Diagnostic Reports", "debug", "log", "report", "diagnostics") {
+            PushLink("Diagnostic Reports") { DiagnosticReportsView() }
+        }
         buildUpdateRows(&rows)
         rows.row("GitHub", "github", "source", "code", "repository") {
             Link("GitHub", destination: URL(string: "https://github.com/flyingsquirrel0419/BitChord")!)
