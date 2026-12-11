@@ -2,6 +2,10 @@ import Foundation
 import Darwin
 import BitChordShared
 
+extension Notification.Name {
+    static let discordGatewayStatusChanged = Notification.Name("BitChordDiscordGatewayStatusChanged")
+}
+
 /// Discord user gateway — IDENTIFY + OP 3 presence, heartbeat from HELLO.
 ///
 /// Discord drops gateway connections as a matter of course: it asks clients to
@@ -29,12 +33,20 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     /// Bumped on every connect, so callbacks from a socket already replaced are ignored.
     private var generation = 0
     private var receivedHello = false
+    private(set) var connectionStatus = "Disconnected"
     private var oversizedReceiveFailures = 0
     private static let maxGatewayMessageBytes = 16 * 1024 * 1024
 
     /// Close codes after which reconnecting cannot help: a bad token or a
     /// rejected IDENTIFY will be rejected again.
     private static let fatalCloseCodes: Set<Int> = [4004, 4010, 4011, 4012, 4013, 4014]
+
+    private func setConnectionStatus(_ status: String) {
+        connectionStatus = status
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: .discordGatewayStatusChanged, object: nil)
+        }
+    }
 
     func connect(token: String) {
         guard token != blockedToken else { return }
@@ -45,6 +57,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         self.token = token
         failures = 0
         oversizedReceiveFailures = 0
+        setConnectionStatus("Connecting")
         PlaybackDebugLog.shared.record("Discord gateway connecting")
         open()
     }
@@ -54,6 +67,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         token = nil
         lastPresence = nil
         tearDown()
+        setConnectionStatus("Disconnected")
     }
 
     func updatePresence(title: String, artist: String, album: String?, positionMs: Int64, durationMs: Int64, speed: Float, videoId: String?) {
@@ -69,6 +83,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private func open() {
         tearDown()
         guard token != nil else { return }
+        setConnectionStatus("Connecting")
         generation += 1
         let session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
         let url = URL(string: "wss://gateway.discord.gg/?v=9&encoding=json")!
@@ -115,6 +130,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         }
         tearDown()
         failures += 1
+        setConnectionStatus("Retrying")
         let delay = min(60, pow(2, Double(min(failures, 6))))
         PlaybackDebugLog.shared.record("Discord gateway reconnect scheduled closeStatus=\(closeCode.map(String.init) ?? "unknown") delay=\(Int(delay))s")
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
@@ -187,6 +203,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             ready = true
             failures = 0
             oversizedReceiveFailures = 0
+            setConnectionStatus("Ready")
             PlaybackDebugLog.shared.record("Discord gateway ready queuedPresence=\(lastPresence != nil)")
             if let lastPresence { send(lastPresence) }
         case 1:
@@ -220,6 +237,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         token = nil
         lastPresence = nil
         tearDown()
+        setConnectionStatus("Stopped · reconnect manually")
     }
 
     private func beat() {
