@@ -732,11 +732,28 @@ struct ArtistCreditText: View {
     }
 
     var body: some View {
-        if let marquee {
+        if names.count == 1, let name = names.first {
+            Button {
+                appModel.openArtist(named: name, knownId: artistId)
+            } label: {
+                if let marquee {
+                    Marquee(enabled: marquee.enabled, startDelay: marquee.startDelay) { singleArtistLine }
+                } else {
+                    singleArtistLine.lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+        } else if let marquee {
             Marquee(enabled: marquee.enabled, startDelay: marquee.startDelay) { line }
         } else {
             line.lineLimit(1)
         }
+    }
+
+    private var singleArtistLine: some View {
+        Text(credit + (suffix ?? ""))
+            .font(font)
+            .foregroundStyle(color)
     }
 
     private var line: some View {

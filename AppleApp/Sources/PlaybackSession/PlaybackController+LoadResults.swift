@@ -88,6 +88,7 @@ extension PlaybackController {
             duration: info.durationSeconds, artworkData: entry.artworkData,
             thumbnailUrl: entry.thumbnailUrl, isPlaying: isPlaying, position: position
         )
+        nowPlaying.updateAnimatedArtwork(for: entry.id, url: canvasURL, fallback: canvasFallbackURL)
         nowPlaying.playbackDidStart()
         widgetPublisher.publish(entry: entry, isPlaying: true,
                                 canNext: playingIndex + 1 < queue.count,

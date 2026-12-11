@@ -190,6 +190,15 @@ final class NowPlayingController {
         commands.changePlaybackPositionCommand.isEnabled = canSeek
     }
 
+    /// Publish a matching canvas only after its lookup has completed.
+    func updateAnimatedArtwork(for id: String, url: URL?, fallback: URL?) {
+#if os(iOS)
+        if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
+            model.updateAnimatedArtwork(for: id, url: url, fallback: fallback)
+        }
+#endif
+    }
+
     func update(position: Double) {
 #if os(iOS)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
@@ -334,6 +343,8 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
     var preparing: Bool { playback.preparing }
     var artworkData: Data?
     var artworkURL: String?
+    var animatedURL: URL?
+    var animatedFallbackURL: URL?
     var canNext = false
     var canPrevious = false
     var canSeek = false
@@ -370,6 +381,32 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 return try ArtworkRepresentation(data: data)
             }
             : nil
+        if let artwork, let animatedURL {
+            let fallbackURL = animatedFallbackURL
+            let animated = AnimatedArtwork(
+                id: "\(contentID)|\(animatedURL.absoluteString)",
+                supportedAspectRatios: [.square, .tall],
+                preview: { _, _ in
+                    if let imageData { return try ArtworkRepresentation(data: imageData) }
+                    guard let imageURL,
+                          let data = await ArtworkRequests.shared.data(url: SharedArtwork.sized(imageURL, 544) ?? imageURL, headers: [:])
+                    else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+                    return try ArtworkRepresentation(data: data)
+                },
+                video: { _, _ in
+                    let cached = await CanvasFileCache.shared.cachedFile(for: animatedURL)
+                    if cached.isFileURL { return cached }
+                    if let fallbackURL {
+                        let fallback = await CanvasFileCache.shared.cachedFile(for: fallbackURL)
+                        if fallback.isFileURL { return fallback }
+                    }
+                    throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
+                }
+            )
+            return MusicContent(id: contentID, songTitle: title, artistName: artist,
+                albumName: "", type: .audio, duration: duration > 0 ? .finite(duration) : nil,
+                artwork: artwork, animatedArtwork: animated)
+        }
         return MusicContent(
             id: contentID, songTitle: title, artistName: artist,
             albumName: "", type: .audio,
@@ -470,6 +507,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 artworkData: Data?, thumbnailUrl: String?, isPlaying: Bool,
                 position: Double?) {
         let elapsed = position ?? (contentID == id ? nil : 0)
+        if contentID != id { animatedURL = nil; animatedFallbackURL = nil }
         contentID = id
         self.title = title
         self.artist = artist
@@ -478,6 +516,12 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         self.artworkURL = thumbnailUrl
         let speed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
         updateRate(isPlaying ? speed : 0, position: elapsed)
+    }
+
+    func updateAnimatedArtwork(for id: String, url: URL?, fallback: URL?) {
+        guard contentID == id else { return }
+        animatedURL = url
+        animatedFallbackURL = fallback
     }
 
     func updateRate(_ rate: Double, position: Double? = nil) {
@@ -506,6 +550,8 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         playbackSnapshot = nil
         title = ""
         contentID = nil
+        animatedURL = nil
+        animatedFallbackURL = nil
     }
 
 #if DEBUG

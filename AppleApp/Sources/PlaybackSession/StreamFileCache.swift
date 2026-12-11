@@ -445,6 +445,7 @@ actor CanvasFileCache {
         guard ["mp4", "m4v", "mov", "webm"].contains(ext) else { return remote }
         let dest = folder.appendingPathComponent("\(DiskCache.hashName(remote.absoluteString)).\(ext)")
         if FileManager.default.fileExists(atPath: dest.path) {
+            DiskCache.allowLockedPlayback(dest)
             DiskCache.touch(dest)
             return dest
         }
@@ -520,6 +521,7 @@ actor CanvasFileCache {
         if let mimeType = response.mimeType?.lowercased(),
            mimeType.contains("text/") || mimeType.contains("json") { return remote }
         try? data.write(to: dest, options: .atomic)
+        if FileManager.default.fileExists(atPath: dest.path) { DiskCache.allowLockedPlayback(dest) }
         DiskCache.trimFolder(folder, limitBytes: Self.limit)
         return FileManager.default.fileExists(atPath: dest.path) ? dest : remote
     }

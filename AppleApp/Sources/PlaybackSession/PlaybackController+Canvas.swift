@@ -29,6 +29,7 @@ extension PlaybackController {
             canvasFallbackURL = nil
             canvasSource = nil
             canvasIdentity = identity
+            nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil, fallback: nil)
         }
         canvasLookupGeneration &+= 1
         let generation = canvasLookupGeneration
@@ -40,6 +41,7 @@ extension PlaybackController {
             canvasURL = nil
             canvasFallbackURL = nil
             canvasSource = nil
+            nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil, fallback: nil)
             return
         }
         CanvasBridge.shared.lookup(title: entry.title, artist: entry.artist, album: entry.albumName, callback: CanvasAdapter { [weak self] json in
@@ -57,6 +59,7 @@ extension PlaybackController {
                 self.canvasURL = url
                 self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
                 self.canvasSource = payload.source
+                self.nowPlaying.updateAnimatedArtwork(for: active.id, url: url, fallback: self.canvasFallbackURL)
                 NSLog("[BitChord] animated artwork source=%@ host=%@ for '%@'",
                       payload.source, url.host ?? "unknown", entry.title)
             }
@@ -84,6 +87,7 @@ extension PlaybackController {
                         self.canvasURL = url
                         self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
                         self.canvasSource = payload.source
+                        self.nowPlaying.updateAnimatedArtwork(for: latest.id, url: url, fallback: self.canvasFallbackURL)
                         NSLog("[BitChord] animated artwork source=%@ host=%@ for '%@' after album metadata arrived",
                               payload.source, url.host ?? "unknown", latest.title)
                     }
