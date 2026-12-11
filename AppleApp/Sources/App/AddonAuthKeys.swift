@@ -2,6 +2,7 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 import Security
+import BitChordShared
 
 /// The P-256 key pair addon auth signs with, held in the Keychain.
 ///
@@ -14,10 +15,6 @@ private struct AddonKeyPair {
     let publicKey: SecKey
 
     static func load() -> AddonKeyPair? {
-        guard
-            let access = SecAccessControlCreateWithFlags(
-                nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKey, nil)
-        else { return nil }
         let tag = "app.bitchord.BitChord.addon-auth-key".data(using: .utf8)!
         // Try the stored key first.
         let query: [String: Any] = [
@@ -27,9 +24,8 @@ private struct AddonKeyPair {
             kSecReturnRef as String: true,
         ]
         var item: CFTypeRef?
-        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
-           let key = item as? SecKey, let pair = pair(from: key) {
-            return pair
+        if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let item {
+            return pair(from: item as! SecKey)
         }
         // None stored: generate. 256-bit EC, sign-only, this device only.
         let attributes: [String: Any] = [
@@ -38,7 +34,7 @@ private struct AddonKeyPair {
             kSecPrivateKeyAttrs as String: [
                 kSecAttrIsPermanent as String: true,
                 kSecAttrApplicationTag as String: tag,
-                kSecAttrAccessControl as String: access,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
             ],
         ]
         var error: Unmanaged<CFError>?
@@ -48,9 +44,7 @@ private struct AddonKeyPair {
     }
 
     private static func pair(from privateKey: SecKey) -> AddonKeyPair? {
-        guard SecKeyIsValid(privateKey),
-              privateKey.keyType == kSecAttrKeyTypeECSECPrimeRandom,
-              let publicKey = SecKeyCopyPublicKey(privateKey) as SecKey?
+        guard let publicKey = SecKeyCopyPublicKey(privateKey)
         else { return nil }
         return AddonKeyPair(privateKey: privateKey, publicKey: publicKey)
     }
@@ -109,36 +103,50 @@ extension Data {
 /// Wires the shared module's addon-key seam to the Keychain-backed key at launch.
 enum AddonAuthKeysWiring {
     static func install() {
-        guard let keyPair = AddonKeyPair.load() else { return }
-        AddonAuthKeysBridge.shared.setImpl(value: Impl(keyPair: keyPair))
+        AddonAuthKeysBridge.shared.setImpl(value: Impl())
     }
 
     private final class Impl: AddonAuthKeysBridgeImpl {
-        private let keyPair: AddonKeyPair
+        private let lock = NSLock()
+        private var keyPair: AddonKeyPair?
 
-        init(keyPair: AddonKeyPair) { self.keyPair = keyPair }
-
-        func ensureKey(completion: @escaping AddonAuthKeysBridgeCompletion) {
-            completion.onResult(error: nil)
+        private func withKey<T>(_ body: (AddonKeyPair) throws -> T) throws -> T {
+            lock.lock()
+            defer { lock.unlock() }
+            if keyPair == nil { keyPair = AddonKeyPair.load() }
+            guard let keyPair else { throw NSError(domain: "AddonAuth", code: 2, userInfo: [NSLocalizedDescriptionKey: "Could not load the secure key"]) }
+            return try body(keyPair)
         }
 
-        func publicKeyJwk(completion: @escaping AddonAuthKeysBridgeTextCompletion) {
+        func ensureKey(completion: AddonAuthKeysBridgeCompletion) {
+            do { try withKey { _ in () }; completion.onResult(error: nil) }
+            catch { completion.onResult(error: String(describing: error)) }
+        }
+
+        func publicKeyJwk(completion: AddonAuthKeysBridgeTextCompletion) {
             do {
-                completion.onResult(value: try keyPair.publicJwk(), error: nil)
+                completion.onResult(value: try withKey { try $0.publicJwk() }, error: nil)
             } catch {
                 completion.onResult(value: nil, error: String(describing: error))
             }
         }
 
-        func sign(_ message: Data, completion: @escaping AddonAuthKeysBridgeDataCompletion) {
+        func sign(message: KotlinByteArray, completion: AddonAuthKeysBridgeDataCompletion) {
             do {
-                completion.onResult(value: try keyPair.sign(message: message), error: nil)
+                let data = Data((0..<message.size).map { UInt8(bitPattern: message.get(index: $0)) })
+                let signed = try withKey { try $0.sign(message: data) }
+                let result = KotlinByteArray(size: Int32(signed.count))
+                for (index, byte) in signed.enumerated() { result.set(index: Int32(index), value: Int8(bitPattern: byte)) }
+                completion.onResult(value: result, error: nil)
             } catch {
                 completion.onResult(value: nil, error: String(describing: error))
             }
         }
 
         func deleteKey() {
+            lock.lock()
+            defer { lock.unlock() }
+            keyPair = nil
             let tag = "app.bitchord.BitChord.addon-auth-key".data(using: .utf8)!
             let query: [String: Any] = [
                 kSecClass as String: kSecClassKey,

@@ -42,7 +42,9 @@ internal object AddonAuthSession {
 
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
     private val mutex = Mutex()
+    private val proofMutex = Mutex()
     private val proofs = HashMap<String, Pair<Long, String>>()
+    private var restoreAttempted = false // protected by mutex
 
     @Volatile private var session: Session? = null
     @Volatile private var refusal: Refusal? = null
@@ -74,7 +76,7 @@ internal object AddonAuthSession {
     suspend fun hasCredentials(): Boolean = runCatching { sessionFor(rejectedToken = null) }.isSuccess
 
     fun reset() {
-        session?.let(::drop)
+        session?.let(::drop) ?: PlatformSettings.putSecret(STORE_TOKEN, null)
         refusal = null
     }
 
@@ -87,6 +89,11 @@ internal object AddonAuthSession {
         usable(session, rejectedToken)?.let { return it }
         return mutex.withLock {
             usable(session, rejectedToken)?.let { return@withLock it }
+            if (!restoreAttempted) {
+                restoreAttempted = true
+                session = restore()
+                usable(session, rejectedToken)?.let { return@withLock it }
+            }
             refusal?.takeIf { it.untilMs > nowMs() }?.raise()
             val fresh = try {
                 attest()
@@ -101,7 +108,6 @@ internal object AddonAuthSession {
             }
             refusal = null
             session = fresh
-            proofs.clear()
             persist(fresh)
             fresh
         }
@@ -111,8 +117,8 @@ internal object AddonAuthSession {
         if (session === s) {
             session = null
             PlatformSettings.putSecret(STORE_TOKEN, null)
+            AddonAuthKeys.deleteKey()
         }
-        AddonAuthKeys.deleteKey()
     }
 
     private fun persist(s: Session) {
@@ -132,11 +138,11 @@ internal object AddonAuthSession {
     private class KeyGone : Exception()
 
     private suspend fun attest(): Session {
-        val started = nowMs()
+        val started = Clock.System.now().toEpochMilliseconds()
         val challenge = json.decodeFromString<ChallengeResponse>(call(AddonAuth.AUTH_BASE + "/v1/challenge"))
         // NTP-style midpoint: proofs are timed against the addon's clock, and
         // phones and Macs drift too.
-        clockOffsetMs = (challenge.serverTime - (started + nowMs()) / 2)
+        clockOffsetMs = (challenge.serverTime - (started + Clock.System.now().toEpochMilliseconds()) / 2)
             .coerceIn(-86_400_000L, 86_400_000L)
 
         val keys = try {
@@ -193,10 +199,10 @@ internal object AddonAuthSession {
         )
     }
 
-    private suspend fun proof(s: Session, host: String): String {
+    private suspend fun proof(s: Session, host: String): String = proofMutex.withLock {
         val cacheKey = "$host|${s.tokenHash}"
         val now = nowMs()
-        proofs[cacheKey]?.let { (madeAt, header) -> if (now - madeAt < AddonAuth.PROOF_REUSE_MS) return header }
+        proofs[cacheKey]?.let { (madeAt, header) -> if (now >= madeAt && now - madeAt < AddonAuth.PROOF_REUSE_MS) return@withLock header }
 
         val keys = try {
             AddonAuthKeys.requestKeys()
@@ -218,7 +224,7 @@ internal object AddonAuthSession {
         val header = "v1.$timestamp.${AddonAuth.b64url(raw)}"
         if (proofs.size > 64) proofs.clear()
         proofs[cacheKey] = now to header
-        return header
+        header
     }
 
     internal fun b64url(bytes: ByteArray): String = AddonAuth.b64url(bytes)
