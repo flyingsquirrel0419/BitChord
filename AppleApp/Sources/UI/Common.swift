@@ -750,7 +750,17 @@ struct ArtistCreditText: View {
             .buttonStyle(.plain)
             .disabled(name.caseInsensitiveCompare("Unknown artist") == .orderedSame)
         } else if let marquee {
-            Marquee(enabled: marquee.enabled, startDelay: marquee.startDelay) { line }
+            Button {
+                guard let name = names.first else { return }
+                appModel.openArtist(named: name, knownId: artistId)
+            } label: {
+                Marquee(enabled: marquee.enabled, startDelay: marquee.startDelay) {
+                    Text(displayCredit + (suffix ?? ""))
+                        .font(font)
+                        .foregroundStyle(color)
+                }
+            }
+            .buttonStyle(.plain)
         } else {
             line.lineLimit(1)
         }

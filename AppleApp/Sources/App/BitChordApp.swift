@@ -540,7 +540,7 @@ final class AppModel {
     func openArtist(named name: String, knownId: String?) {
         Task { @MainActor in
             let known = knownId?.trimmingCharacters(in: .whitespacesAndNewlines)
-            var browseId = known.flatMap { $0.isEmpty ? nil : $0 }
+            var browseId = known.flatMap { $0.hasPrefix("UC") ? $0 : nil }
             if browseId == nil {
                 let hits = (try? await InnertubeSearch.shared.search(name, scope: "artists")) ?? []
                 browseId = Self.artistMatch(name, in: hits)?.browseId
@@ -585,7 +585,7 @@ final class AppModel {
 
     static func artistMatch(_ name: String, in hits: [SearchHitDTO]) -> SearchHitDTO? {
         return hits.first { hit in
-            hit.isBrowse && ArtistBrowseMatch.accepts(name: name, title: hit.title,
+            ArtistBrowseMatch.accepts(name: name, title: hit.title,
                                                        browseId: hit.browseId, browseType: hit.browseType)
         }
     }

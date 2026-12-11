@@ -519,8 +519,12 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
 
     func updateAnimatedArtwork(for id: String, url: URL?, fallback: URL?) {
         guard contentID == id else { return }
+        guard animatedURL != url || animatedFallbackURL != fallback else { return }
         animatedURL = url
         animatedFallbackURL = fallback
+        // Canvas arrives asynchronously, after the initial Now Playing publish.
+        // Ask the active session to publish the new artwork representation.
+        if url != nil { lifecycle.request(reason: "animated artwork ready") }
     }
 
     func updateRate(_ rate: Double, position: Double? = nil) {

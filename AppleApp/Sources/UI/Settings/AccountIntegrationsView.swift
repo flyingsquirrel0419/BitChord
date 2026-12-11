@@ -202,6 +202,8 @@ struct AccountIntegrationsView: View {
                 }
                 SecureField("User token", text: $listenToken)
                     .textContentType(.password)
+                Link("Get a ListenBrainz token", destination: URL(string: "https://listenbrainz.org/settings/")!)
+                    .font(.footnote)
                 SettingsSliderRow(
                     glyph: .lastFm,
                     title: "Minimum duration",
@@ -424,7 +426,10 @@ private struct AccountScrobblePersist: ViewModifier {
             .onChange(of: listenToken) { _, value in AppSettings.shared.setListenBrainzToken(value: value) }
             .onChange(of: scrobblePrimary) { _, value in controller.updateScrobblePrimaryArtist(value) }
             .onChange(of: listenEnabled) { _, value in
-                if value && listenToken.isEmpty { return }
+                if value && listenToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    listenEnabled = false
+                    return
+                }
                 AppSettings.shared.setListenBrainzEnabled(value: value)
             }
     }
@@ -472,6 +477,7 @@ private struct AccountDiscordPersist: ViewModifier {
 }
 
 private struct AccountDiscordCardPersist: ViewModifier {
+    @Environment(PlaybackController.self) private var controller
     @Binding var discordRpc: Bool
     @Binding var discordStatus: String
     @Binding var discordActivity: String
@@ -482,7 +488,10 @@ private struct AccountDiscordCardPersist: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: discordRpc) { _, value in AppSettings.shared.setDiscordRpcEnabled(value: value) }
+            .onChange(of: discordRpc) { _, value in
+                AppSettings.shared.setDiscordRpcEnabled(value: value)
+                if value { controller.publishPresence() }
+            }
             .onChange(of: discordStatus) { _, value in AppSettings.shared.setDiscordStatus(value: value) }
             .onChange(of: discordActivity) { _, value in AppSettings.shared.setDiscordActivityType(value: value) }
             .onChange(of: discordNameCustom) { _, value in AppSettings.shared.setDiscordActivityName(value: value) }

@@ -583,11 +583,18 @@ struct PageHistoryButtons: View {
 /// Root-page brand mark: upstream FrostedTopBar's leading BitChord logo,
 /// sized and positioned for native Apple navigation bars across all primary tabs.
 struct TopBarLeadingMark: View {
+    @Environment(AppModel.self) private var appModel
     var body: some View {
-        Image(.bchLogo)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 28, height: 18)
-            .accessibilityHidden(true)
+        Button {
+            appModel.nowPlayingPresented = false
+            appModel.requestedTab = .home
+        } label: {
+            Image(.bchLogo)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 28, height: 18)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Go to Listen Now")
     }
 }
