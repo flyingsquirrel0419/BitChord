@@ -33,9 +33,13 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private static let fatalCloseCodes: Set<Int> = [4004, 4010, 4011, 4012, 4013, 4014]
 
     func connect(token: String) {
+        // Startup and the account screen can both request the same connection.
+        // Replacing it here would discard a presence queued while it connects.
+        if self.token == token, task != nil || reconnectTimer != nil { return }
         disconnect()
         self.token = token
         failures = 0
+        PlaybackDebugLog.shared.record("Discord gateway connecting")
         open()
     }
 
@@ -87,6 +91,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private func scheduleReconnect(closeCode: Int? = nil) {
         if let closeCode, Self.fatalCloseCodes.contains(closeCode) {
             DebugLog.shared.w(message: "Discord closed the gateway with \(closeCode); not reconnecting")
+            PlaybackDebugLog.shared.record("Discord gateway rejected connection closeCode=\(closeCode)")
             disconnect()
             return
         }
@@ -94,6 +99,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         tearDown()
         failures += 1
         let delay = min(60, pow(2, Double(min(failures, 6))))
+        PlaybackDebugLog.shared.record("Discord gateway reconnect scheduled closeCode=\(closeCode.map(String.init) ?? "unknown") delay=\(Int(delay))s")
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             self?.reconnectTimer = nil
             self?.open()
@@ -104,7 +110,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         task?.receive { [weak self] result in
             guard let self, generation == self.generation else { return }
             switch result {
-            case .failure:
+            case .failure(let error):
+                PlaybackDebugLog.shared.record("Discord gateway receive failed domain=\((error as NSError).domain) code=\((error as NSError).code)")
                 self.scheduleReconnect(closeCode: self.task?.closeCode.rawValue)
             case .success(let message):
                 if case .string(let text) = message {
@@ -129,11 +136,13 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         case 10:
             guard let d = obj["d"] as? [String: Any], let interval = d["heartbeat_interval"] as? Double,
                   let token else { return }
+            PlaybackDebugLog.shared.record("Discord gateway hello received")
             startHeartbeat(interval / 1000)
             send(DiscordBridge.shared.identifyPayload(token: token))
         case 0 where obj["t"] as? String == "READY":
             ready = true
             failures = 0
+            PlaybackDebugLog.shared.record("Discord gateway ready queuedPresence=\(lastPresence != nil)")
             if let lastPresence { send(lastPresence) }
         case 1:
             beat()
@@ -163,10 +172,14 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
 
     private func beat() {
         awaitingAck = true
-        send(DiscordBridge.shared.heartbeatPayload(seq: seq ?? 0))
+        send(seq.map { DiscordBridge.shared.heartbeatPayload(seq: $0) } ?? "{\"op\":1,\"d\":null}")
     }
 
     private func send(_ text: String) {
-        task?.send(.string(text)) { _ in }
+        task?.send(.string(text)) { error in
+            guard let error else { return }
+            let nsError = error as NSError
+            PlaybackDebugLog.shared.record("Discord gateway send failed domain=\(nsError.domain) code=\(nsError.code)")
+        }
     }
 }
