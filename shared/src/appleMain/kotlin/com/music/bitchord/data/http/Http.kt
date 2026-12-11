@@ -308,9 +308,15 @@ actual object Http {
                 requestTimeoutMillis = timeoutMillis
                 connectTimeoutMillis = 20_000
             }
-            headers.forEach { (key, value) -> header(key, value) }
+            // A caller-named Content-Type wins: an XML WebDAV body is the common
+            // case, but a JSON POST to an API that refuses anything else is the
+            // same seam's business too.
+            val declaredType = headers.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
+            headers.forEach { (key, value) ->
+                if (!key.equals("Content-Type", ignoreCase = true)) header(key, value)
+            }
             if (body != null) {
-                header("Content-Type", "application/xml; charset=utf-8")
+                header("Content-Type", declaredType ?: "application/xml; charset=utf-8")
                 setBody(body)
             }
         }

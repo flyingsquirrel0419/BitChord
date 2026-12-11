@@ -65,6 +65,18 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
     @Volatile
     private var quietUntil: TimeMark? = null
 
+    /**
+     * Whether this addon has asked for [AddonAuth]'s credentials.
+     *
+     * Learned rather than configured: the manifest declares `bitchordAuth`, or a
+     * request comes back `401` with `WWW-Authenticate: BitChord`. Until then
+     * nothing is sent — an addon that never asks never sees a header, and the
+     * manifest call itself stays unauthenticated so the requirement can be
+     * discovered at all.
+     */
+    @Volatile
+    private var authRequired = false
+
     // ── Manifest ──────────────────────────────────────────────────────────
 
     /**
@@ -93,6 +105,7 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
                     val declared = manifest.resources.joinToString(", ")
                     throw AddonException("This addon declares $declared — BitChord needs search and stream")
                 }
+                if (manifest.requiresBitChordAuth) authRequired = true
                 manifest
             }.recoverCatching { failure ->
                 // A manifest 404 is not "no such track", it is "no addon here" — the
@@ -279,18 +292,27 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
      */
     private suspend fun body(url: String): String = withContext(Dispatchers.Default) {
         var attempt = 0
+        var authRetries = 0
         var requestUrl = AddonRefresh.rewrite(url, baseUrl, refreshUrl)
         var renewed = false
+        var rejectedToken: String? = null
         while (true) {
             quietUntil?.let { quiet ->
                 val remaining = quiet.elapsedNow()
                 if (remaining < MAX_QUIET) delay(remaining)
             }
 
+            val authHeaders = if (authRequired) runCatching {
+                AddonAuth.headersFor(hostOf(requestUrl), rejectedToken)
+            }.getOrElse { failure ->
+                if (failure is CancellationException) throw failure
+                throw failure
+            } else emptyMap()
+
             val wait = try {
                 val response = Http.getRaw(
                     url = requestUrl,
-                    headers = mapOf("Accept" to "application/json", "User-Agent" to USER_AGENT),
+                    headers = mapOf("Accept" to "application/json", "User-Agent" to USER_AGENT) + authHeaders,
                     timeoutMillis = CALL_TIMEOUT_MS,
                 )
                 when {
@@ -302,6 +324,30 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
                         requestUrl = AddonRefresh.rewrite(url, baseUrl, refreshUrl, rejectedUrl = requestUrl)
                         renewed = true
                         continue
+                    }
+                    response.status == 401 && !authRequired && isBitChordChallenge(response) -> {
+                        // Learned rather than configured: the addon is asking for
+                        // verification. The manifest stays public — it is how the
+                        // app learns to authenticate at all.
+                        if (authRetries >= MAX_AUTH_RETRIES) {
+                            throw AddonException(AddonAuth.rejectionMessage(errorCode(response)))
+                        }
+                        authRequired = true
+                        authRetries++
+                        continue
+                    }
+                    response.status == 401 && authRequired && isBitChordChallenge(response) -> {
+                        val code = errorCode(response)
+                        when {
+                            authRetries >= MAX_AUTH_RETRIES ->
+                                throw AddonException(AddonAuth.rejectionMessage(code))
+                            code == "expired" || code == "invalid_token" -> {
+                                rejectedToken = authHeaders[AddonAuth.TOKEN_HEADER]
+                                authRetries++
+                                continue
+                            }
+                            else -> throw AddonException(AddonAuth.rejectionMessage(code))
+                        }
                     }
                     response.status == 404 -> throw AddonNotFound()
                     // A 5xx is a server having a bad minute and will be tried again
@@ -350,6 +396,29 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
         return (BACKOFF_BASE * (1 shl attempt)).coerceAtMost(BACKOFF_CAP)
     }
 
+    /**
+     * Whether a 401 is *our* challenge — `WWW-Authenticate: BitChord` — rather
+     * than another scheme's or a bare 401 the addon sends for its own reasons.
+     *
+     * `Http.getRaw` does not surface response headers, so the challenge is read
+     * from the body every BitChord-auth addon sends alongside it: the
+     * `error`/`bitchord_auth` pair the shared verifier writes. A bare 401 with
+     * none of that is not ours.
+     */
+    private fun isBitChordChallenge(response: com.music.bitchord.data.http.RawHttpText): Boolean =
+        response.body.orEmpty().contains("\"bitchord_auth\"") || response.body.orEmpty().contains("BitChord")
+
+    /** The challenge's `code` field, as the addon-side verifiers name their refusals. */
+    private fun errorCode(response: com.music.bitchord.data.http.RawHttpText): String? =
+        Regex("\"code\"\\s*:\\s*\"([^\"]*)\"").find(response.body.orEmpty())?.groupValues?.get(1)
+
+    /** The host a request URL points at, normalized the way the proof message needs. */
+    private fun hostOf(url: String): String {
+        val host = runCatching { io.ktor.http.Url(url).host }.getOrNull()
+        if (host.isNullOrBlank()) throw AddonException("Invalid addon URL")
+        return AddonAuth.normalizeHost(host)
+    }
+
     // ── Lifecycle ─────────────────────────────────────────────────────────
 
     /**
@@ -365,6 +434,7 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
         searches.clear()
         streams.clear()
         quietUntil = null
+        authRequired = false
     }
 
     /**
@@ -469,6 +539,9 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
         private val BACKOFF_BASE: Duration = 500.milliseconds
         private val BACKOFF_CAP: Duration = 8.seconds
         private val MAX_QUIET: Duration = 8.seconds
+
+        /** Auth handshakes before a refusal is final, counting the first learn-from-401 round. */
+        private const val MAX_AUTH_RETRIES = 2
         private const val CALL_TIMEOUT_MS = 20_000L
         private const val USER_AGENT = "BitChord"
 

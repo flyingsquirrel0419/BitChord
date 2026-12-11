@@ -42,6 +42,12 @@ data class AddonManifest(
      * Bluetooth AAC link). Absent means no such requirement.
      */
     val checkValidLossless: JsonElement? = null,
+    /**
+     * `bitchordAuth` — the addon answers only requests carrying BitChord's
+     * verification headers. Declaring it here means the first request already
+     * carries credentials instead of learning the requirement from a 401.
+     */
+    val bitchordAuth: JsonElement? = null,
 ) {
     /** What the sources screen shows. Never blank, even for a terse manifest. */
     val displayName: String get() = name.ifBlank { id.ifBlank { "Addon" } }
@@ -49,6 +55,8 @@ data class AddonManifest(
     val downloadsAllowed: Boolean get() = allowDownloads.asFlag() ?: true
 
     val requiresLosslessOutput: Boolean get() = checkValidLossless.asFlag() ?: false
+
+    val requiresBitChordAuth: Boolean get() = bitchordAuth.asFlag() ?: false
 
     /**
      * Whether this addon can take a track from a query to audio.

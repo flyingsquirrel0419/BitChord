@@ -114,6 +114,7 @@ struct BitChordApp: App {
                     ApplePoTokenWiring.install()
                     PlaybackCodecCapabilities.shared.setAppleDolbyAvailable(value: AppleDolbyRenderer.available)
                     SecretStoreWiring.install()
+                    AddonAuthKeysWiring.install()
                     ModuleEngineWiring.install()
                     PartySocket.register()
                     // Update checks are launch-level behavior rather than an About
