@@ -51,6 +51,7 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
     private let predictionLock = NSLock()
     private let failureLock = NSLock()
     private var loggedFailure = false
+    private var predictionUnavailable = false
     private static let releaseQueue = DispatchQueue(label: "BeatThisCoreML.release", qos: .utility)
 
     init?(modelURL: URL) {
@@ -73,6 +74,10 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
     /// `mel` is little-endian `f32` bytes (the bridge's layout; Apple silicon
     /// and Intel are both little-endian, so it is copied as is).
     func infer(mel: Data) -> BeatLogits? {
+        failureLock.lock()
+        let unavailable = predictionUnavailable
+        failureLock.unlock()
+        guard !unavailable else { return nil }
         let valueCount = Self.inputFrames * Self.melBins
         guard mel.count == valueCount * MemoryLayout<Float>.size else {
             logOnce("unexpected input of \(mel.count) bytes")
@@ -172,6 +177,9 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
         failureLock.lock()
         let first = !loggedFailure
         loggedFailure = true
+        // A broken model/output contract will fail every window of every
+        // track. Fall back to rten without repeating Core ML work this run.
+        predictionUnavailable = true
         failureLock.unlock()
         if first {
             Self.logFailure(message)

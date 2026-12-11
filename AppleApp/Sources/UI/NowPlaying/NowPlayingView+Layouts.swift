@@ -39,7 +39,9 @@ extension NowPlayingView {
     // arrangement — which is the only thing that should differ.
     #if os(iOS)
     var iOSBody: some View {
-        NavigationStack {
+        // The sheet owns the NavigationStack in PlayerNavigationStack. A second
+        // stack here swallowed pushes to artist and album detail pages.
+        Group {
             // The arrangement is the only thing that differs between the
             // shapes, so the arrangement is the only thing decided here. Every
             // slot below — the sleeve, the panes, the deck — is built once and

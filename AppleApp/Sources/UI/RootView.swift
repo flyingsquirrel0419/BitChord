@@ -1161,6 +1161,7 @@ private struct PlayerNavigationStack: View {
                     switch destination {
                     case .detail(let browseId, let title):
                         DetailView(browseId: browseId, initialTitle: title)
+                            .toolbar(.visible, for: .navigationBar)
                     }
                 }
         }

@@ -187,9 +187,12 @@ extension NowPlayingView {
 #if os(iOS)
             if pane == .main {
                 Button {
-                    let enabled = !controller.mixWithOtherAudio
-                    Haptics.play(enabled ? .toggleOn : .toggleOff)
-                    controller.setMixWithOtherAudio(enabled)
+                    if controller.mixWithOtherAudio {
+                        Haptics.play(.toggleOff)
+                        controller.setMixWithOtherAudio(false)
+                    } else {
+                        confirmAudioMixing = true
+                    }
                 } label: {
                     Image(systemName: "waveform")
                         .scaledFont(size: 23, weight: .regular)

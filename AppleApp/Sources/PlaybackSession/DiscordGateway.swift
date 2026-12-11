@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import BitChordShared
 
 /// Discord user gateway — IDENTIFY + OP 3 presence, heartbeat from HELLO.
@@ -17,6 +18,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private var reconnectTimer: Timer?
     private var seq: Int64?
     private var token: String?
+    private var blockedToken: String?
     /// Presence sent before IDENTIFY is answered gets the socket closed with 4003,
     /// so updates wait for READY.
     private var ready = false
@@ -28,23 +30,28 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     /// Bumped on every connect, so callbacks from a socket already replaced are ignored.
     private var generation = 0
     private var receivedHello = false
+    private var oversizedReceiveFailures = 0
+    private static let maxGatewayMessageBytes = 16 * 1024 * 1024
 
     /// Close codes after which reconnecting cannot help: a bad token or a
     /// rejected IDENTIFY will be rejected again.
     private static let fatalCloseCodes: Set<Int> = [4004, 4010, 4011, 4012, 4013, 4014]
 
     func connect(token: String) {
+        guard token != blockedToken else { return }
         // Startup and the account screen can both request the same connection.
         // Replacing it here would discard a presence queued while it connects.
         if self.token == token, task != nil || reconnectTimer != nil { return }
         disconnect()
         self.token = token
         failures = 0
+        oversizedReceiveFailures = 0
         PlaybackDebugLog.shared.record("Discord gateway connecting")
         open()
     }
 
     func disconnect() {
+        blockedToken = nil
         token = nil
         lastPresence = nil
         tearDown()
@@ -67,6 +74,10 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         let session = URLSession(configuration: .default, delegate: self, delegateQueue: .main)
         let url = URL(string: "wss://gateway.discord.gg/?v=9&encoding=json")!
         let t = session.webSocketTask(with: url)
+        // READY can include a large initial guild list. Foundation's default
+        // receive limit is smaller than that payload and reports EMSGSIZE.
+        // Keep a finite cap rather than allowing unbounded gateway messages.
+        t.maximumMessageSize = Self.maxGatewayMessageBytes
         self.session = session
         task = t
         t.resume()
@@ -94,10 +105,15 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         if let closeCode, Self.fatalCloseCodes.contains(closeCode) {
             DebugLog.shared.w(message: "Discord closed the gateway with \(closeCode); not reconnecting")
             PlaybackDebugLog.shared.record("Discord gateway rejected connection closeCode=\(closeCode)")
-            disconnect()
+            stopForPermanentFailure()
             return
         }
         guard token != nil, reconnectTimer == nil else { return }
+        if failures >= 8 {
+            PlaybackDebugLog.shared.record("Discord gateway failed repeatedly before READY; automatic reconnect stopped")
+            stopForPermanentFailure()
+            return
+        }
         tearDown()
         failures += 1
         let delay = min(60, pow(2, Double(min(failures, 6))))
@@ -113,7 +129,16 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             guard let self, generation == self.generation else { return }
             switch result {
             case .failure(let error):
-                PlaybackDebugLog.shared.record("Discord gateway receive failed domain=\((error as NSError).domain) errno=\((error as NSError).code) closeStatus=\(self.task?.closeCode.rawValue ?? -1) hello=\(self.receivedHello) ready=\(self.ready)")
+                let nsError = error as NSError
+                PlaybackDebugLog.shared.record("Discord gateway receive failed domain=\(nsError.domain) errno=\(nsError.code) closeStatus=\(self.task?.closeCode.rawValue ?? -1) hello=\(self.receivedHello) ready=\(self.ready)")
+                if nsError.domain == NSPOSIXErrorDomain && nsError.code == Int(EMSGSIZE) {
+                    self.oversizedReceiveFailures += 1
+                    if self.oversizedReceiveFailures >= 2 {
+                        PlaybackDebugLog.shared.record("Discord gateway message exceeds bounded receive limit; automatic reconnect stopped")
+                        self.stopForPermanentFailure()
+                        return
+                    }
+                }
                 self.scheduleReconnect(closeCode: self.task?.closeCode.rawValue)
             case .success(let message):
                 if case .string(let text) = message {
@@ -146,6 +171,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         case 0 where obj["t"] as? String == "READY":
             ready = true
             failures = 0
+            oversizedReceiveFailures = 0
             PlaybackDebugLog.shared.record("Discord gateway ready queuedPresence=\(lastPresence != nil)")
             if let lastPresence { send(lastPresence) }
         case 1:
@@ -172,6 +198,13 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             }
             self.beat()
         }
+    }
+
+    private func stopForPermanentFailure() {
+        blockedToken = token
+        token = nil
+        lastPresence = nil
+        tearDown()
     }
 
     private func beat() {
