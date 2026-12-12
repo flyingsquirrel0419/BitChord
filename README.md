@@ -8,18 +8,20 @@
 
 # BitChord
 
-**A music player for iPhone and iPad**
+**Make the next track part of the mix.**
 
-Queue tracks from YouTube Music, local files, and WebDAV together.<br>
-Blend songs with AutoMix or listen to albums gaplessly.
+An open-source player for iPhone and iPad. Queue YouTube Music, local files, and WebDAV together, then let AutoMix find the transition.
 
-[![Latest release](https://img.shields.io/github/v/release/flyingsquirrel0419/BitChord?label=Download&color=F52652&style=flat-square)](https://github.com/flyingsquirrel0419/BitChord/releases/latest)
 [![iOS and iPadOS 18 or later](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#install)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
+<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="Download BitChord for iPhone and iPad"></a>
+
 [**Install**](#install) · [Listening modes](#listening-modes) · [Documentation](docs/README.md) · [Contribute](CONTRIBUTING.md)
 
-<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="iPhone Listen Now with recent tracks and the mini player"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="iPhone Explore with mood and genre cards"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="iPhone Listen Now with recent tracks and the mini player"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="iPhone Explore with mood and genre cards"></a>
+
+<sub>Listen Now · Explore on iPhone</sub>
 
 </div>
 
@@ -45,6 +47,10 @@ To keep local data, leave BitChord installed and use the same signing identity a
 <a id="features"></a>
 
 ## Listening modes
+
+Same queue, three ways to play. Gapless keeps an album intact, Crossfade uses the time you choose, and AutoMix adapts the blend to the tracks.
+
+![Illustration of back-to-back tracks, a fixed overlap, and a beat-aware overlap](artwork/readme/playback-modes.svg)
 
 | When you want to… | Try this |
 | --- | --- |

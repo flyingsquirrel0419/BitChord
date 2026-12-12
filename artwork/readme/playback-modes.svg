@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="186" viewBox="0 0 840 186" role="img" aria-labelledby="title desc">
+  <title id="title">Three ways to move between tracks</title>
+  <desc id="desc">An illustration of back-to-back tracks, a fixed overlap, and an overlap aligned to track beats. Pink is the outgoing track; blue is the incoming track.</desc>
+  <defs>
+    <pattern id="beats" width="22" height="54" patternUnits="userSpaceOnUse">
+      <path d="M1 0v54" stroke="#a5b4fc" stroke-opacity=".45" stroke-dasharray="3 4"/>
+    </pattern>
+  </defs>
+  <rect x=".5" y=".5" width="839" height="185" rx="22" fill="#0e111c" stroke="#353c55"/>
+  <g fill="#171d2e" stroke="#2c3551">
+    <rect x="18" y="17" width="256" height="122" rx="13"/>
+    <rect x="292" y="17" width="256" height="122" rx="13"/>
+    <rect x="566" y="17" width="256" height="122" rx="13"/>
+  </g>
+  <g fill="#f4f7ff" font-family="system-ui,sans-serif" font-size="17" font-weight="650">
+    <text x="35" y="46">Gapless</text>
+    <text x="309" y="46">Crossfade</text>
+    <text x="583" y="46">AutoMix</text>
+  </g>
+  <g fill="none" stroke="#37415d" stroke-width="1">
+    <path d="M35 80h222M35 104h222M309 80h222M309 104h222M583 80h222M583 104h222"/>
+  </g>
+  <path d="M146 64v58" stroke="#aab4ce" stroke-dasharray="3 4"/>
+  <rect x="378" y="63" width="84" height="58" rx="6" fill="#57528e" opacity=".36"/>
+  <rect x="652" y="63" width="103" height="58" rx="6" fill="#6554ad" opacity=".37"/>
+  <rect x="652" y="65" width="103" height="54" fill="url(#beats)"/>
+  <g fill="none" stroke="#ff738d" stroke-width="8" stroke-linecap="round"><path d="M36 80h107M310 80h149M584 80h168"/></g>
+  <g fill="none" stroke="#7bdcff" stroke-width="8" stroke-linecap="round"><path d="M149 104h106M381 104h148M655 104h148"/></g>
+  <g font-family="system-ui,sans-serif" font-size="14" fill="#d2dbf0" text-anchor="middle">
+    <circle cx="300" cy="161" r="4" fill="#ff738d"/><text x="359" y="166">Outgoing track</text>
+    <circle cx="450" cy="161" r="4" fill="#7bdcff"/><text x="511" y="166">Incoming track</text>
+  </g>
+</svg>

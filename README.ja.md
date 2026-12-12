@@ -8,26 +8,26 @@
 
 # BitChord
 
-**SwiftUI で開発し、独立してメンテナンスしている iPhone・iPad 向け音楽プレーヤー**
+**次の曲まで、ひとつのミックスに。**
 
-YouTube Music、端末内のファイル、WebDAV ライブラリの曲をひとつの再生キューにまとめられます。<br>
-AutoMix で曲を自然につないだり、ライブアルバムを曲間の空白なしで楽しんだりできます。
+iPhone・iPad 向けのオープンソース音楽プレーヤー。YouTube Music、ローカルファイル、WebDAV をひとつのキューにまとめ、AutoMix で曲をつなげます。
 
-[![最新版](https://img.shields.io/github/v/release/flyingsquirrel0419/BitChord?label=Download&color=F52652&style=flat-square)](https://github.com/flyingsquirrel0419/BitChord/releases/latest)
 [![iOS・iPadOS 18 以降](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#インストール)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
+<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="iPhone・iPad 向け BitChord をダウンロード"></a>
+
 [**インストール**](#インストール)　·　[再生モード](#再生モード)　·　[ソースからビルド](#ソースからビルド) · [ドキュメント](docs/README.md)
 
-<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="最近再生した曲とミニプレーヤーが表示された iPhone のホーム画面"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="気分やジャンルのカードが並ぶ iPhone の探索画面"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="最近再生した曲とミニプレーヤーが表示された iPhone のホーム画面"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="気分やジャンルのカードが並ぶ iPhone の探索画面"></a>
+
+<sub>iPhone のホーム画面と探索画面</sub>
 
 </div>
 
 <a id="download"></a>
 
 ## インストール
-
-<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" alt="iPhone・iPad 版 BitChord をダウンロード" width="210"></a>
 
 1. [最新版](https://github.com/flyingsquirrel0419/BitChord/releases/latest)の **Assets** から、名前が `-ios-unsigned.ipa` で終わるファイルをダウンロードします。iOS または iPadOS 18 以降が必要です。
 2. [AltStore](https://altstore.io)、[SideStore](https://sidestore.io)、[Sideloadly](https://sideloadly.io) のいずれかで IPA に署名してインストールします。端末に案内が表示されたら、開発元のプロファイルを信頼してください。
@@ -43,6 +43,10 @@ AutoMix で曲を自然につないだり、ライブアルバムを曲間の空
 <a id="features"></a>
 
 ## 再生モード
+
+同じキューを、3つの方法で。ギャップレス再生はアルバムの流れを保ち、クロスフェードは指定した時間で曲を重ね、AutoMix は曲に合わせて切り替え方を調整します。
+
+![曲間を空けない再生、固定時間のクロスフェード、拍に合わせたミックスの比較図](artwork/readme/playback-modes.svg)
 
 | 聴き方 | 設定方法 |
 | --- | --- |

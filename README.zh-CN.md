@@ -8,26 +8,26 @@
 
 # BitChord
 
-**独立维护的 iPhone 和 iPad 音乐播放器，采用 SwiftUI 开发**
+**让下一首歌融入当前的混音。**
 
-将 YouTube Music、本地文件和 WebDAV 音乐库中的歌曲加入同一个播放队列。<br>
-用 AutoMix 自然衔接歌曲，或无缝播放整张现场专辑。
+适用于 iPhone 和 iPad 的开源音乐播放器。将 YouTube Music、本地文件与 WebDAV 加入同一队列，再由 AutoMix 按歌曲特点衔接。
 
-[![最新版本](https://img.shields.io/github/v/release/flyingsquirrel0419/BitChord?label=Download&color=F52652&style=flat-square)](https://github.com/flyingsquirrel0419/BitChord/releases/latest)
 [![iOS 和 iPadOS 18 或更高版本](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#安装)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
+<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="下载 iPhone 和 iPad 版 BitChord"></a>
+
 [**安装**](#安装)　·　[播放方式](#播放方式)　·　[从源码构建](#从源码构建) · [文档](docs/README.md)
 
-<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="iPhone 首页中的最近播放和迷你播放器"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="iPhone 探索页面中的心情和流派卡片"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="iPhone 首页中的最近播放和迷你播放器"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="iPhone 探索页面中的心情和流派卡片"></a>
+
+<sub>iPhone 实机界面：主页与探索</sub>
 
 </div>
 
 <a id="download"></a>
 
 ## 安装
-
-<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" alt="下载适用于 iPhone 和 iPad 的 BitChord" width="210"></a>
 
 1. 在[最新版本](https://github.com/flyingsquirrel0419/BitChord/releases/latest)的 **Assets** 中下载以 `-ios-unsigned.ipa` 结尾的文件。需要 iOS 或 iPadOS 18 及以上版本。
 2. 使用 [AltStore](https://altstore.io)、[SideStore](https://sidestore.io) 或 [Sideloadly](https://sideloadly.io) 签名并安装 IPA。如设备提示，请信任开发者描述文件。
@@ -43,6 +43,10 @@
 <a id="features"></a>
 
 ## 播放方式
+
+同一队列，三种听法。无缝播放保留专辑的连贯性，交叉淡化按设定时长衔接，AutoMix 则根据歌曲调整过渡方式。
+
+![无缝衔接、固定时长淡化和按节拍衔接的对比示意图](artwork/readme/playback-modes.svg)
 
 | 想要的效果 | 设置方法 |
 | --- | --- |

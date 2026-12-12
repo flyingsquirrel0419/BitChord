@@ -8,26 +8,26 @@
 
 # BitChord
 
-**Reproductor de música independiente para iPhone y iPad, creado con SwiftUI**
+**Haz que la siguiente canción sea parte de la mezcla.**
 
-Combina canciones de YouTube Music, archivos locales y bibliotecas WebDAV en una sola cola.<br>
-Deja que AutoMix enlace las canciones o escucha un álbum en directo sin pausas.
+Un reproductor de código abierto para iPhone y iPad. Reúne YouTube Music, archivos locales y WebDAV en una cola y deja que AutoMix elija la transición.
 
-[![Última versión](https://img.shields.io/github/v/release/flyingsquirrel0419/BitChord?label=Download&color=F52652&style=flat-square)](https://github.com/flyingsquirrel0419/BitChord/releases/latest)
 [![iOS y iPadOS 18 o posterior](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#instalación)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
+<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="Descargar BitChord para iPhone y iPad"></a>
+
 [**Instalación**](#instalación)　·　[Modos de reproducción](#modos-de-reproducción)　·　[Compilar desde el código fuente](#compilar-desde-el-código-fuente) · [Documentación](docs/README.md)
 
-<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="Inicio en iPhone con temas recientes y minirreproductor"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="Explorar en iPhone con tarjetas de estados de ánimo y géneros"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="Inicio en iPhone con temas recientes y minirreproductor"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="Explorar en iPhone con tarjetas de estados de ánimo y géneros"></a>
+
+<sub>Inicio y Explorar en iPhone</sub>
 
 </div>
 
 <a id="download"></a>
 
 ## Instalación
-
-<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" alt="Descargar BitChord para iPhone y iPad" width="210"></a>
 
 1. En la [última versión](https://github.com/flyingsquirrel0419/BitChord/releases/latest), abre **Assets** y descarga el archivo que termina en `-ios-unsigned.ipa`. Necesitas iOS o iPadOS 18 o posterior.
 2. Firma e instala el archivo IPA con [AltStore](https://altstore.io), [SideStore](https://sidestore.io) o [Sideloadly](https://sideloadly.io). Si el dispositivo lo solicita, marca el perfil del desarrollador como de confianza.
@@ -43,6 +43,10 @@ Para conservar tus datos, instala la nueva IPA sobre la aplicación existente co
 <a id="features"></a>
 
 ## Modos de reproducción
+
+Una cola, tres formas de escucharla. Gapless conserva la continuidad del álbum, Crossfade usa el tiempo que elijas y AutoMix adapta la transición a las canciones.
+
+![Ilustración comparativa de reproducción sin pausas, fundido fijo y transición adaptada al ritmo](artwork/readme/playback-modes.svg)
 
 | Si quieres… | Prueba esto |
 | --- | --- |

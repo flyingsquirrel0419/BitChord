@@ -8,24 +8,24 @@
 
 # BitChord
 
-**독립 프로젝트로 개발하는 iPhone·iPad용 SwiftUI 음악 플레이어**
+**다음 곡까지, 한 곡처럼.**
 
-YouTube Music, 기기 안의 음악 파일, WebDAV 보관함을 하나의 재생 대기열에 담으세요.<br>
-AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 들을 수 있습니다.
+YouTube Music, 로컬 파일, WebDAV를 하나의 대기열에 담는 iPhone·iPad용 오픈소스 플레이어. 곡을 잇는 타이밍은 AutoMix에 맡겨보세요.
 
-[![최신 버전](https://img.shields.io/github/v/release/flyingsquirrel0419/BitChord?label=Download&color=F52652&style=flat-square)](https://github.com/flyingsquirrel0419/BitChord/releases/latest)
 [![iOS 및 iPadOS 18 이상](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#설치)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
+<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="iPhone·iPad용 BitChord 다운로드"></a>
+
 [**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기) · [문서](docs/README.md)
 
-<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="최근 재생 목록과 미니 플레이어가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="분위기와 장르 카드가 보이는 iPhone 탐색 화면"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="최근 재생 목록과 미니 플레이어가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="분위기와 장르 카드가 보이는 iPhone 탐색 화면"></a>
+
+<sub>iPhone 실기기 화면 · 홈과 탐색</sub>
 
 </div>
 
 ## 설치
-
-<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" alt="iPhone·iPad용 BitChord 다운로드" width="210"></a>
 
 1. [최신 릴리스](https://github.com/flyingsquirrel0419/BitChord/releases/latest)의 **Assets**에서 이름이 `-ios-unsigned.ipa`로 끝나는 파일을 받으세요. iOS 또는 iPadOS 18 이상이 필요합니다.
 2. [AltStore](https://altstore.io), [SideStore](https://sidestore.io), [Sideloadly](https://sideloadly.io) 중 하나로 IPA에 서명하고 설치하세요. 기기에서 요청하면 개발자 프로필을 신뢰하도록 설정하세요.
@@ -41,6 +41,10 @@ AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 �
 [재생 모드 가이드](docs/PLAYBACK.md) · [설치·재생 문제 해결](docs/TROUBLESHOOTING.md)
 
 ## 재생 방식
+
+같은 대기열도 세 가지 방식으로 들을 수 있어요. Gapless는 앨범의 흐름을 그대로, Crossfade는 정해둔 시간만큼, AutoMix는 곡에 맞춰 이어줍니다.
+
+![곡을 바로 잇는 Gapless, 고정 시간만큼 겹치는 Crossfade, 박자를 분석하는 AutoMix 비교 그림](artwork/readme/playback-modes.svg)
 
 | 이렇게 듣고 싶다면 | 이렇게 설정하세요 |
 | --- | --- |
