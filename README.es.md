@@ -19,7 +19,9 @@ Deja que AutoMix enlace las canciones o escucha un álbum en directo sin pausas.
 
 [**Instalación**](#instalación)　·　[Modos de reproducción](#modos-de-reproducción)　·　[Compilar desde el código fuente](#compilar-desde-el-código-fuente) · [Documentación](docs/README.md)
 
-<a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="Álbumes recientes y listas destacadas en el iPhone"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="Explorar por género o estado de ánimo en el iPad con el minirreproductor al pie"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="Inicio en iPhone con temas recientes y minirreproductor"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="Explorar en iPhone con tarjetas de estados de ánimo y géneros"></a>
+
+[Ver la interfaz para iPad](artwork/readme/ipad.webp)
 
 </div>
 

@@ -19,7 +19,9 @@ Blend songs with AutoMix or listen to albums gaplessly.
 
 [**Install**](#install) · [Listening modes](#listening-modes) · [Documentation](docs/README.md) · [Contribute](CONTRIBUTING.md)
 
-<a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="Listen Now on iPhone, showing recent albums and featured playlists"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="Explore on iPad, with music by mood and genre above the mini player"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="iPhone Listen Now with recent tracks and the mini player"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="iPhone Explore with mood and genre cards"></a>
+
+[See the iPad layout](artwork/readme/ipad.webp)
 
 </div>
 
@@ -89,7 +91,7 @@ For playback reports, include the BitChord build number, source, output route, a
 
 ## Credits
 
-This project builds on the [Apple port by Martin BAGUMA](https://github.com/bagumamartin/BitChord). The [iPhone and iPad screenshots](artwork/Sources.md) come from the project’s Apple cover artwork.
+This project builds on the [Apple port by Martin BAGUMA](https://github.com/bagumamartin/BitChord). See [artwork sources](artwork/Sources.md) for the iPhone captures and the iPad mockup.
 
 Derived from [BitChord](https://github.com/kushagrasinghx/BitChord), Copyright © Kushagra Singh and BitChord contributors, licensed under GPLv3. The Apple-platform port and additions are Copyright © 2026 Martin BAGUMA, also under GPLv3. Thanks to everyone who has contributed to these projects and this edition.
 

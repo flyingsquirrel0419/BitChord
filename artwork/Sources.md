@@ -18,3 +18,8 @@ The Apple Design Resources License permits the bezel only in depictions of mock-
 ## Pinterest pin
 
 The second artboard in `BitChord-Apple-Cover.sketch`, "BitChord · Pinterest pin", is a 2:3 (1000 × 1500) version of the cover built from the same layers: the headline is larger, the devices are scaled and stacked under it, and the footer line reads "Free and open source · Hi-Res audio · Automix". It is exported as `cover-exports/BitChord-Pinterest-1000x1500.png` and `cover-exports/BitChord-Pinterest-2000x3000.png`. The Mac stays the same flattened screenshot-in-bezel image, so the Apple Design Resources License terms above apply unchanged.
+
+## README screenshots
+
+- [Listen Now](readme/iphone-listen-now.jpg) and [Explore](readme/iphone-explore.jpg) are iPhone captures supplied by the BitChord maintainer for the README.
+- The [iPad preview](readme/ipad.webp) uses the existing Apple cover artwork described above.

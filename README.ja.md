@@ -19,7 +19,9 @@ AutoMix で曲を自然につないだり、ライブアルバムを曲間の空
 
 [**インストール**](#インストール)　·　[再生モード](#再生モード)　·　[ソースからビルド](#ソースからビルド) · [ドキュメント](docs/README.md)
 
-<a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="iPhone の最近再生したアルバムとおすすめプレイリスト"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="iPad のジャンル別・気分別の一覧と画面下部のミニプレーヤー"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="最近再生した曲とミニプレーヤーが表示された iPhone のホーム画面"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="気分やジャンルのカードが並ぶ iPhone の探索画面"></a>
+
+[iPad 版の画面を見る](artwork/readme/ipad.webp)
 
 </div>
 

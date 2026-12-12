@@ -19,7 +19,9 @@ AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 �
 
 [**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기) · [문서](docs/README.md)
 
-<a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="최근 들은 앨범과 추천 플레이리스트가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="분위기와 장르별로 음악을 탐색할 수 있는 iPad 화면과 하단 미니 플레이어"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="최근 재생 목록과 미니 플레이어가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="분위기와 장르 카드가 보이는 iPhone 탐색 화면"></a>
+
+[iPad 화면 보기](artwork/readme/ipad.webp)
 
 </div>
 
@@ -99,7 +101,7 @@ Xcode에서 **BitChord** 스킴과 iPhone, iPad 또는 Apple Silicon 시뮬레�
 
 ## 만든 사람들
 
-이 저장소는 [Kushagra Singh과 기여자들의 BitChord](https://github.com/kushagrasinghx/BitChord)를 Apple 플랫폼으로 이식한 [Martin BAGUMA의 프로젝트](https://github.com/bagumamartin/BitChord)를 기반으로 합니다. [iPhone과 iPad 화면](artwork/Sources.md)은 프로젝트의 기존 디자인 파일에서 가져왔습니다.
+이 저장소는 [Kushagra Singh과 기여자들의 BitChord](https://github.com/kushagrasinghx/BitChord)를 Apple 플랫폼으로 이식한 [Martin BAGUMA의 프로젝트](https://github.com/bagumamartin/BitChord)를 기반으로 합니다. iPhone 실기기 캡처와 iPad 목업은 [이미지 출처](artwork/Sources.md)를 참고하세요.
 
 원본의 [고정 리비전](https://github.com/kushagrasinghx/BitChord/tree/fe198ac0bde052f8b84cfd84b1d271f8f1fcc7b2)과 [기여자 목록](https://github.com/kushagrasinghx/BitChord/blob/fe198ac/MAINTAINERS.md), InnerTubeX, Orchard, LastWave-native, am-lyrics의 기여 내용과 저작권 표기는 [영문 크레딧](README.md#credits)에서 확인할 수 있습니다.
 

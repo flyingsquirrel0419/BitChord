@@ -19,7 +19,9 @@
 
 [**安装**](#安装)　·　[播放方式](#播放方式)　·　[从源码构建](#从源码构建) · [文档](docs/README.md)
 
-<a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="iPhone 上的最近播放和精选歌单"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="iPad 上按心情和流派浏览音乐，底部为迷你播放器"></a>
+<a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="iPhone 首页中的最近播放和迷你播放器"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="iPhone 探索页面中的心情和流派卡片"></a>
+
+[查看 iPad 界面](artwork/readme/ipad.webp)
 
 </div>
 
