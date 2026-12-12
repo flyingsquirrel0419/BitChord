@@ -343,6 +343,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
     var preparing: Bool { playback.preparing }
     var artworkData: Data?
     var artworkURL: String?
+    var coverMotionEnabled = false
     var animatedURL: URL?
     var animatedFallbackURL: URL?
     var canNext = false
@@ -381,24 +382,29 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 return try ArtworkRepresentation(data: data)
             }
             : nil
-        if let artwork, let animatedURL {
+        let movie = animatedURL
+        let cover = coverMotionEnabled ? imageData : nil
+        if let artwork, movie != nil || cover != nil {
+            let key = movie?.absoluteString ?? "cover-\(imageURL ?? "embedded")"
+            let resolve: @Sendable (Bool) async -> URL? = { square in
+                let assets = AnimatedArtworkAssets.shared
+                if let movie { return await assets.preparedVideo(for: movie, square: square) }
+                guard let cover else { return nil }
+                return await assets.preparedCoverMotion(for: cover, id: contentID, square: square)
+            }
             let animated = AnimatedArtwork(
-                id: "\(contentID)|\(animatedURL.absoluteString)",
+                id: "\(contentID)|\(key)",
                 supportedAspectRatios: [.square, .tall],
                 preview: { _, ratio in
                     PlaybackDebugLog.shared.record("Now Playing animated preview requested ratio=\(ratio)")
-                    guard let video = await AnimatedArtworkAssets.shared.preparedVideo(
-                        for: animatedURL, square: ratio == .square
-                    ), let data = await AnimatedArtworkAssets.shared.previewData(for: video)
+                    guard let video = await resolve(ratio == .square), let data = await AnimatedArtworkAssets.shared.previewData(for: video)
                     else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
                     PlaybackDebugLog.shared.record("Now Playing animated preview supplied ratio=\(ratio)")
                     return try ArtworkRepresentation(data: data)
                 },
                 video: { _, ratio in
                     PlaybackDebugLog.shared.record("Now Playing animated video requested ratio=\(ratio)")
-                    guard let video = await AnimatedArtworkAssets.shared.preparedVideo(
-                        for: animatedURL, square: ratio == .square
-                    ) else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+                    guard let video = await resolve(ratio == .square) else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
                     PlaybackDebugLog.shared.record("Now Playing animated video supplied ratio=\(ratio)")
                     return video
                 }
@@ -514,12 +520,14 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         self.duration = duration
         self.artworkData = artworkData
         self.artworkURL = thumbnailUrl
+        coverMotionEnabled = PlatformSettings.shared.getBoolean(key: "animated_canvas", default: true)
         let speed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
         updateRate(isPlaying ? speed : 0, position: elapsed)
     }
 
     func updateAnimatedArtwork(for id: String, url: URL?, fallback: URL?) {
         guard contentID == id else { return }
+        coverMotionEnabled = PlatformSettings.shared.getBoolean(key: "animated_canvas", default: true)
         guard animatedURL != url || animatedFallbackURL != fallback else { return }
         animatedURL = url
         animatedFallbackURL = fallback

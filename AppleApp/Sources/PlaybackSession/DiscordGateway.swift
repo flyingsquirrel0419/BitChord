@@ -29,6 +29,9 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private var awaitingAck = false
     /// The latest presence, re-sent after every READY.
     private var lastPresence: String?
+    private var artworkTask: URLSessionDataTask?
+    private var artworkPaths: [String: String] = [:]
+    private var retryArtworkAfter = Date.distantPast
     private var failures = 0
     /// Bumped on every connect, so callbacks from a socket already replaced are ignored.
     private var generation = 0
@@ -104,6 +107,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         heartbeat = nil
         reconnectTimer?.invalidate()
         reconnectTimer = nil
+        artworkTask?.cancel()
+        artworkTask = nil
         ready = false
         receivedHello = false
         awaitingAck = false
@@ -255,14 +260,47 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     }
 
     private func sendPresence(_ payload: String) {
-        send(payload)
-        let image = (try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])
-            .flatMap { $0["d"] as? [String: Any] }
-            .flatMap { $0["activities"] as? [[String: Any]] }?.first
-            .flatMap { $0["assets"] as? [String: Any] }?["large_image"] as? String
-        let imageHost = image.flatMap { URL(string: $0)?.host } ?? "none"
-        PlaybackDebugLog.shared.record(
-            "Discord presence submitted artwork=\(image != nil) imageHost=\(imageHost) ready=\(ready)"
-        )
+        artworkTask?.cancel()
+        artworkTask = nil
+        guard let cover = DiscordArtwork(payload), let token, let session,
+              let endpoint = URL(string: "https://discord.com/api/v10/applications/\(cover.application)/external-assets") else {
+            send(payload)
+            PlaybackDebugLog.shared.record("Discord presence sent without proxy-eligible artwork")
+            return
+        }
+        if let path = artworkPaths[cover.url], let cached = cover.replacingImage(path: path) {
+            send(cached)
+            PlaybackDebugLog.shared.record("Discord artwork proxy cache hit")
+            return
+        }
+        guard Date() >= retryArtworkAfter else { send(payload); return }
+        var request = URLRequest(url: endpoint, timeoutInterval: 4)
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.setValue(token, forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["urls": [cover.url]])
+        let connection = generation
+        artworkTask = session.dataTask(with: request) { [weak self] data, response, error in
+            guard let self, self.ready, self.generation == connection,
+                  self.lastPresence == payload, (error as? URLError)?.code != .cancelled else { return }
+            let http = response as? HTTPURLResponse
+            let status = http?.statusCode ?? 0
+            if status == 429 {
+                let delay = Double(http?.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 60
+                self.retryArtworkAfter = Date().addingTimeInterval(max(1, delay))
+            }
+            if (200..<300).contains(status), let data, let path = cover.path(from: data),
+               let resolved = cover.replacingImage(path: path) {
+                if self.artworkPaths.count >= 64 { self.artworkPaths.removeAll() }
+                self.artworkPaths[cover.url] = path
+                self.send(resolved)
+                PlaybackDebugLog.shared.record("Discord artwork proxy resolved HTTP \(status)")
+            } else {
+                self.send(payload)
+                PlaybackDebugLog.shared.record("Discord artwork proxy unavailable HTTP \(status), using public URL")
+            }
+        }
+        artworkTask?.resume()
     }
 }

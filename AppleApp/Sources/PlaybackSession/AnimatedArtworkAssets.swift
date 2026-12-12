@@ -2,6 +2,7 @@ import Foundation
 #if os(iOS)
 import AVFoundation
 import UIKit
+import CryptoKit
 
 /// Prepares a local 3:4 movie and a matching first-frame preview for Now Playing.
 /// Canvas providers commonly return portrait video, which the system ignores
@@ -13,26 +14,33 @@ actor AnimatedArtworkAssets {
     /// A short, seamless motion version of the actual sleeve for recordings
     /// without a publisher-supplied Canvas. It uses the same local-file path as
     /// a real Canvas, so the system can request it on the lock screen.
-    func preparedCoverMotion(for data: Data, id: String) async -> URL? {
+    func preparedCoverMotion(for data: Data, id: String, square: Bool) async -> URL? {
+        let shape = square ? "square" : "tall"
+        let identity = id + SHA256.hash(data: data).description
         let output = DiskCache.cachesSubfolder("canvas-now-playing").appendingPathComponent(
-            "\(DiskCache.hashName(id))-cover-now-playing-tall.mp4"
+            "\(DiskCache.hashName(identity))-cover-now-playing-\(shape).mp4"
         )
+        if let pending = pending[output.path] { return await pending.value }
         if FileManager.default.fileExists(atPath: output.path) {
             DiskCache.allowLockedPlayback(output)
+            DiskCache.touch(output)
             return output
         }
-        let key = "cover|\(id)"
-        if let pending = pending[key] { return await pending.value }
-        let task = Task.detached(priority: .utility) { Self.writeCoverMotion(data: data, to: output) }
+        let key = output.path
+        let task = Task.detached(priority: .utility) { Self.writeCoverMotion(data: data, to: output, square: square) }
         pending[key] = task
         let result = await task.value
         pending[key] = nil
+        if let result {
+            DiskCache.trimFolder(result.deletingLastPathComponent(), limitBytes: 100 * 1024 * 1024,
+                                 keepingPrefix: result.deletingPathExtension().lastPathComponent)
+        }
         return result
     }
 
-    private nonisolated static func writeCoverMotion(data: Data, to output: URL) -> URL? {
+    private nonisolated static func writeCoverMotion(data: Data, to output: URL, square: Bool) -> URL? {
         guard let image = UIImage(data: data)?.cgImage else { return nil }
-        let width = 540, height = 720, fps: Int32 = 20, frames = 120
+        let width = 540, height = square ? 540 : 720, fps: Int32 = 15, frames = 90
         do {
             let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -54,15 +62,16 @@ actor AnimatedArtworkAssets {
             writer.add(input)
             guard writer.startWriting() else { return nil }
             writer.startSession(atSourceTime: .zero)
+            let deadline = ProcessInfo.processInfo.systemUptime + 10
             var appended = 0
             for frame in 0..<frames {
-                while !input.isReadyForMoreMediaData && writer.status == .writing {
+                while !input.isReadyForMoreMediaData && writer.status == .writing && ProcessInfo.processInfo.systemUptime < deadline {
                     Thread.sleep(forTimeInterval: 0.005)
                 }
-                guard writer.status == .writing else { break }
+                guard writer.status == .writing, input.isReadyForMoreMediaData else { break }
                 var buffer: CVPixelBuffer?
-                guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32ARGB,
-                                          attrs as CFDictionary, &buffer) == kCVReturnSuccess,
+                guard let pool = adaptor.pixelBufferPool,
+                      CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess,
                       let buffer else { break }
                 CVPixelBufferLockBaseAddress(buffer, [])
                 let context = CGContext(
@@ -95,6 +104,7 @@ actor AnimatedArtworkAssets {
                 return nil
             }
             DiskCache.allowLockedPlayback(output)
+            DiskCache.touch(output)
             return output
         } catch {
             try? FileManager.default.removeItem(at: output)
@@ -127,6 +137,7 @@ actor AnimatedArtworkAssets {
         )
         if FileManager.default.fileExists(atPath: output.path) {
             DiskCache.allowLockedPlayback(output)
+            DiskCache.touch(output)
             return output
         }
         let asset = AVURLAsset(url: local)
@@ -172,6 +183,7 @@ actor AnimatedArtworkAssets {
             return nil
         }
         DiskCache.allowLockedPlayback(output)
+        DiskCache.trimFolder(output.deletingLastPathComponent(), limitBytes: 100 * 1024 * 1024, keepingPrefix: output.deletingPathExtension().lastPathComponent)
         PlaybackDebugLog.shared.record("Now Playing animated artwork prepared \(square ? "1:1" : "3:4") local video")
         return output
     }

@@ -12,23 +12,6 @@ import AppKit
 
 // Spotify Canvas lookups.
 extension PlaybackController {
-    func prepareCoverMotion(for entryID: String, artworkData: Data) {
-#if os(iOS)
-        guard NetworkQuality.shared.canvasAllowed, canvasURL == nil else { return }
-        Task { @MainActor [weak self] in
-            guard let video = await AnimatedArtworkAssets.shared.preparedCoverMotion(
-                for: artworkData, id: entryID
-            ) else {
-                PlaybackDebugLog.shared.record("Now Playing cover motion preparation id=\(entryID) success=false")
-                return
-            }
-            guard let self, self.current?.id == entryID, self.canvasURL == nil else { return }
-            self.nowPlaying.updateAnimatedArtwork(for: entryID, url: video, fallback: nil)
-            PlaybackDebugLog.shared.record("Now Playing cover motion preparation id=\(entryID) success=true")
-        }
-#endif
-    }
-
     /// Re-read the feature/network preferences and run the same lookup used
     /// when a track starts. Settings surfaces call this after changing a
     /// canvas preference.
@@ -128,13 +111,11 @@ extension PlaybackController {
 
     private func prepareSystemArtwork(for entryID: String, source: URL, fallback: URL?, generation: UInt64) {
 #if os(iOS)
+        guard #available(iOS 27, *) else { return }
         Task { @MainActor [weak self] in
             var video = await AnimatedArtworkAssets.shared.preparedVideo(for: source)
             if video == nil, let fallback {
                 video = await AnimatedArtworkAssets.shared.preparedVideo(for: fallback)
-            }
-            if let video {
-                _ = await AnimatedArtworkAssets.shared.preparedVideo(for: video, square: true)
             }
             PlaybackDebugLog.shared.record("Now Playing animated video preparation id=\(entryID) success=\(video != nil)")
             guard let self, self.canvasLookupGeneration == generation,
