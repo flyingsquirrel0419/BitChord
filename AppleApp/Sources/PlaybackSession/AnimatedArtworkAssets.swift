@@ -10,6 +10,98 @@ actor AnimatedArtworkAssets {
     static let shared = AnimatedArtworkAssets()
     private var pending: [String: Task<URL?, Never>] = [:]
 
+    /// A short, seamless motion version of the actual sleeve for recordings
+    /// without a publisher-supplied Canvas. It uses the same local-file path as
+    /// a real Canvas, so the system can request it on the lock screen.
+    func preparedCoverMotion(for data: Data, id: String) async -> URL? {
+        let output = DiskCache.cachesSubfolder("canvas-now-playing").appendingPathComponent(
+            "\(DiskCache.hashName(id))-cover-now-playing-tall.mp4"
+        )
+        if FileManager.default.fileExists(atPath: output.path) {
+            DiskCache.allowLockedPlayback(output)
+            return output
+        }
+        let key = "cover|\(id)"
+        if let pending = pending[key] { return await pending.value }
+        let task = Task.detached(priority: .utility) { Self.writeCoverMotion(data: data, to: output) }
+        pending[key] = task
+        let result = await task.value
+        pending[key] = nil
+        return result
+    }
+
+    private nonisolated static func writeCoverMotion(data: Data, to output: URL) -> URL? {
+        guard let image = UIImage(data: data)?.cgImage else { return nil }
+        let width = 540, height = 720, fps: Int32 = 20, frames = 120
+        do {
+            let writer = try AVAssetWriter(outputURL: output, fileType: .mp4)
+            let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+                AVVideoCodecKey: AVVideoCodecType.h264,
+                AVVideoWidthKey: width,
+                AVVideoHeightKey: height,
+                AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_000_000]
+            ])
+            input.expectsMediaDataInRealTime = false
+            let attrs: [String: Any] = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32ARGB,
+                kCVPixelBufferWidthKey as String: width,
+                kCVPixelBufferHeightKey as String: height,
+                kCVPixelBufferCGImageCompatibilityKey as String: true,
+                kCVPixelBufferCGBitmapContextCompatibilityKey as String: true
+            ]
+            let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: attrs)
+            guard writer.canAdd(input) else { return nil }
+            writer.add(input)
+            guard writer.startWriting() else { return nil }
+            writer.startSession(atSourceTime: .zero)
+            var appended = 0
+            for frame in 0..<frames {
+                while !input.isReadyForMoreMediaData && writer.status == .writing {
+                    Thread.sleep(forTimeInterval: 0.005)
+                }
+                guard writer.status == .writing else { break }
+                var buffer: CVPixelBuffer?
+                guard CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32ARGB,
+                                          attrs as CFDictionary, &buffer) == kCVReturnSuccess,
+                      let buffer else { break }
+                CVPixelBufferLockBaseAddress(buffer, [])
+                let context = CGContext(
+                    data: CVPixelBufferGetBaseAddress(buffer), width: width, height: height,
+                    bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
+                    space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+                )
+                if let context {
+                    context.setFillColor(UIColor.black.cgColor)
+                    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+                    let phase = Double(frame) / Double(frames)
+                    let zoom = 1.02 + 0.04 * (1 - cos(phase * 2 * .pi)) / 2
+                    let scale = max(Double(width) / Double(image.width), Double(height) / Double(image.height)) * zoom
+                    let w = Double(image.width) * scale, h = Double(image.height) * scale
+                    context.draw(image, in: CGRect(x: (Double(width) - w) / 2,
+                                                   y: (Double(height) - h) / 2, width: w, height: h))
+                }
+                CVPixelBufferUnlockBaseAddress(buffer, [])
+                guard context != nil,
+                      adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: fps)) else { break }
+                appended += 1
+            }
+            input.markAsFinished()
+            let done = DispatchSemaphore(value: 0)
+            writer.finishWriting { done.signal() }
+            done.wait()
+            guard writer.status == .completed, appended == frames else {
+                try? FileManager.default.removeItem(at: output)
+                return nil
+            }
+            DiskCache.allowLockedPlayback(output)
+            return output
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            return nil
+        }
+    }
+
     func preparedVideo(for source: URL, square: Bool = false) async -> URL? {
         let shape = square ? "square" : "tall"
         if source.isFileURL && source.lastPathComponent.hasSuffix("-now-playing-\(shape).mp4") {

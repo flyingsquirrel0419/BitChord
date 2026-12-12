@@ -140,6 +140,7 @@ extension PlaybackController {
                     duration: self.duration, artworkData: data,
                     thumbnailUrl: entry.thumbnailUrl, isPlaying: self.isPlaying, position: self.position
                 )
+                self.prepareCoverMotion(for: entry.id, artworkData: data)
                 self.widgetPublisher.publish(entry: self.current, isPlaying: self.isPlaying, canNext: self.canPlayNext, canPrevious: self.canPlayPrevious)
             }
         }

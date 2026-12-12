@@ -256,8 +256,13 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
 
     private func sendPresence(_ payload: String) {
         send(payload)
+        let image = (try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])
+            .flatMap { $0["d"] as? [String: Any] }
+            .flatMap { $0["activities"] as? [[String: Any]] }?.first
+            .flatMap { $0["assets"] as? [String: Any] }?["large_image"] as? String
+        let imageHost = image.flatMap { URL(string: $0)?.host } ?? "none"
         PlaybackDebugLog.shared.record(
-            "Discord presence submitted artwork=\(payload.contains("\"large_image\"")) ready=\(ready)"
+            "Discord presence submitted artwork=\(image != nil) imageHost=\(imageHost) ready=\(ready)"
         )
     }
 }

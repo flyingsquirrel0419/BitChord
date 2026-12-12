@@ -102,9 +102,13 @@ object DiscordBridge {
         }
         val buttons = if (buttonLabels.isEmpty()) "" else
             ""","buttons":[${buttonLabels.joinToString(",") { jsonStr(it) }}]"""
-        val image = thumbnailUrl?.takeIf { it.startsWith("https://") && it.length <= 300 }
-            ?: videoId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-                ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+        // Catalogue artwork URLs are often sized, signed or redirected. Discord's
+        // media proxy fetches the URL itself and may not be able to use those.
+        // A stable, public image for a YouTube catalogue ID survives cache and
+        // lossless source swaps, where `source` no longer starts with `yt:`.
+        val image = videoId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+            ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+            ?: thumbnailUrl?.takeIf { it.startsWith("https://") && it.length <= 300 }
         val assets = image?.let {
             ""","assets":{"large_image":${jsonStr(it)},"large_text":${jsonStr(album?.takeIf(String::isNotBlank) ?: title)}}"""
         } ?: ""

@@ -32,4 +32,16 @@ class DiscordBridgePresenceTest {
             .jsonArray.first().jsonObject
         assertFalse("assets" in activity)
     }
+
+    @Test fun stableYoutubeImageTakesPriorityOverTransientArtworkUrl() {
+        val payload = DiscordBridge.presencePayload(
+            title = "Song", artist = "Artist", album = null,
+            positionMs = 0, durationMs = 100000, speed = 1f,
+            videoId = "fC3bOM8whxA", thumbnailUrl = "https://lh3.googleusercontent.com/signed-image=w544-h544",
+        )
+        val activity = Json.parseToJsonElement(payload).jsonObject["d"]!!.jsonObject["activities"]!!
+            .jsonArray.first().jsonObject
+        assertEquals("https://i.ytimg.com/vi/fC3bOM8whxA/hqdefault.jpg",
+            activity["assets"]!!.jsonObject["large_image"]!!.jsonPrimitive.content)
+    }
 }

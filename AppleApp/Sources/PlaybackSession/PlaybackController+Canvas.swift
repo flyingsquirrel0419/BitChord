@@ -12,6 +12,23 @@ import AppKit
 
 // Spotify Canvas lookups.
 extension PlaybackController {
+    func prepareCoverMotion(for entryID: String, artworkData: Data) {
+#if os(iOS)
+        guard NetworkQuality.shared.canvasAllowed, canvasURL == nil else { return }
+        Task { @MainActor [weak self] in
+            guard let video = await AnimatedArtworkAssets.shared.preparedCoverMotion(
+                for: artworkData, id: entryID
+            ) else {
+                PlaybackDebugLog.shared.record("Now Playing cover motion preparation id=\(entryID) success=false")
+                return
+            }
+            guard let self, self.current?.id == entryID, self.canvasURL == nil else { return }
+            self.nowPlaying.updateAnimatedArtwork(for: entryID, url: video, fallback: nil)
+            PlaybackDebugLog.shared.record("Now Playing cover motion preparation id=\(entryID) success=true")
+        }
+#endif
+    }
+
     /// Re-read the feature/network preferences and run the same lookup used
     /// when a track starts. Settings surfaces call this after changing a
     /// canvas preference.
@@ -38,6 +55,7 @@ extension PlaybackController {
               // retaining its catalogue id. A true library file uses its
               // path as both id and source and has no catalogue lookup.
               !(entry.isLocal && entry.id == entry.source) else {
+            PlaybackDebugLog.shared.record("Now Playing animated lookup skipped id=\(entry.id) allowed=\(NetworkQuality.shared.canvasAllowed) local=\(entry.isLocal && entry.id == entry.source)")
             canvasURL = nil
             canvasFallbackURL = nil
             canvasSource = nil
@@ -53,9 +71,11 @@ extension PlaybackController {
                 guard let json, let data = json.data(using: .utf8),
                       let payload = try? JSONDecoder().decode(CanvasPayload.self, from: data),
                       let url = URL(string: payload.url) else {
+                    PlaybackDebugLog.shared.record("Now Playing animated lookup found no matching video id=\(entry.id) album=\(entry.albumName != nil)")
                     NSLog("[BitChord] no animated artwork found for '%@' by '%@'", entry.title, entry.artist)
                     return
                 }
+                PlaybackDebugLog.shared.record("Now Playing animated lookup matched id=\(entry.id) source=\(payload.source) host=\(url.host ?? "local") format=\(url.pathExtension.lowercased())")
                 self.canvasURL = url
                 self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
                 self.canvasSource = payload.source
@@ -81,10 +101,12 @@ extension PlaybackController {
                               let data = json.data(using: .utf8),
                               let payload = try? JSONDecoder().decode(CanvasPayload.self, from: data),
                               let url = URL(string: payload.url) else {
+                            PlaybackDebugLog.shared.record("Now Playing animated lookup found no matching video id=\(latest.id) album=true")
                             NSLog("[BitChord] no animated artwork found for '%@' by '%@' after album metadata arrived",
                                   latest.title, latest.artist)
                             return
                         }
+                        PlaybackDebugLog.shared.record("Now Playing animated lookup matched id=\(latest.id) source=\(payload.source) host=\(url.host ?? "local") format=\(url.pathExtension.lowercased()) album=true")
                         self.canvasURL = url
                         self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
                         self.canvasSource = payload.source
@@ -114,6 +136,7 @@ extension PlaybackController {
             if let video {
                 _ = await AnimatedArtworkAssets.shared.preparedVideo(for: video, square: true)
             }
+            PlaybackDebugLog.shared.record("Now Playing animated video preparation id=\(entryID) success=\(video != nil)")
             guard let self, self.canvasLookupGeneration == generation,
                   self.current?.id == entryID, let video else { return }
             self.nowPlaying.updateAnimatedArtwork(for: entryID, url: video, fallback: nil)
