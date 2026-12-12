@@ -1,4 +1,8 @@
 <div align="center">
+  <strong>한국어</strong> · <a href="README.md">English</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
+</div>
+
+<div align="center">
 
 <img src="artwork/readme/icon.png" width="88" alt="">
 
@@ -13,7 +17,7 @@ AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 �
 [![iOS 및 iPadOS 18 이상](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#설치)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기)　·　[English](README.md)
+[**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="최근 들은 앨범과 추천 플레이리스트가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="분위기와 장르별로 음악을 탐색할 수 있는 iPad 화면과 하단 미니 플레이어"></a>
 

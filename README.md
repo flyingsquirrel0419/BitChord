@@ -1,4 +1,8 @@
 <div align="center">
+  <a href="README.ko.md">한국어</a> · <strong>English</strong> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a>
+</div>
+
+<div align="center">
 
 <img src="artwork/readme/icon.png" width="88" alt="">
 
@@ -13,7 +17,7 @@ Let AutoMix handle the transitions, or hear each album gaplessly.
 [![iOS and iPadOS 18 or later](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#install)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**Install**](#install)　·　[Listening modes](#listening-modes)　·　[Build from source](#build-from-source)　·　[한국어](README.ko.md)
+[**Install**](#install)　·　[Listening modes](#listening-modes)　·　[Build from source](#build-from-source)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="Listen Now on iPhone, showing recent albums and featured playlists"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="Explore on iPad, with music by mood and genre above the mini player"></a>
 
