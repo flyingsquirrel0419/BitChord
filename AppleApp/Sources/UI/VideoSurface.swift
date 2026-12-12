@@ -73,6 +73,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
     /// line up.
     struct PlayerHooks {
         var track: () -> (title: String, artist: String, seconds: Double, durationText: String?)?
+        var loadingAudio: () -> Bool
         var playVideoVersion: (_ videoId: String, _ durationText: String?) -> Void
         var playSongVersion: () -> Void
         var next: () -> (videoId: String, title: String, artist: String, seconds: Double, durationText: String?)? = { nil }
@@ -87,10 +88,10 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
         self.hooks = hooks
     }
 
-    func setEnabled(_ on: Bool) {
+    func setEnabled(_ on: Bool, explicit: Bool = false) {
         guard gate.enabled != on else { return }
         PlaybackDebugLog.shared.record("video: switch \(on ? "on" : "off")", about: gate.trackId)
-        gate.setEnabled(on)
+        gate.setEnabled(on, explicit: explicit)
         if on { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastUsedKey) }
         // Off puts the song back if the music-video upload had taken its place.
         if !on {
@@ -255,11 +256,22 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
         )
         resolveTask = Task { [weak self] in
             guard let self else { return }
+            defer {
+                if !Task.isCancelled, self.mountedId == id {
+                    self.resolveTask = nil
+                    self.gate.finishRequest()
+                }
+            }
             do {
+                // Let the audio resolver finish before the picture competes
+                // for the same track and network connection.
+                while self.hooks?.loadingAudio() == true {
+                    try await Task.sleep(for: .milliseconds(100))
+                }
+                try Task.checkCancellation()
                 let side = try await InnertubeStreamResolver.shared.resolveVideo(videoId: id, forceRefresh: forceRefresh)
                 guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
                 self.resolvedId = id
-                self.resolveTask = nil
                 // The upload is itself a music video (and not a still image
                 // posted as one): same file, same timeline.
                 let sameFileIsPlayable = side.isAuthoritativeMusicVideo
@@ -280,6 +292,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                 let candidates = await Self.findVideoVersions(videoId: id, track: track)
                 guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
                 var fallback: VideoVersion?
+                var alignmentUnavailable = false
                 for candidate in candidates.prefix(3) {
                     let videoSide = try await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId)
                     guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
@@ -301,7 +314,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                         )
                         continue
                     }
-                    if fallback == nil { fallback = candidate }
+
                     PlaybackDebugLog.shared.record(
                         "video: aligning \(requestedTrack?.title ?? id) by \(requestedTrack?.artist ?? "") with \(candidate.videoId) (\(candidate.type ?? "untyped"), \(candidate.durationText ?? "?"), source=\(candidate.source ?? "search"))",
                         about: id
@@ -323,15 +336,23 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                         self.prepareAhead()
                         return
                     }
+                    if map == nil { alignmentUnavailable = true }
+                    if map != nil, fallback == nil { fallback = candidate }
                     self.controller.detach()
                 }
                 self.preparing = false
                 guard let fallback else {
-                    PlaybackDebugLog.shared.record("video: no music video for this song", about: id)
-                    self.say("No music video for this song")
+                    PlaybackDebugLog.shared.record(alignmentUnavailable ? "video: timing unavailable, keeping song audio" : "video: no music video for this song", about: id)
+                    self.say(alignmentUnavailable ? "Couldn’t check music video timing" : "No music video for this song")
                     self.prepareAhead()
                     self.side = nil
                     self.controller.detach()
+                    return
+                }
+                // Only an explicit switch on this song can replace its audio.
+                guard self.gate.mayReplaceAudio(for: id, hasAlignment: !alignmentUnavailable) else {
+                    self.say("Music video timing differs from this song")
+                    self.prepareAhead()
                     return
                 }
                 // A music video exists but is not this song's audio under a
@@ -343,6 +364,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                 )
                 self.hooks?.playVideoVersion(fallback.videoId, fallback.durationText)
             } catch {
+                guard !Task.isCancelled else { return }
                 PlaybackDebugLog.shared.record("video: resolve failed: \(error)", about: id)
                 guard !Task.isCancelled, self.mountedId == id else { return }
                 self.preparing = false
@@ -436,6 +458,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                     )
                 guard qualifies else { continue }
                 let map = await VideoVersionAlignment.shared.map(songId: next.videoId, videoId: candidate.videoId)
+                guard !Task.isCancelled else { return }
                 PlaybackDebugLog.shared.record(
                     "video: lined up \(next.title) by \(next.artist) ahead with \(candidate.videoId): \(map?.confident == true ? "aligned" : "not aligned") map=\(map?.summary ?? "none") min-window=\(map.map { String(format: "%.3f", $0.minimumWindowSimilarity) } ?? "?")",
                     about: next.videoId
@@ -665,6 +688,7 @@ struct VideoSurface<Fallback: View>: View {
                         let seconds = controller.duration > 0 ? controller.duration : entry.durationSeconds
                         return (entry.title, entry.artist, seconds, entry.durationText)
                     },
+                    loadingAudio: { [controller] in controller.isBuffering },
                     playVideoVersion: { [controller] id, durationText in
                         controller.playVideoVersion(videoId: id, durationText: durationText)
                     },
@@ -695,7 +719,7 @@ struct VideoSurface<Fallback: View>: View {
         }
         .onChange(of: showMusicVideos) { _, on in
             guard registered else { return }
-            VideoPlayback.shared.setEnabled(on)
+            VideoPlayback.shared.setEnabled(on, explicit: true)
         }
         .onChange(of: NetworkQuality.shared.metered) { _, _ in
             VideoPlayback.shared.refreshNetworkPolicy()

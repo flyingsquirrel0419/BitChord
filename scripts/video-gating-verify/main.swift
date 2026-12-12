@@ -92,6 +92,16 @@ check("the switch off stops requests", !gate.canRequest)
 gate.setEnabled(true)
 check("the switch on allows a request again", gate.canRequest)
 
+check("a restored switch keeps song audio", !gate.mayReplaceAudio(for: "B", hasAlignment: true))
+gate.setEnabled(false)
+gate.setEnabled(true, explicit: true)
+check("a timeout keeps song audio", !gate.mayReplaceAudio(for: "B", hasAlignment: false))
+check("a deliberate switch can play a different cut", gate.mayReplaceAudio(for: "B", hasAlignment: true))
+gate.setTrack("C")
+check("the next track keeps its own audio", !gate.mayReplaceAudio(for: "C", hasAlignment: true))
+gate.setTrack("B")
+check("a previous request cannot be reused", !gate.mayReplaceAudio(for: "B", hasAlignment: true))
+
 gate.setTrack("")
 check("an empty video id is not a request", !gate.canRequest)
 

@@ -30,7 +30,7 @@ use std::collections::HashMap;
 use std::fs::File;
 
 use symphonia::core::audio::Channels;
-use symphonia::core::codecs::audio::well_known::{CODEC_ID_AAC, CODEC_ID_MP3, CODEC_ID_OPUS};
+use symphonia::core::codecs::audio::well_known::{CODEC_ID_AAC, CODEC_ID_FLAC, CODEC_ID_MP3, CODEC_ID_OPUS};
 use symphonia::core::codecs::audio::AudioDecoder;
 use symphonia::core::codecs::CodecParameters;
 use symphonia::core::errors::Error as SymphoniaError;
@@ -369,7 +369,11 @@ impl SymphoniaDecoder {
         // prediction and SBR state. Decode the preroll, then discard exactly
         // to the requested source frame; never expose the cold decoder tail.
         let codec = self.decoder.codec_params().codec;
-        let preroll = if codec == CODEC_ID_OPUS {
+        let preroll = if codec == CODEC_ID_FLAC {
+            // Seek inside a complete block even at EOF. The discard below
+            // still lands at the requested sample, including the exact end.
+            0.5
+        } else if codec == CODEC_ID_OPUS {
             // RFC 7845 requires at least 80 ms. A longer bounded history also
             // converges SILK prediction on quiet Matroska/WebM material.
             1.0

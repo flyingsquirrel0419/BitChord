@@ -17,7 +17,16 @@ struct VideoSurfaceState: Equatable {
             (active || pictureInPictureActive) && !(trackId ?? "").isEmpty
     }
 
-    mutating func setEnabled(_ on: Bool) {
+    private var explicitRequest: String?
+
+    mutating func finishRequest() { explicitRequest = nil }
+
+    func mayReplaceAudio(for id: String, hasAlignment: Bool) -> Bool {
+        canRequest && hasAlignment && trackId == id && explicitRequest == id
+    }
+
+    mutating func setEnabled(_ on: Bool, explicit: Bool = false) {
+        explicitRequest = on && explicit ? trackId : nil
         enabled = on
     }
 
@@ -31,6 +40,7 @@ struct VideoSurfaceState: Equatable {
     }
 
     mutating func setTrack(_ id: String?) {
+        if trackId != id { finishRequest() }
         trackId = id
     }
 
@@ -38,7 +48,7 @@ struct VideoSurfaceState: Equatable {
         surfaces += 1
         // Always assign: a local file or an addon track has no videoId, and
         // keeping the previous one would draw its video over this song.
-        trackId = videoId
+        setTrack(videoId)
     }
 
     mutating func surfaceDisappeared() {

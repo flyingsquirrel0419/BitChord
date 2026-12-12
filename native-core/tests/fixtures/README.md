@@ -4,3 +4,4 @@ It was encoded from signed 16-bit PCM using macOS `afconvert -f m4af -d aac
 -b 64000`. It contains no sampled or copyrighted recording.
 
 Used to check compressed preroll, silence-boundary seeks and region cuts.
+seek-tail.flac contains 2.16 seconds of synthetic 44.1 kHz stereo silence encoded with FFmpeg, with only STREAMINFO retained. It exercises FLAC seeks without a seek table.

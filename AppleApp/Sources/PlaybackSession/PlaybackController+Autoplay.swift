@@ -68,7 +68,7 @@ extension PlaybackController {
                 let kept = self.queue
                 guard kept.indices.contains(self.playingIndex) else { return }
                 let room = PlaybackQueuePolicy.fillRoom(kept, after: self.playingIndex)
-                guard room > 0 || !force else { return }
+                guard room > 0 else { return }
                 // QueueBuilder reads the final existing entry as the station seed.
                 // Its filtering snapshot ends with the current song; actual queue
                 // positions and manual/list priority are unchanged.
@@ -95,7 +95,7 @@ extension PlaybackController {
                 }
                 // Ordered by taste once, as a batch, before anyone has seen it.
                 let scores = self.tasteScores(extras)
-                let ordered = PlaybackQueuePolicy.ranked(Array(extras.indices), scores: scores).map { extras[$0] }
+                let ordered = PlaybackQueuePolicy.ranked(Array(extras.indices), scores: scores).prefix(room).map { extras[$0] }
                 PlaybackDebugLog.shared.record("autoplay: \(songs.count) candidates, \(ordered.count) appended (room=\(room))", about: videoId)
                 guard !ordered.isEmpty else { return }
                 self.autoplayRefresh.noteFilled()

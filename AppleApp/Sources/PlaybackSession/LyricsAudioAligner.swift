@@ -90,7 +90,9 @@ enum LyricsAudioAligner {
                 lines: lines,
                 durationSeconds: durationSeconds,
                 decode: decode,
-                chunkSeconds: chunkSeconds,
+                // Long-form recognition accepts continuous audio. Batch four
+                // legacy windows per decoder open, keeping memory bounded.
+                chunkSeconds: chunkSeconds * 4,
                 onUpdate: track
             )
             if handled { return coverage(of: latest, needing: needing) }

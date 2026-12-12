@@ -492,3 +492,18 @@ fn lossy_codec_labels_use_decoder_identity_without_filename_fallbacks() {
         assert_eq!(super::codec::codec_label(&audio), name);
     }
 }
+
+#[test]
+fn flac_seek_to_final_sample_and_exact_end() {
+    let source = SourceKind::parse(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/seek-tail.flac"
+    ));
+    let mut decoder = SymphoniaDecoder::open(&source, &Default::default()).unwrap();
+    let end = decoder.duration_seconds().unwrap();
+    assert!((end - 2.16).abs() < 1e-6);
+    decoder.seek_seconds(end - 1.0 / 44100.0).unwrap();
+    assert_eq!(decoder.read_stereo(16).unwrap().len(), 2);
+    decoder.seek_seconds(end).unwrap();
+    assert!(decoder.read_stereo(16).unwrap().is_empty());
+}

@@ -224,7 +224,10 @@ pub(super) fn handle_command(state: &mut MixerState, cmd: Command, ring: &mut Pr
                         }
                     }
                 }
-            } else if let Some(request) = state.pending_next.take() {
+            } else if let Some(mut request) = state.pending_next.take() {
+                // A manual cut has no outgoing blend to justify skipping the intro.
+                request.start_seconds = 0.0;
+                request.plan = Default::default();
                 let title = request.title.clone();
                 match Voice::open(
                     &request,

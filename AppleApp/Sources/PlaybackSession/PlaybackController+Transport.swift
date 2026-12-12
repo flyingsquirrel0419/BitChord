@@ -200,6 +200,9 @@ extension PlaybackController {
         #endif
         try? engine.pause()
         if loading {
+#if os(iOS)
+            playbackStartTask?.cancel()
+#endif
             playGeneration &+= 1
             dolbyRenderer?.stop()
             dolbyRenderer = nil

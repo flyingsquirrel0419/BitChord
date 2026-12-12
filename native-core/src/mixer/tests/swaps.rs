@@ -267,10 +267,13 @@ fn skip_promotes_queued_track_immediately() {
         .recv_timeout(Duration::from_secs(5))
         .unwrap()
         .unwrap();
+    let mut next = SwapHarness::source(&high, "Second", 320);
+    next.start_seconds = 2.0;
+    next.plan.cue_seconds = 2.0;
     harness
         .tx
         .send(Command::QueueNext {
-            request: SwapHarness::source(&high, "Second", 320),
+            request: next,
         })
         .unwrap();
     // The peek names the armed successor without touching it.
@@ -295,6 +298,7 @@ fn skip_promotes_queued_track_immediately() {
         .unwrap()
         .expect("an armed track must be skippable");
     assert_eq!(info.title, "Second");
+    assert!(harness.position.load(Ordering::Relaxed) < 500, "manual skip must include the intro");
     assert!(
         harness
             .events
@@ -405,16 +409,17 @@ fn source_swap_promotes_the_replacement_without_a_handoff() {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     while std::time::Instant::now() < deadline {
         let _ = rms_frames(&mut harness.consumer, &harness.buffered, 44_100 / 20);
-        if harness.nerd.lock().unwrap().kbps == 320 {
+        if harness.nerd.lock().unwrap().swap_accepted == Some(true) {
             break;
         }
     }
 
-    let kbps = harness.nerd.lock().unwrap().kbps;
-    assert_eq!(
-        kbps, 320,
-        "the promoted source must be the one the readout names"
-    );
+    // Both fixtures are 44.1 kHz stereo PCM. The measured rate overrides
+    // the catalogue claims, so use the mixer decision to identify the voice.
+    let snapshot = harness.nerd.lock().unwrap().clone();
+    assert_eq!(snapshot.swap_accepted, Some(true));
+    assert_eq!(snapshot.swap_target, high.display().to_string());
+    assert_eq!(snapshot.kbps, 1411);
     assert!(
         harness.events.handoffs.lock().unwrap().is_empty(),
         "a source swap is not a track change and must not fire a handoff"
@@ -463,7 +468,7 @@ fn source_swap_with_mismatched_recording_is_rejected() {
     assert!(reply.unwrap_err().contains("no confident PCM alignment"));
     // Preflight refuses the candidate before any of its samples enter the mix.
     drain_frames(&mut harness.consumer, &harness.buffered, 44_100 / 4);
-    assert_eq!(harness.nerd.lock().unwrap().kbps, 96);
+    assert_eq!(harness.nerd.lock().unwrap().kbps, 1411);
     let snapshot = harness.nerd.lock().unwrap().clone();
     assert_eq!(snapshot.swap_target, mismatched.display().to_string());
     assert_eq!(snapshot.swap_accepted, Some(false));
@@ -648,7 +653,8 @@ fn swap_aligns_codec_delay_before_accepting_the_replacement() {
             snapshot.swap_correlation.unwrap() > 0.99,
             "delay={delay_frames}"
         );
-        assert_eq!(snapshot.kbps, 320);
+        assert_eq!(snapshot.swap_target, high.display().to_string());
+        assert_eq!(snapshot.kbps, 1411);
         harness.finish();
     }
 }

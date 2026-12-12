@@ -17,6 +17,12 @@ extension PlaybackController {
         startEngineIfNeeded()
         let engineStartupTask = self.engineStartupTask
         let entry = queue[index]
+        if !freshResolution, !reuseCurrentSource, startAt == nil,
+           loadingGeneration == playGeneration, current?.id == entry.id, playingIndex == index {
+            holdAfterLoad = false
+            state = .buffering
+            return
+        }
         deferredNetworkRecovery = nil
         let repeatedSource = reuseCurrentSource && current?.id == entry.id ? repeatableCurrentSource() : nil
         let requiresFreshResolution = freshResolution || (recoveryNeedsFreshResolution && current?.id == entry.id)
@@ -61,7 +67,10 @@ extension PlaybackController {
         // seconds, and a tap means now.
         dolbyRenderer?.stop()
         dolbyRenderer = nil
-        try? engine.pause()
+#if os(iOS)
+        playbackStartTask?.cancel()
+#endif
+        qualityUpgradeTask?.cancel()
         let stoppingEngine = engine
         loadSubmissionGate.advance(to: generation) { try? stoppingEngine.stop() }
         upgradeFor = nil
@@ -137,6 +146,7 @@ extension PlaybackController {
                 // could send LoadTrack before the engine had an output stream;
                 // the UI then had lyrics and a playing state without audio.
                 try await engineStartupTask?.value
+                try Task.checkCancellation()
                 let outcome: ResolveOutcome
                 if let repeatedSource {
                     outcome = ResolveOutcome(source: repeatedSource, leftover: nil)
@@ -145,6 +155,7 @@ extension PlaybackController {
                     let selected = try await Self.resolveSource(
                         entry, prefs: prefs, freshResolution: requiresFreshResolution, latencyResolved: latencyRecorder
                     )
+                    try Task.checkCancellation()
                     outcome = try await Self.bufferPreparedSource(selected, mediaId: entry.id)
                 }
                 let stillCurrent = await MainActor.run { [weak self] in

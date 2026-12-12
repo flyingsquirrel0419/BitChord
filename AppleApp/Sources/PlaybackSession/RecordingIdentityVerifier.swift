@@ -22,7 +22,8 @@ enum RecordingIdentityVerifier {
                 Task.isCancelled ? nil : alignVersions(songPath: reference, otherPath: candidate)
             }
             let aligned = urgent ? align() : await AnalysisTurns.take { align() }
-            guard !Task.isCancelled, let result = aligned else {
+            guard !Task.isCancelled else { return false }
+            guard let result = aligned else {
                 PlaybackDebugLog.shared.record("recording identity rejected: no reliable audio alignment", about: videoID)
                 return false
             }

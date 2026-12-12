@@ -494,6 +494,7 @@ final class PlaybackController {
     let debugLog = PlaybackDebugLog.shared
     var pendingAutomixPlan: TransitionPlanRec?
     var upgradeFor: String?
+    var upgradeJobID: UUID?
     @ObservationIgnored var qualityUpgradeTask: Task<Void, Never>?
     var mixFadeUntil: Date?
 

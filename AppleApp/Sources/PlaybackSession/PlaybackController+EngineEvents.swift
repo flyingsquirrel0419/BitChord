@@ -18,6 +18,7 @@ extension PlaybackController {
         // has already selected another track. Its load result is discarded by
         // the generation gate; don't let its state callback relabel the new
         // selection as playing while that selection is still buffering.
+        if loadingGeneration == playGeneration { return }
         if state == .buffering && (newState == .playing || newState == .stopped) { return }
         // A stale natural-end/stop for a superseded source must not wipe the
         // new selection either; the gate owns that call.

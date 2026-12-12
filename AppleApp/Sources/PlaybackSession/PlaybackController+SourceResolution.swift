@@ -250,6 +250,21 @@ extension PlaybackController {
             try await Self.resolveYouTube(videoId: videoId, prefs: prefs)
         }
 
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await selectPlaybackSource(entry, videoId: videoId, prefs: prefs,
+                latencyResolved: latencyResolved, report: report, lookup: lookup, fallback: fallback)
+        } onCancel: {
+            fallback.cancel()
+            lookup.cancel()
+        }
+    }
+
+    private static func selectPlaybackSource(
+        _ entry: QueueEntry, videoId: String, prefs: ResolvePrefs,
+        latencyResolved: PlaybackLatencyRecorder?, report: PlaybackLookupReport,
+        lookup: Task<QualityUpgrade.Candidate?, Never>, fallback: Task<ResolvedSource, Error>
+    ) async throws -> ResolveOutcome {
         // Prefer-music-only for a music video: the video's own upload is the
         // wrong answer when the catalogue audio was asked for, so the race is
         // not run at all — the substitute lookup is awaited, and YouTube's
@@ -287,79 +302,37 @@ extension PlaybackController {
                 ? "A preferred source supplied verified lossless audio." : report.explanation)
         }
 
-        let race = PlaybackSourceRace<QualityUpgrade.Candidate, ResolvedSource>(preferPrimary: false)
-        _ = Task { await race.finishLookup(await lookup.value) }
-        _ = Task { await race.finishFallback(try? await fallback.value) }
-
-        let waitSeconds = 0.0
-        switch await race.wait(timeoutNanoseconds: UInt64(waitSeconds * 1_000_000_000)) {
-        case .preferred(let stream):
-            // Metadata identifies a candidate, not its audio. The selected
-            // upload remains the reference while the upgrade path verifies it.
+        // The upload is always the identity reference. A zero-second race
+        // could choose the catalogue first and bypass recovery on refusal.
+        do {
             let source = try await fallback.value
-            await latencyResolved?(source.resolutionAt ?? ProcessInfo.processInfo.systemUptime, "cold", source.clientName ?? "YouTube")
-            return ResolveOutcome(source: source, leftover: Task { stream },
-                decisionNote: "A preferred copy is waiting for recording verification.")
-        case .fallback(let source):
-            // Preserve the slower substitute lookup for the in-playback quality
-            // upgrade path instead of making it delay the first audible sample.
+            try Task.checkCancellation()
             await latencyResolved?(source.resolutionAt ?? ProcessInfo.processInfo.systemUptime,
                                    "cold", source.clientName ?? "unknown")
             return ResolveOutcome(source: source, leftover: lookup, decisionNote: report.explanation ?? (prefs.canSubstitute
                 ? "Preferred sources did not provide a verified stream before the playback deadline."
                 : "YouTube is the selected source."))
-        case .timedOut:
-            // The selected YouTube upload carries first sound; the patient
-            // lookup stays available to the verified quality-upgrade path.
-            do {
-                let source = try await fallback.value
-                await latencyResolved?(source.resolutionAt ?? ProcessInfo.processInfo.systemUptime,
-                                       "cold", source.clientName ?? "unknown")
-                return ResolveOutcome(source: source, leftover: lookup, decisionNote: report.explanation ?? (prefs.canSubstitute
-                ? "Preferred sources did not provide a verified stream before the playback deadline."
-                : "YouTube is the selected source."))
-            } catch {
-                // The lookup is the first thing to fall back on now, so it is
-                // awaited rather than cancelled.
-                let source = try await recoverRefusedTrack(entry, videoId: videoId, prefs: prefs, lookup: lookup, error: error)
-                await latencyResolved?(ProcessInfo.processInfo.systemUptime, "cold", source.clientName ?? "recovered")
-                return ResolveOutcome(source: source, leftover: nil, decisionNote: source.lossless
-                ? "A preferred source supplied verified lossless audio." : report.explanation)
-            }
-        case .cancelled:
-            lookup.cancel()
-            fallback.cancel()
-            throw CancellationError()
-        case .none:
-            // Preserve the resolver's actual failure instead of replacing
-            // account/CDN errors with an uninformative "No stream".
-            let source: ResolvedSource
-            do {
-                source = try await fallback.value
-            } catch {
-                source = try await recoverRefusedTrack(entry, videoId: videoId, prefs: prefs, lookup: lookup, error: error)
-            }
-            await latencyResolved?(source.resolutionAt ?? ProcessInfo.processInfo.systemUptime,
-                                   "cold", source.clientName ?? "unknown")
-            return ResolveOutcome(source: source, leftover: nil, decisionNote: source.lossless
-                ? "A preferred source supplied verified lossless audio." : report.explanation)
+        } catch {
+            try Task.checkCancellation()
+            let source = try await recoverRefusedTrack(entry, videoId: videoId, prefs: prefs, lookup: lookup, error: error)
+            await latencyResolved?(ProcessInfo.processInfo.systemUptime, "cold", source.clientName ?? "recovered")
+            return ResolveOutcome(source: source, leftover: nil, decisionNote: report.explanation)
         }
     }
 
-    /// What plays when YouTube refused every way this app has of asking for a
-    /// track: the same recording from another enabled catalogue, or else the
-    /// track's YouTube Music counterpart — the Song/Video pairing YouTube itself
-    /// publishes — when its length agrees with the song's. Only when both miss
-    /// does the original failure stand, and the queue moves on.
+    /// An unverified catalogue result cannot stand in for a refused upload.
+    /// Try the official duration-matched counterpart without waiting for it.
     private static func recoverRefusedTrack(
         _ entry: QueueEntry, videoId: String, prefs: ResolvePrefs,
         lookup: Task<QualityUpgrade.Candidate?, Never>, error: Error
     ) async throws -> ResolvedSource {
-        if let stream = await lookup.value { QualityUpgrade.shelve(videoId, stream: stream) }
+        try Task.checkCancellation()
+        lookup.cancel()
         // The counterpart is another YouTube ask, which a bot check refuses too.
         if !InnertubeStreamResolver.StreamError.isBotCheck(error),
            let twin = await counterpart(of: entry, videoId: videoId) {
             do {
+                try Task.checkCancellation()
                 var source = try await resolveYouTube(videoId: twin, prefs: prefs)
                 source.clientName = "counterpart " + (source.clientName ?? "unknown")
                 PlaybackDebugLog.shared.record("YouTube refused; playing its counterpart \(twin)", about: videoId)
@@ -437,6 +410,7 @@ extension PlaybackController {
         }
         /// Rung 2: a rebuilt session, asked once.
         func rebuildAndResolve(after error: Error) async throws -> ResolvedYouTubeStream {
+            try Task.checkCancellation()
             // A bot check is the network's verdict; a new session asks again
             // from the same address and only adds to the suspicion.
             guard !rebuilt, !InnertubeStreamResolver.StreamError.isBotCheck(error) else { throw error }
@@ -448,6 +422,7 @@ extension PlaybackController {
             await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
                 PlayerBridge.shared.rebuildSession(videoId: videoId, callback: DoneAdapter { done.resume() })
             }
+            try Task.checkCancellation()
             refusedClients.removeAll()
             do {
                 return try await InnertubeStreamResolver.shared.resolve(videoId: videoId, maxKbps: prefs.maxKbps)
@@ -482,6 +457,7 @@ extension PlaybackController {
         var resolvedAt = ProcessInfo.processInfo.systemUptime
         var rangeRetry = 0
         while true {
+            try Task.checkCancellation()
             if let seconds = stream.durationSeconds, seconds > 0 {
                 streamGate.lock.withLock { streamGate.durations[videoId] = seconds }
             }
@@ -501,6 +477,7 @@ extension PlaybackController {
                     origin: .youtube, youtubeVideoId: videoId
                 )
             } catch {
+                try Task.checkCancellation()
                 let reason = (error as? InnertubeStreamResolver.StreamError)?.message
                 let rejected = StreamDownloadBridge.shared.isInvalidFirstRange(message: reason)
                     || StreamDownloadBridge.shared.isRefusal(message: reason)

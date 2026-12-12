@@ -183,7 +183,6 @@ extension PlaybackController {
         dolbyRenderer?.stop()
         dolbyRenderer = nil
         engineLoadedId = nil
-        try? engine.pause()
         let engine = self.engine
         loadSubmissionGate.advance(to: playGeneration) { try? engine.stop() }
         nowPlaying.stop()

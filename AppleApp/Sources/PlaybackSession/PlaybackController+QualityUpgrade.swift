@@ -75,6 +75,7 @@ extension PlaybackController {
         guard NetworkQuality.shared.connected else { return }
         guard !entry.isLocal, entry.source.hasPrefix("yt:") else { return }
         let mediaId = entry.id
+        if upgradeFor == mediaId { return }
         // A pinned track is held off the automatic search on purpose: the
         // listener reverted it, and an upgrade that arrives mid-playback would
         // swap them straight back onto the copy they rejected — the same
@@ -123,7 +124,7 @@ extension PlaybackController {
                 return
             }
         }
-        if upgradeFor == mediaId { return }
+
         if QualityUpgrade.isPending(mediaId) {
             debugLog.record("looking again for a better copy", about: mediaId)
         }
@@ -142,7 +143,12 @@ extension PlaybackController {
     ) {
         let mediaId = entry.id
         upgradeFor = mediaId
-        let generation = playGeneration
+        let initialGeneration = playGeneration
+        let queued = current?.id != mediaId
+        let seconds = queued || duration <= 0 ? entry.durationSeconds : duration
+        let targetDuration = seconds > 0 ? Int(seconds.rounded()) : nil
+        let job = UUID()
+        upgradeJobID = job
         racingLossless = true
         let eng = engine
         let log = debugLog
@@ -156,22 +162,17 @@ extension PlaybackController {
             } else {
                 better = await QualityUpgrade.lookAgain(
                     mediaId: mediaId,
-                    playingDurationSec: await MainActor.run { [weak self] () -> Int? in
-                        guard let self, self.duration > 0 else { return nil }
-                        return Int(self.duration.rounded())
-                    },
+                    playingDurationSec: targetDuration,
                     search: {
                         let playing = await MainActor.run { [weak self] () -> QualityUpgrade.Format? in
-                            guard let self else { return nil }
+                            guard let self, self.current?.id == mediaId else { return nil }
                             let kbps = self.nerd?.kbps ?? 0
                             let codec = self.nerd?.codec
                             return QualityUpgrade.Format(codec: codec, kbps: kbps > 0 ? Int(kbps) : nil,
                                 lossless: QualityUpgrade.Format.isLosslessCodec(codec))
                         }
-                        let dur = await MainActor.run { [weak self] () -> Int? in
-                            guard let self, self.duration > 0 else { return nil }
-                            return Int(self.duration.rounded())
-                        }
+                        let dur = targetDuration
+                        guard !Task.isCancelled else { return nil }
                         guard let hit = await Self.resolveSubstitute(
                             entry, prefs: prefs, waitForAll: true, playingDurationSec: dur, playing: playing,
                             diagnostic: lookupReport.record
@@ -194,7 +195,7 @@ extension PlaybackController {
             defer {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    if self.upgradeFor == mediaId {
+                    if self.upgradeJobID == job {
                         self.upgradeFor = nil
                         self.qualityUpgradeTask = nil
                     }
@@ -203,6 +204,14 @@ extension PlaybackController {
                         self.racingLossless = QualityUpgrade.isRacing(mediaId)
                     }
                 }
+            }
+            guard !Task.isCancelled else { return }
+            // A manual skip promotes the pending voice and advances the
+            // generation. A full reload cancels this job instead.
+            let generation = await MainActor.run { [weak self] in
+                guard queued, let self, self.upgradeJobID == job,
+                      self.current?.id == mediaId, self.engineLoadedId == mediaId else { return initialGeneration }
+                return self.playGeneration
             }
             let moment = await MainActor.run { [weak self] () -> String in
                 guard let self, self.playGeneration == generation else { return "gone" }
@@ -261,6 +270,7 @@ extension PlaybackController {
                 durationSeconds: stream.durationSec, sourceConfigId: stream.sourceConfigId
             )
         }
+        guard !Task.isCancelled else { return }
         guard let path else {
             QualityUpgrade.forget(mediaId)
             log.record("upgrade audition failed", about: mediaId)
@@ -289,15 +299,18 @@ extension PlaybackController {
             )
         }
         guard let (outgoing, outgoingId, outgoingText, incomingText, album, outgoingDuration, outgoingHeaders) = context else {
-            let nowPlaying = await MainActor.run {
-                self.playGeneration == generation && self.current?.id == mediaId
+            guard !Task.isCancelled else { return }
+            let promotedGeneration = await MainActor.run { () -> UInt64? in
+                guard self.current?.id == mediaId, self.engineLoadedId == mediaId,
+                      self.upgradeFor == mediaId else { return nil }
+                return self.playGeneration
             }
-            if nowPlaying {
+            if let promotedGeneration {
                 var local = stream
                 local.url = path
                 await performSwap(
                     mediaId: mediaId, stream: local, entry: entry,
-                    generation: generation, engine: engine, log: log
+                    generation: promotedGeneration, engine: engine, log: log
                 )
             } else {
                 var local = stream
@@ -419,6 +432,7 @@ extension PlaybackController {
         }
         QualityUpgrade.endAudition(mediaId)
         log.record("upgrade stream opened in \(Int((ProcessInfo.processInfo.systemUptime - auditionStarted) * 1_000))ms success=\(warmed != nil)", about: mediaId)
+        guard !Task.isCancelled else { return }
         guard let path = warmed else {
             QualityUpgrade.forget(mediaId)
             log.record("upgrade audition failed", about: mediaId)
@@ -426,6 +440,7 @@ extension PlaybackController {
         }
         let identityStarted = ProcessInfo.processInfo.systemUptime
         let identityMatches = await RecordingIdentityVerifier.matches(videoId: mediaId, candidate: path, allowTimingEdits: entry.isVideo)
+        guard !Task.isCancelled else { return }
         log.record("upgrade identity check \(Int((ProcessInfo.processInfo.systemUptime - identityStarted) * 1_000))ms accepted=\(identityMatches)", about: mediaId)
         guard identityMatches else {
             guard !Task.isCancelled else { return }

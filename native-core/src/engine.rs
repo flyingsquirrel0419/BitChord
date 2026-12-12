@@ -503,7 +503,8 @@ impl PlayerEngine {
             release_output_exclusive();
         }
 
-        let result = control.rebuild(true);
+        // Per-track setup can reuse a matching RemoteIO unit. Route errors still force recovery.
+        let result = control.rebuild(!cfg!(target_os = "ios"));
         if result.is_err() && try_bit_perfect {
             // A route can advertise a rate yet reject the requested integer
             // client format. Reopen the ordinary stream and keep playback.
