@@ -158,7 +158,7 @@ struct BitChordApp: App {
                         AutomixModelStore.shared.onChanged = {
                             Task {
                                 await reloadAutomixModels(playbackStarted: controller.started)
-                                if controller.automixEnabled { controller.syncEngineQueueNext() }
+                                if controller.automixEnabled { controller.syncEngineQueueNext(force: true) }
                             }
                         }
                         // After onChanged is wired, so a finished update reloads

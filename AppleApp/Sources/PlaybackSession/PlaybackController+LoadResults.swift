@@ -231,9 +231,31 @@ extension PlaybackController {
     /// so gapless/crossfade arming works (spec §3.1). Repeat-one without Automix
     /// arms a gapless loop of the current file.
     /// Repeat-one *with* Automix arms a self-mix into the same track.
-    func syncEngineQueueNext() {
+    func syncEngineQueueNext(force: Bool = false) {
+        let next = nextEntry
+        let signature = NextPreparationSignature(
+            playGeneration: playGeneration, currentID: current?.id,
+            loadedID: engineLoadedId, nextID: next?.id,
+            currentSource: loadedSourcePath, nextSource: next?.source,
+            nextTitle: next?.title, nextArtist: next?.artist, nextAlbum: next?.albumName,
+            repeatMode: repeatMode.rawValue, automix: automixEnabled,
+            performanceMode: automixPerformanceMode, shuffle: shuffleEnabled,
+            crossfadeSeconds: Int(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
+        )
+        // Autoplay can append several later songs while this exact next pair
+        // is still being resolved or analysed. Keep its one preparation task.
+        if !force, nextPreparationTask != nil, nextPreparationSignature == signature {
+            nowPlaying.updateCommands(
+                canNext: playingIndex + 1 < queue.count || repeatMode == .all,
+                canPrevious: current != nil,
+                canSeek: engineLoadedId != nil && duration > 0
+            )
+            warmUpcoming(around: playingIndex, generation: playGeneration)
+            return
+        }
         nextPreparationTask?.cancel()
         nextPreparationTask = nil
+        nextPreparationSignature = nil
         guard !sleepAfterTrack else { return }
         if dolbyRenderer != nil {
             nowPlaying.updateCommands(canNext: nextEntry != nil, canPrevious: current != nil, canSeek: duration > 0)
@@ -285,7 +307,7 @@ extension PlaybackController {
             }
             return
         }
-        guard let next = nextEntry else {
+        guard let next else {
             return
         }
         let nextId = next.id
@@ -323,8 +345,16 @@ extension PlaybackController {
         let preparationBudget = PlaybackPreparationPolicy.lookupBudget(
             remainingSeconds: outgoingDuration - position, transitionSeconds: fadeSeconds
         )
+        nextPreparationSignature = signature
         nextPreparationTask = Task.detached(priority: .userInitiated) {
-            defer { MemoryRelief.soon() }
+            defer {
+                MemoryRelief.soon()
+                Task { @MainActor [weak self] in
+                    guard let self, self.queueNextRevision == revision else { return }
+                    self.nextPreparationTask = nil
+                    self.nextPreparationSignature = nil
+                }
+            }
             do {
                 // A handoff used to start the next track's resolve, download
                 // and whole-track analysis while the blend into this track was
@@ -529,8 +559,9 @@ extension PlaybackController {
                     let allowEffects = self.pacing.allowsEffect(for: transitionPair)
                     let incomingSource = resolved.source
                     let incomingHeaders = resolved.headers
-                    let rawPlan = await AnalysisTurns.take {
-                        engine.planAutomix(
+                    let rawPlan: TransitionPlanRec? = await AnalysisTurns.take {
+                        guard !Task.isCancelled else { return nil }
+                        return engine.planAutomix(
                             outgoingPath: currentSource,
                             incomingPath: incomingSource,
                             outgoingText: currentText,
@@ -544,6 +575,7 @@ extension PlaybackController {
                             allowEffects: allowEffects
                         )
                     }
+                    guard let rawPlan else { return }
                     // Each plan decodes both tracks whole; hand those pages back now
                     // rather than when the whole preparation ends minutes later.
                     MemoryRelief.soon()

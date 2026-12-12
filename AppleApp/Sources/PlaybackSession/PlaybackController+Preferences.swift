@@ -56,7 +56,7 @@ extension PlaybackController {
     func refreshPlaybackRegions() {
         for task in regionTasks.values { task.cancel() }; regionTasks = [:]; preparedRegionSources = []
         if let source = loadedSourcePath { prepareRegions(source: source, videoId: resolvedVideoIds[source] ?? DownloadStore.shared.provenance(for: source)) }
-        syncEngineQueueNext()
+        syncEngineQueueNext(force: true)
     }
 
     func prepareRegions(source: String, videoId: String?) {
@@ -249,7 +249,7 @@ extension PlaybackController {
         Task { [weak self] in
             guard let self else { return }
             await reloadAutomixModels(playbackStarted: self.started)
-            if self.automixEnabled { self.syncEngineQueueNext() }
+            if self.automixEnabled { self.syncEngineQueueNext(force: true) }
         }
     }
 

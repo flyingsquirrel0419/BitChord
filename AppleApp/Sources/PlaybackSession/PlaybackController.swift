@@ -79,6 +79,23 @@ struct TransitionWindow: Equatable, Sendable {
     var end: Double
 }
 
+struct NextPreparationSignature: Equatable {
+    let playGeneration: UInt64
+    let currentID: String?
+    let loadedID: String?
+    let nextID: String?
+    let currentSource: String?
+    let nextSource: String?
+    let nextTitle: String?
+    let nextArtist: String?
+    let nextAlbum: String?
+    let repeatMode: Int
+    let automix: Bool
+    let performanceMode: String
+    let shuffle: Bool
+    let crossfadeSeconds: Int
+}
+
 enum PlaybackLatencySignposts {
     private static let log = OSLog(
         subsystem: Bundle.main.bundleIdentifier ?? "com.bitchord.app",
@@ -152,6 +169,7 @@ final class PlaybackController {
     @ObservationIgnored var streamRecovery = PlaybackRecoveryPolicy()
     @ObservationIgnored var pendingPlaybackLatency: PlaybackLatencySample?
     @ObservationIgnored var nextPreparationTask: Task<Void, Never>?
+    @ObservationIgnored var nextPreparationSignature: NextPreparationSignature?
     @ObservationIgnored var urlPrefetchTask: Task<Void, Never>?
     @ObservationIgnored var urlPrefetchFingerprint: String?
     /// A′3's session pacing: at most one transition in four may use an effect
@@ -704,7 +722,7 @@ final class PlaybackController {
         Task { [weak self] in
             guard let self else { return }
             await reloadAutomixModels(playbackStarted: self.started)
-            if self.automixEnabled { self.syncEngineQueueNext() }
+            if self.automixEnabled { self.syncEngineQueueNext(force: true) }
         }
         // Engine start touches HAL / cpal which blocks (~1s) and triggers
         // Thread Performance Checker if done on main. Run on utility QoS
