@@ -21,8 +21,6 @@
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="iPhone 首页中的最近播放和迷你播放器"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="iPhone 探索页面中的心情和流派卡片"></a>
 
-[查看 iPad 界面](artwork/readme/ipad.webp)
-
 </div>
 
 <a id="download"></a>

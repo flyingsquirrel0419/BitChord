@@ -21,8 +21,6 @@ Deja que AutoMix enlace las canciones o escucha un álbum en directo sin pausas.
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="Inicio en iPhone con temas recientes y minirreproductor"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="Explorar en iPhone con tarjetas de estados de ánimo y géneros"></a>
 
-[Ver la interfaz para iPad](artwork/readme/ipad.webp)
-
 </div>
 
 <a id="download"></a>

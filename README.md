@@ -21,8 +21,6 @@ Blend songs with AutoMix or listen to albums gaplessly.
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="iPhone Listen Now with recent tracks and the mini player"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="iPhone Explore with mood and genre cards"></a>
 
-[See the iPad layout](artwork/readme/ipad.webp)
-
 </div>
 
 <a id="download"></a>

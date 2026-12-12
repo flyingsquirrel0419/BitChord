@@ -21,8 +21,6 @@ AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 �
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="39%" alt="최근 재생 목록과 미니 플레이어가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="39%" alt="분위기와 장르 카드가 보이는 iPhone 탐색 화면"></a>
 
-[iPad 화면 보기](artwork/readme/ipad.webp)
-
 </div>
 
 ## 설치
