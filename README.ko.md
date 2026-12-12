@@ -17,7 +17,7 @@ AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 �
 [![iOS 및 iPadOS 18 이상](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#설치)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기)
+[**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기) · [문서](docs/README.md)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="최근 들은 앨범과 추천 플레이리스트가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="분위기와 장르별로 음악을 탐색할 수 있는 iPad 화면과 하단 미니 플레이어"></a>
 
@@ -34,9 +34,11 @@ AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 �
 <details>
 <summary>업데이트와 서명, iCloud 사용 안내</summary>
 
-기기에 저장된 데이터를 유지하려면 기존 앱을 삭제하지 말고, 처음 설치할 때와 같은 서명 ID로 새 IPA에 서명해 덮어 설치하세요. 서명 방식에 따라 주기적으로 갱신해야 할 수 있습니다. iCloud 기능을 사용하려면 서명 팀에 해당 권한이 있어야 합니다. 권한이 없으면 지원되는 설정을 기기에 저장합니다.
+기기에 저장된 데이터를 유지하려면 기존 앱을 삭제하지 말고, 처음 설치할 때와 같은 서명 ID와 번들 ID로 새 IPA에 서명해 덮어 설치하세요. 서명 방식에 따라 주기적으로 갱신해야 할 수 있습니다. iCloud 기능을 사용하려면 서명 팀에 해당 권한이 있어야 합니다. 권한이 없으면 지원되는 설정을 기기에 저장합니다.
 
 </details>
+
+[재생 모드 가이드](docs/PLAYBACK.md) · [설치·재생 문제 해결](docs/TROUBLESHOOTING.md)
 
 ## 재생 방식
 
@@ -91,7 +93,7 @@ Xcode에서 **BitChord** 스킴과 iPhone, iPad 또는 Apple Silicon 시뮬레�
 
 ## 기여하기
 
-[버그 신고와 기능 제안](https://github.com/flyingsquirrel0419/BitChord/issues) · [풀 리퀘스트 만들기](https://github.com/flyingsquirrel0419/BitChord/compare)
+[버그 신고와 기능 제안](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [풀 리퀘스트 만들기](https://github.com/flyingsquirrel0419/BitChord/compare) · [기여 가이드](CONTRIBUTING.md)
 
 재생 문제를 신고할 때는 재현 방법, 기기 모델, OS 버전, BitChord 버전과 빌드 번호, 사용한 오디오 출력 기기를 알려주세요. 설정의 **Diagnostic Reports**에서 진단 기록을 확인할 수 있습니다. 공유 전에는 보고서 내용을 검토해 주세요.
 

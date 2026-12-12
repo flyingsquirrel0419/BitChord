@@ -17,7 +17,7 @@
 [![iOS 和 iPadOS 18 或更高版本](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#安装)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**安装**](#安装)　·　[播放方式](#播放方式)　·　[从源码构建](#从源码构建)
+[**安装**](#安装)　·　[播放方式](#播放方式)　·　[从源码构建](#从源码构建) · [文档](docs/README.md)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="iPhone 上的最近播放和精选歌单"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="iPad 上按心情和流派浏览音乐，底部为迷你播放器"></a>
 
@@ -93,7 +93,7 @@ open AppleApp/BitChord.xcodeproj
 
 ## 参与贡献
 
-[报告问题或提出建议](https://github.com/flyingsquirrel0419/BitChord/issues) · [创建拉取请求](https://github.com/flyingsquirrel0419/BitChord/compare)
+[报告问题或提出建议](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [创建拉取请求](https://github.com/flyingsquirrel0419/BitChord/compare) · [贡献指南](CONTRIBUTING.md)
 
 如遇播放问题，请提供复现步骤、设备型号、系统版本、BitChord 版本和构建号以及音频输出设备。分享设置中的 **Diagnostic Reports** 之前，请先检查报告内容。
 

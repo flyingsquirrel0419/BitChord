@@ -1,5 +1,7 @@
 # Optional addon renewal
 
+[Documentation](docs/README.md) · [Troubleshooting](docs/TROUBLESHOOTING.md)
+
 BitChord does not ship an addon directory, add providers automatically, or guess a
 provider from its hostname. The listener finds and adds each addon themselves.
 Automatic renewal is off by default, including for sources saved by older builds.
@@ -8,6 +10,8 @@ In an addon's editor, enable **Automatically renew temporary URLs** and enter a
 **Renewal link from the addon provider**. The Test button tests those settings
 before saving. The original addon address and its configuration path are retained.
 The renewal link and issued leases are stored in the secret tier on Apple devices.
+
+Treat renewal links like passwords. Never include a real link, issued URL, or credential in an issue, screenshot, or diagnostic excerpt.
 
 ## Supported renewal links
 

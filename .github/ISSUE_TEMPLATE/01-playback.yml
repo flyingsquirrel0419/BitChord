@@ -1,0 +1,52 @@
+name: Playback or audio issue
+description: Report buffering, sound quality, AutoMix, queues, or system playback controls.
+title: "[Playback]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [troubleshooting guide](https://github.com/flyingsquirrel0419/BitChord/blob/main/docs/TROUBLESHOOTING.md) and search existing issues. Reports are public. Remove account details, cookies, private URLs, and credentials from text and attachments.
+  - type: input
+    id: environment
+    attributes:
+      label: Device, OS, and BitChord version/build
+      placeholder: "iPhone 15 Pro, iOS 27.2, BitChord 1.0.16 (30)"
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Playback source
+      options:
+        - YouTube Music
+        - Local file
+        - WebDAV
+        - Offline download
+        - Add-on or alternate source
+        - Multiple sources or unknown
+    validations:
+      required: true
+  - type: input
+    id: output
+    attributes:
+      label: Output route
+      placeholder: "Built-in speaker, Bluetooth headphones, AirPlay, or wired DAC"
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps, expected behavior, and actual behavior
+      description: Include the shortest track or queue sequence. For transitions, include the active mode and approximate timestamp. For system controls, note where you pressed play/pause.
+      placeholder: |
+        1. ...
+        2. ...
+        Expected:
+        Actual:
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Previous working build and redacted evidence
+      description: Add a relevant Diagnostic Reports excerpt, Audio Pipeline reading, or a short screen recording if helpful. Never paste a full add-on, renewal, or signed stream URL.

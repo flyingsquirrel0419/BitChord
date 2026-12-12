@@ -4,6 +4,8 @@
 
 This project maintains its own version history, releases, and support channels in `flyingsquirrel0419/BitChord`. The [original projects](README.md#credits) are credited for their work. Optional AutoMix models still download from the Apple port’s release assets and are checked against [pinned hashes](AppleApp/Sources/PlaybackSession/AutomixModelStore.swift).
 
+Build tools and signing setup are covered in [Build from source](docs/BUILD.md). Return to the [documentation index](docs/README.md) for user guides.
+
 ## Prepare a build
 
 1. Set `MARKETING_VERSION` and increment `CURRENT_PROJECT_VERSION` in [AppleApp/project.yml](AppleApp/project.yml). Keep the app and widget on the same build number.

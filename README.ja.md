@@ -17,7 +17,7 @@ AutoMix で曲を自然につないだり、ライブアルバムを曲間の空
 [![iOS・iPadOS 18 以降](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#インストール)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**インストール**](#インストール)　·　[再生モード](#再生モード)　·　[ソースからビルド](#ソースからビルド)
+[**インストール**](#インストール)　·　[再生モード](#再生モード)　·　[ソースからビルド](#ソースからビルド) · [ドキュメント](docs/README.md)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="iPhone の最近再生したアルバムとおすすめプレイリスト"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="iPad のジャンル別・気分別の一覧と画面下部のミニプレーヤー"></a>
 
@@ -93,7 +93,7 @@ Xcode で **BitChord** スキームと iPhone、iPad、または Apple シリコ
 
 ## 開発への参加
 
-[不具合の報告・機能の提案](https://github.com/flyingsquirrel0419/BitChord/issues) · [プルリクエストを作成](https://github.com/flyingsquirrel0419/BitChord/compare)
+[不具合の報告・機能の提案](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [プルリクエストを作成](https://github.com/flyingsquirrel0419/BitChord/compare) · [コントリビューションガイド](CONTRIBUTING.md)
 
 再生に関する不具合は、再現手順、機種、OS バージョン、BitChord のバージョンとビルド番号、出力機器をお知らせください。設定の **Diagnostic Reports** を共有する際は、事前に内容をご確認ください。
 

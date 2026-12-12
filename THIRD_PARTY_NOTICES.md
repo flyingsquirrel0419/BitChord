@@ -1,5 +1,7 @@
 # Third-party notices
 
+[Project home](README.md) · [Documentation](docs/README.md)
+
 BitChord for Apple platforms is derived from the Android project [BitChord by Kushagra Singh](https://github.com/kushagrasinghx/BitChord), reference revision [`fe198ac`](https://github.com/kushagrasinghx/BitChord/tree/fe198ac0bde052f8b84cfd84b1d271f8f1fcc7b2), via the [Apple port](https://github.com/bagumamartin/BitChord). The port, Apple-specific implementation, and original additions are Copyright © 2026 Martin BAGUMA. Upstream per-file notices and the upstream GPLv3 license remain in force for material derived from that project.
 
 This inventory describes software and resources included in the Apple app or linked into its frameworks. Development-only test dependencies and build tools are not runtime app dependencies. The app packages the files in `AppleApp/Resources/AudioLicenses/`; full license texts and source-level notices are also retained in the locations below.

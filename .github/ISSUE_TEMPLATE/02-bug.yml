@@ -1,0 +1,41 @@
+name: Bug report
+description: Report installation, startup, interface, or other non-audio issues.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For playback and audio issues, use the Playback or audio issue form. Search existing reports first. Remove private data and credentials from anything you share publicly.
+  - type: input
+    id: environment
+    attributes:
+      label: Device, OS, and BitChord version/build
+      placeholder: "iPad Air (M2), iPadOS 27.2, BitChord 1.0.16 (30)"
+    validations:
+      required: true
+  - type: input
+    id: installation
+    attributes:
+      label: Installation source and signing tool (if relevant)
+      placeholder: "GitHub preview IPA installed with SideStore; update over build 29"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: If the app shows an error, include the exact text after redacting sensitive parts.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots, redacted logs, or previous working build
+      description: Share only the relevant excerpt. Do not attach cookies, tokens, personal paths, or private URLs.

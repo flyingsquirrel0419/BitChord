@@ -2,6 +2,8 @@
 
 > Historical Apple port documentation. This project ships [iOS and iPadOS releases](APPLE_RELEASES.md).
 
+[Documentation](docs/README.md)
+
 BitChord uses Sparkle 2.10 for macOS updates. It checks the `appcast.xml` feed
 in this repository, downloads the DMG attached to a GitHub Release, and verifies
 Sparkle's EdDSA signature before installing it. iPhone and iPad builds instead

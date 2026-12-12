@@ -17,7 +17,7 @@ Deja que AutoMix enlace las canciones o escucha un álbum en directo sin pausas.
 [![iOS y iPadOS 18 o posterior](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#instalación)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**Instalación**](#instalación)　·　[Modos de reproducción](#modos-de-reproducción)　·　[Compilar desde el código fuente](#compilar-desde-el-código-fuente)
+[**Instalación**](#instalación)　·　[Modos de reproducción](#modos-de-reproducción)　·　[Compilar desde el código fuente](#compilar-desde-el-código-fuente) · [Documentación](docs/README.md)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="Álbumes recientes y listas destacadas en el iPhone"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="Explorar por género o estado de ánimo en el iPad con el minirreproductor al pie"></a>
 
@@ -93,7 +93,7 @@ El framework compartido se compila en modo Debug de forma predeterminada. Para R
 
 ## Cómo contribuir
 
-[Informar de un error o proponer una función](https://github.com/flyingsquirrel0419/BitChord/issues) · [Abrir una solicitud de cambios](https://github.com/flyingsquirrel0419/BitChord/compare)
+[Informar de un error o proponer una función](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [Abrir una solicitud de cambios](https://github.com/flyingsquirrel0419/BitChord/compare) · [Guía de contribución](CONTRIBUTING.md)
 
 Si falla la reproducción, indica cómo reproducir el problema, el modelo del dispositivo, la versión del sistema, la versión y el número de compilación de BitChord y la salida de audio. Revisa el informe de **Diagnostic Reports** en Ajustes antes de compartirlo.
 

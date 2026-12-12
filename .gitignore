@@ -29,9 +29,13 @@ native-core/fixtures/automix/*.wav
 native-core/fixtures/automix/*.flac
 native-core/fixtures/automix/*.aiff
 
-# Working parity/audit notes — kept locally, deliberately never published.
-# The release specs at the repo root (*.md) are the tracked documents.
-docs/
+# Track only the public guides; keep working parity and audit notes local.
+/docs/*
+!/docs/README.md
+!/docs/PLAYBACK.md
+!/docs/TROUBLESHOOTING.md
+!/docs/BUILD.md
+!/docs/ARCHITECTURE.md
 
 .DS_Store
 

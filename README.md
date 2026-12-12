@@ -8,16 +8,16 @@
 
 # BitChord
 
-**An independently maintained SwiftUI music player for iPhone and iPad**
+**A music player for iPhone and iPad**
 
-Play YouTube Music, local files, and WebDAV libraries in one queue.<br>
-Let AutoMix handle the transitions, or hear each album gaplessly.
+Queue tracks from YouTube Music, local files, and WebDAV together.<br>
+Blend songs with AutoMix or listen to albums gaplessly.
 
 [![Latest release](https://img.shields.io/github/v/release/flyingsquirrel0419/BitChord?label=Download&color=F52652&style=flat-square)](https://github.com/flyingsquirrel0419/BitChord/releases/latest)
 [![iOS and iPadOS 18 or later](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#install)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
-[**Install**](#install)　·　[Listening modes](#listening-modes)　·　[Build from source](#build-from-source)
+[**Install**](#install) · [Listening modes](#listening-modes) · [Documentation](docs/README.md) · [Contribute](CONTRIBUTING.md)
 
 <a href="artwork/readme/iphone.webp"><img src="artwork/readme/iphone.webp" width="23%" alt="Listen Now on iPhone, showing recent albums and featured playlists"></a>&nbsp;&nbsp;<a href="artwork/readme/ipad.webp"><img src="artwork/readme/ipad.webp" width="71.3%" alt="Explore on iPad, with music by mood and genre above the mini player"></a>
 
@@ -27,16 +27,18 @@ Let AutoMix handle the transitions, or hear each album gaplessly.
 
 ## Install
 
-<a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" alt="Download BitChord for iPhone and iPad" width="210"></a>
+**Requires iOS or iPadOS 18 or later.** GitHub releases contain an unsigned IPA; sign it with your sideloading tool before installing. This repository independently maintains the iPhone and iPad builds.
 
-1. On the [latest release](https://github.com/flyingsquirrel0419/BitChord/releases/latest), open **Assets** and download the file ending in `-ios-unsigned.ipa`. You need iOS or iPadOS 18 or later.
+1. On the [latest release](https://github.com/flyingsquirrel0419/BitChord/releases/latest), open **Assets** and download the file ending in `-ios-unsigned.ipa`.
 2. Sign and install the IPA with [AltStore](https://altstore.io), [SideStore](https://sidestore.io), or [Sideloadly](https://sideloadly.io). Trust the developer profile if your device prompts you.
-3. Search for a song, start playback, and add a second track to the queue. Open **Now Playing** and tap **AutoMix** to hear the transition at the end of the first track.
+3. Open BitChord and try a track. To hear AutoMix, add a second track to the queue and enable **AutoMix** in **Now Playing**.
+
+For release candidates, use [All releases](https://github.com/flyingsquirrel0419/BitChord/releases). If signing, updating, or playback fails, see [Troubleshooting](docs/TROUBLESHOOTING.md).
 
 <details>
 <summary>Updating, signing, and iCloud</summary>
 
-To keep local data, leave BitChord installed and sign the new IPA with the same identity before installing over it. Some signing methods require periodic renewal. iCloud features require a signing team with the appropriate capabilities. Otherwise, supported settings stay on the device.
+To keep local data, leave BitChord installed and use the same signing identity and installed bundle identifier when signing the new IPA, then install it over the previous build. Some signing methods require periodic renewal. iCloud features require a signing team with the appropriate capabilities. Otherwise, supported settings stay on the device.
 
 </details>
 
@@ -50,6 +52,8 @@ To keep local data, leave BitChord installed and sign the new IPA with the same 
 | Fade songs together for a fixed time | Leave **AutoMix** off and choose a **Crossfade** duration. |
 | Match each transition to the music | Enable **AutoMix**. It analyzes tempo, beats, and phrases to choose when and how to blend the tracks. |
 | Find a smoother order for a long queue | Turn on **Smart Sequencing** with AutoMix. It takes priority over shuffle and keeps manually queued tracks in order. |
+
+See the [playback guide](docs/PLAYBACK.md) for what to test when a transition, quality indicator, or Lock Screen control behaves unexpectedly.
 
 ### Follow the audio path
 
@@ -75,27 +79,13 @@ When a configured source offers a lossless copy, BitChord can start playback imm
 
 ## Build from source
 
-Use an Apple Silicon Mac with Xcode 27 and its command line tools, XcodeGen, JDK 21, Rust via rustup, and CMake. The [iOS release workflow](.github/workflows/release.yml) documents the packaging environment.
-
-```sh
-git clone https://github.com/flyingsquirrel0419/BitChord.git
-cd BitChord
-rustup target add aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim
-./scripts/build-native-core.sh
-./scripts/build-shared-framework.sh
-(cd AppleApp && xcodegen generate --spec project.yml)
-open AppleApp/BitChord.xcodeproj
-```
-
-In Xcode, select the **BitChord** scheme and your iPhone, iPad, or Apple Silicon simulator. For a device build, configure your Apple Developer Team and the required App Group for both the app and widget under **Signing & Capabilities**. The shared-framework script builds Debug by default; use `CONFIG=release ./scripts/build-shared-framework.sh` for Release. Rebuild the relevant framework after changing `shared/` or `native-core/`.
-
-See the [release guide](APPLE_RELEASES.md) for packaging and publishing an iOS build.
+See the [build guide](docs/BUILD.md) for toolchain setup, framework builds, and device signing. Use the [release guide](APPLE_RELEASES.md) to package an unsigned IPA.
 
 ## Contributing
 
-[Report a bug or suggest a feature](https://github.com/flyingsquirrel0419/BitChord/issues) · [Open a pull request](https://github.com/flyingsquirrel0419/BitChord/compare)
+[Report a bug or suggest an improvement](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [Contributing guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md)
 
-For playback issues, include the steps to reproduce, device model, OS version, BitChord version and build, and audio output in use. **Diagnostic Reports** in Settings can help narrow down a playback problem. Review the report before sharing it.
+For playback reports, include the BitChord build number, source, output route, and the shortest sequence that reproduces it. Review diagnostic reports before sharing and remove private URLs or credentials.
 
 ## Credits
 
