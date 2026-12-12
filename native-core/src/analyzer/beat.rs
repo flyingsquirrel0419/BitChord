@@ -242,6 +242,9 @@ fn try_accelerated(
         return None;
     }
     let accelerator = accelerator?;
+    if !accelerator.is_available() {
+        return None;
+    }
     let inference = infer_accelerated(accelerator, values, frames);
     if inference.is_none() {
         log::warn!(
@@ -728,6 +731,7 @@ mod tests {
     struct FakeAccelerator {
         calls: std::sync::atomic::AtomicUsize,
         fail_at: Option<usize>,
+        available: bool,
     }
 
     impl FakeAccelerator {
@@ -735,6 +739,7 @@ mod tests {
             Self {
                 calls: std::sync::atomic::AtomicUsize::new(0),
                 fail_at,
+                available: true,
             }
         }
 
@@ -744,6 +749,7 @@ mod tests {
     }
 
     impl BeatAccelerator for FakeAccelerator {
+        fn is_available(&self) -> bool { self.available }
         fn infer(&self, mel: Vec<u8>) -> Option<BeatLogits> {
             let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             assert_eq!(mel.len(), CHUNK_FRAMES * BEAT_SPECTROGRAM_MELS * 4);
@@ -755,6 +761,16 @@ mod tests {
                 downbeat: crate::analyzer::f32_le_bytes(&vec![0.5; CHUNK_FRAMES]),
             })
         }
+    }
+
+    #[test]
+    fn unavailable_accelerator_is_skipped_before_any_window() {
+        let frames = 4000;
+        let values = vec![0.0f32; frames * BEAT_SPECTROGRAM_MELS];
+        let mut fake = FakeAccelerator::new(None);
+        fake.available = false;
+        assert!(try_accelerated(&values, frames, Some(&fake)).is_none());
+        assert_eq!(fake.calls(), 0);
     }
 
     #[test]

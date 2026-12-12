@@ -261,6 +261,7 @@ final class PlaybackController {
         guard mixWithOtherAudio != enabled else { return }
         mixWithOtherAudio = enabled
         PlatformSettings.shared.putBoolean(key: "mix_with_other_audio", value: enabled)
+        debugLog.record("audio mixing preference saved value=\(enabled) readBack=\(PlatformSettings.shared.getBoolean(key: "mix_with_other_audio", default: false))")
         mixingPreferenceGeneration &+= 1
         nowPlaying.audioSessionUnavailable()
         guard started, isPlaying || isBuffering || AudioSessionManager.isActive else { return }
@@ -559,6 +560,9 @@ final class PlaybackController {
 
     init() {
         NativeStreamVerifier.install()
+#if os(iOS)
+        debugLog.record("audio mixing preference restored value=\(mixWithOtherAudio) saved=\(UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil)")
+#endif
         _ = LoadingMonitor.shared
         _ = LaunchReadiness.shared
         let configuredSpeed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))

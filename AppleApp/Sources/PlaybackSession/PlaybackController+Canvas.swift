@@ -59,7 +59,8 @@ extension PlaybackController {
                 self.canvasURL = url
                 self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
                 self.canvasSource = payload.source
-                self.nowPlaying.updateAnimatedArtwork(for: active.id, url: url, fallback: self.canvasFallbackURL)
+                self.prepareSystemArtwork(for: active.id, source: url,
+                                          fallback: self.canvasFallbackURL, generation: generation)
                 NSLog("[BitChord] animated artwork source=%@ host=%@ for '%@'",
                       payload.source, url.host ?? "unknown", entry.title)
             }
@@ -87,7 +88,8 @@ extension PlaybackController {
                         self.canvasURL = url
                         self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
                         self.canvasSource = payload.source
-                        self.nowPlaying.updateAnimatedArtwork(for: latest.id, url: url, fallback: self.canvasFallbackURL)
+                        self.prepareSystemArtwork(for: latest.id, source: url,
+                                                  fallback: self.canvasFallbackURL, generation: retryGeneration)
                         NSLog("[BitChord] animated artwork source=%@ host=%@ for '%@' after album metadata arrived",
                               payload.source, url.host ?? "unknown", latest.title)
                     }
@@ -100,5 +102,22 @@ extension PlaybackController {
         let url: String
         let source: String
         let fallbackUrl: String?
+    }
+
+    private func prepareSystemArtwork(for entryID: String, source: URL, fallback: URL?, generation: UInt64) {
+#if os(iOS)
+        Task { @MainActor [weak self] in
+            var video = await AnimatedArtworkAssets.shared.preparedVideo(for: source)
+            if video == nil, let fallback {
+                video = await AnimatedArtworkAssets.shared.preparedVideo(for: fallback)
+            }
+            if let video {
+                _ = await AnimatedArtworkAssets.shared.preparedVideo(for: video, square: true)
+            }
+            guard let self, self.canvasLookupGeneration == generation,
+                  self.current?.id == entryID, let video else { return }
+            self.nowPlaying.updateAnimatedArtwork(for: entryID, url: video, fallback: nil)
+        }
+#endif
     }
 }

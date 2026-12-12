@@ -52,6 +52,7 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
     private let failureLock = NSLock()
     private var loggedFailure = false
     private var predictionUnavailable = false
+    private var loggedBackgroundSkip = false
     private static let releaseQueue = DispatchQueue(label: "BeatThisCoreML.release", qos: .utility)
 
     init?(modelURL: URL) {
@@ -73,11 +74,26 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
 
     /// `mel` is little-endian `f32` bytes (the bridge's layout; Apple silicon
     /// and Intel are both little-endian, so it is copied as is).
-    func infer(mel: Data) -> BeatLogits? {
+    func isAvailable() -> Bool {
+        if MusicUnderstandingAnalyzer.isBackgrounded {
+            failureLock.lock()
+            let shouldLog = !loggedBackgroundSkip
+            loggedBackgroundSkip = true
+            failureLock.unlock()
+            if shouldLog {
+                PlaybackDebugLog.shared.record("automix Core ML skipped while backgrounded; using RTen from the first window")
+            }
+            return false
+        }
         failureLock.lock()
-        let unavailable = predictionUnavailable
+        loggedBackgroundSkip = false
+        let available = !predictionUnavailable
         failureLock.unlock()
-        guard !unavailable else { return nil }
+        return available
+    }
+
+    func infer(mel: Data) -> BeatLogits? {
+        guard isAvailable() else { return nil }
         let valueCount = Self.inputFrames * Self.melBins
         guard mel.count == valueCount * MemoryLayout<Float>.size else {
             logOnce("unexpected input of \(mel.count) bytes")
@@ -86,7 +102,7 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
         // A backgrounded iOS app must not start accelerator work, even on the
         // Neural Engine. rten's CPU pass is always available, so returning nil
         // is the safe answer and the planner recomputes the track there.
-        guard !MusicUnderstandingAnalyzer.isBackgrounded else { return nil }
+        guard isAvailable() else { return nil }
 
         predictionLock.lock()
         defer { predictionLock.unlock() }
@@ -188,5 +204,6 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
 
     private static func logFailure(_ message: String) {
         os_log(.error, log: log, "Beat This! Core ML: %{public}@", message)
+        PlaybackDebugLog.shared.record("automix Core ML unavailable: \(message)")
     }
 }

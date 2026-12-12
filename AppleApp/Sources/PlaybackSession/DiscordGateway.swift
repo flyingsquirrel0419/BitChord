@@ -70,14 +70,15 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         setConnectionStatus("Disconnected")
     }
 
-    func updatePresence(title: String, artist: String, album: String?, positionMs: Int64, durationMs: Int64, speed: Float, videoId: String?) {
+    func updatePresence(title: String, artist: String, album: String?, positionMs: Int64, durationMs: Int64, speed: Float, videoId: String?, thumbnailUrl: String?) {
         guard token != nil else { return }
         let payload = DiscordBridge.shared.presencePayload(
             title: title, artist: artist, album: album,
-            positionMs: positionMs, durationMs: durationMs, speed: speed, videoId: videoId
+            positionMs: positionMs, durationMs: durationMs, speed: speed, videoId: videoId,
+            thumbnailUrl: thumbnailUrl
         )
         lastPresence = payload
-        if ready { send(payload) }
+        if ready { sendPresence(payload) }
     }
 
     private func open() {
@@ -205,7 +206,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             oversizedReceiveFailures = 0
             setConnectionStatus("Ready")
             PlaybackDebugLog.shared.record("Discord gateway ready queuedPresence=\(lastPresence != nil)")
-            if let lastPresence { send(lastPresence) }
+            if let lastPresence { sendPresence(lastPresence) }
         case 1:
             beat()
         case 11:
@@ -251,5 +252,12 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             let nsError = error as NSError
             PlaybackDebugLog.shared.record("Discord gateway send failed domain=\(nsError.domain) code=\(nsError.code)")
         }
+    }
+
+    private func sendPresence(_ payload: String) {
+        send(payload)
+        PlaybackDebugLog.shared.record(
+            "Discord presence submitted artwork=\(payload.contains("\"large_image\"")) ready=\(ready)"
+        )
     }
 }

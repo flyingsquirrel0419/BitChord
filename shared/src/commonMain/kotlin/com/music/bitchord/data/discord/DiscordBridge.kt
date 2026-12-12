@@ -62,6 +62,7 @@ object DiscordBridge {
         durationMs: Long,
         speed: Float,
         videoId: String?,
+        thumbnailUrl: String?,
     ): String {
         val swap = AppSettings.discordSwapTitle.value
         val detailsRaw = if (swap) artist else title
@@ -99,10 +100,15 @@ object DiscordBridge {
                 )
             }
         }
-        val buttons = if (buttonLabels.isEmpty()) "" else {
-            ""","buttons":[${buttonLabels.joinToString(",") { jsonStr(it) }}],"application_id":"$APPLICATION_ID""""
-        }
-        return """{"op":3,"d":{"since":$now,"status":${jsonStr(status)},"afk":false,"activities":[{"name":${jsonStr(activityName)},"type":$activityType,"details":${jsonStr(details)},"state":${jsonStr(stateRaw)},"status_display_type":$displayType,"timestamps":{"start":$start,"end":$end}$buttons}]}}"""
+        val buttons = if (buttonLabels.isEmpty()) "" else
+            ""","buttons":[${buttonLabels.joinToString(",") { jsonStr(it) }}]"""
+        val image = thumbnailUrl?.takeIf { it.startsWith("https://") && it.length <= 300 }
+            ?: videoId?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+                ?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
+        val assets = image?.let {
+            ""","assets":{"large_image":${jsonStr(it)},"large_text":${jsonStr(album?.takeIf(String::isNotBlank) ?: title)}}"""
+        } ?: ""
+        return """{"op":3,"d":{"since":$now,"status":${jsonStr(status)},"afk":false,"activities":[{"name":${jsonStr(activityName)},"type":$activityType,"application_id":"$APPLICATION_ID","details":${jsonStr(details)},"state":${jsonStr(stateRaw)},"status_display_type":$displayType,"timestamps":{"start":$start,"end":$end}$assets$buttons}]}}"""
     }
 
     private fun resolveVariables(text: String, title: String, artist: String, album: String?): String =

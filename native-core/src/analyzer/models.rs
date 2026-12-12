@@ -65,12 +65,14 @@ pub(super) fn run_options() -> rten::RunOptions {
 /// the project's GitHub releases). Empty paths unload that model. Returns
 /// whether the beat tracker is ready (vocals are optional — Automix still
 /// beat-matches without a mask).
-pub fn configure(beat_path: &str, vocal_path: &str) -> bool {
+pub fn configure(beat_path: &str, vocal_path: &str) -> (bool, bool) {
     // Configuration is serialized, including identity publication. Unchanged
     // graphs stay loaded when only the other model/tier changed.
     let mut configured = CONFIGURED.lock().unwrap();
     let beat_identity = digest(beat_path);
     let vocal_identity = digest(vocal_path);
+    let old_identity = configured.clone();
+    let old_loaded = (BEAT.lock().unwrap().is_some(), VOCAL.lock().unwrap().is_some());
     {
         let mut slot = BEAT.lock().unwrap();
         if configured.0 != beat_identity || (slot.is_none() && !beat_path.is_empty()) {
@@ -116,7 +118,8 @@ pub fn configure(beat_path: &str, vocal_path: &str) -> bool {
     );
     *IDENTITY.lock().unwrap() = identity;
     *configured = (beat_identity, vocal_identity);
-    analyzer_ready()
+    let new_loaded = (BEAT.lock().unwrap().is_some(), VOCAL.lock().unwrap().is_some());
+    (analyzer_ready(), old_identity != *configured || old_loaded != new_loaded)
 }
 
 /// Register, replace or clear the accelerated beat backend.

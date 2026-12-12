@@ -75,6 +75,9 @@ pub(crate) fn f32_from_le_bytes(bytes: &[u8]) -> Option<Vec<f32>> {
 /// rten, so one analysis never mixes backends.
 #[uniffi::export(callback_interface)]
 pub trait BeatAccelerator: Send + Sync {
+    /// An unavailable host backend is skipped before a partial track is sent
+    /// through it (for example, Neural Engine work during iOS backgrounding).
+    fn is_available(&self) -> bool;
     /// `mel` is the window's `1500 × 128` values as little-endian `f32` bytes,
     /// frame-major, exactly as rten reads them.
     fn infer(&self, mel: Vec<u8>) -> Option<BeatLogits>;
@@ -84,10 +87,10 @@ pub trait BeatAccelerator: Send + Sync {
 /// A track analyzed before a first-run download must get a new beat grid when
 /// the model arrives during the same listening session.
 pub fn configure(beat_path: &str, vocal_path: &str) -> bool {
-    let ready = models::configure(beat_path, vocal_path);
+    let (ready, changed) = models::configure(beat_path, vocal_path);
     // A reconfigured graph set must not serve stale in-memory results. Disk
     // entries remain and are naturally separated by their model digests.
-    plan::clear_analysis_cache();
+    if changed { plan::clear_analysis_cache(); }
     ready
 }
 

@@ -334,7 +334,7 @@ extension PlaybackController {
         DiscordGateway.shared.updatePresence(
             title: current.title, artist: current.artist, album: current.albumName,
             positionMs: Swift.Int64(position * 1000), durationMs: Swift.Int64(duration * 1000),
-            speed: speed, videoId: videoId
+            speed: speed, videoId: videoId, thumbnailUrl: current.thumbnailUrl
         )
     }
 

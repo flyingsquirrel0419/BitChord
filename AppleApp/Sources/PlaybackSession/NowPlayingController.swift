@@ -382,24 +382,25 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
             }
             : nil
         if let artwork, let animatedURL {
-            let fallbackURL = animatedFallbackURL
             let animated = AnimatedArtwork(
                 id: "\(contentID)|\(animatedURL.absoluteString)",
                 supportedAspectRatios: [.square, .tall],
-                preview: { _, _ in
-                    if let imageData { return try ArtworkRepresentation(data: imageData) }
-                    guard let imageURL,
-                          let data = await ArtworkRequests.shared.data(url: SharedArtwork.sized(imageURL, 544) ?? imageURL, headers: [:])
+                preview: { _, ratio in
+                    PlaybackDebugLog.shared.record("Now Playing animated preview requested ratio=\(ratio)")
+                    guard let video = await AnimatedArtworkAssets.shared.preparedVideo(
+                        for: animatedURL, square: ratio == .square
+                    ), let data = await AnimatedArtworkAssets.shared.previewData(for: video)
                     else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+                    PlaybackDebugLog.shared.record("Now Playing animated preview supplied ratio=\(ratio)")
                     return try ArtworkRepresentation(data: data)
                 },
-                video: { _, _ in
-                    if let cached = await CanvasFileCache.shared.localArtworkVideo(for: animatedURL) { return cached }
-                    if let fallbackURL {
-                        if let fallback = await CanvasFileCache.shared.localArtworkVideo(for: fallbackURL) { return fallback }
-                    }
-                    PlaybackDebugLog.shared.record("Now Playing animated artwork unavailable as a local video")
-                    throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable
+                video: { _, ratio in
+                    PlaybackDebugLog.shared.record("Now Playing animated video requested ratio=\(ratio)")
+                    guard let video = await AnimatedArtworkAssets.shared.preparedVideo(
+                        for: animatedURL, square: ratio == .square
+                    ) else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+                    PlaybackDebugLog.shared.record("Now Playing animated video supplied ratio=\(ratio)")
+                    return video
                 }
             )
             return MusicContent(id: contentID, songTitle: title, artistName: artist,

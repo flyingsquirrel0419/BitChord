@@ -130,9 +130,9 @@ enum AudioSessionManager {
                 }
                 try session.setActive(true)
             }
-            let savedMixing = UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil
+            let hasSavedMixing = UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil
             let mixing = PlatformSettings.shared.getBoolean(key: "mix_with_other_audio", default: false)
-            record("activation succeeded mixingPreference=\(mixing) savedPreference=\(savedMixing)")
+            record("activation succeeded mixingPreference=\(mixing) hasSavedPreference=\(hasSavedMixing) options=\(session.categoryOptions.rawValue) policy=\(session.routeSharingPolicy.rawValue)")
         } catch {
             record("activation failed: \(error)")
             throw error
