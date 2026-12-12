@@ -4,7 +4,7 @@
 
 # BitChord
 
-**A SwiftUI music player for iPhone and iPad**
+**An independently maintained SwiftUI music player for iPhone and iPad**
 
 Play YouTube Music, local files, and WebDAV libraries in one queue.<br>
 Let AutoMix handle the transitions, or hear each album gaplessly.
@@ -85,7 +85,7 @@ open AppleApp/BitChord.xcodeproj
 
 In Xcode, select the **BitChord** scheme and your iPhone, iPad, or Apple Silicon simulator. For a device build, configure your Apple Developer Team and the required App Group for both the app and widget under **Signing & Capabilities**. The shared-framework script builds Debug by default; use `CONFIG=release ./scripts/build-shared-framework.sh` for Release. Rebuild the relevant framework after changing `shared/` or `native-core/`.
 
-The pinned upstream submodule is for source comparison and attribution, not a build dependency. To inspect it locally, run `git submodule update --init --recursive`.
+See the [release guide](APPLE_RELEASES.md) for packaging and publishing an iOS build.
 
 ## Contributing
 
@@ -95,11 +95,11 @@ For playback issues, include the steps to reproduce, device model, OS version, B
 
 ## Credits
 
-This iOS fork builds on the [Apple port by Martin BAGUMA](https://github.com/bagumamartin/BitChord). The [iPhone and iPad screenshots](artwork/Sources.md) come from the project’s Apple cover artwork.
+This project builds on the [Apple port by Martin BAGUMA](https://github.com/bagumamartin/BitChord). The [iPhone and iPad screenshots](artwork/Sources.md) come from the project’s Apple cover artwork.
 
-Derived from [BitChord](https://github.com/kushagrasinghx/BitChord), Copyright © Kushagra Singh and BitChord contributors, licensed under GPLv3. The Apple-platform port and additions are Copyright © 2026 Martin BAGUMA, also under GPLv3. Thanks to everyone who has contributed to these projects and this fork.
+Derived from [BitChord](https://github.com/kushagrasinghx/BitChord), Copyright © Kushagra Singh and BitChord contributors, licensed under GPLv3. The Apple-platform port and additions are Copyright © 2026 Martin BAGUMA, also under GPLv3. Thanks to everyone who has contributed to these projects and this edition.
 
-The upstream source is pinned at [`fe198ac`](https://github.com/kushagrasinghx/BitChord/tree/fe198ac); see its [maintainers and contributors](https://github.com/kushagrasinghx/BitChord/blob/fe198ac/MAINTAINERS.md). YouTube stream extraction uses [InnerTubeX](https://github.com/MetrolistGroup/innertubex), vendored at revision `a6ca8cb76e9c347d4f21824ca9f19b9db2e5aebd` with its license and notices. Some analyzer code was ported from [Orchard](https://github.com/SFG5453/Orchard) by SFG545 through BitChord's Android implementation, and retains its AGPLv3-or-later terms. The audio clarity contour credits [LastWave-native](https://github.com/Clash-Projects/LastWave-native); the Apple-like lyrics animation credits [binimum/am-lyrics](https://github.com/binimum/am-lyrics).
+The original Android reference revision is [`fe198ac`](https://github.com/kushagrasinghx/BitChord/tree/fe198ac0bde052f8b84cfd84b1d271f8f1fcc7b2); see its [maintainers and contributors](https://github.com/kushagrasinghx/BitChord/blob/fe198ac/MAINTAINERS.md). YouTube stream extraction uses [InnerTubeX](https://github.com/MetrolistGroup/innertubex), vendored at revision `a6ca8cb76e9c347d4f21824ca9f19b9db2e5aebd` with its license and notices. Some analyzer code was ported from [Orchard](https://github.com/SFG5453/Orchard) by SFG545 through BitChord's Android implementation, and retains its AGPLv3-or-later terms. The audio clarity contour credits [LastWave-native](https://github.com/Clash-Projects/LastWave-native); the Apple-like lyrics animation credits [binimum/am-lyrics](https://github.com/binimum/am-lyrics).
 
 ## License and legal notice
 

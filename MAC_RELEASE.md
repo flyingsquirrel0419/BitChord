@@ -1,5 +1,7 @@
 # macOS release DMG
 
+> Historical Apple port documentation. This project ships [iOS and iPadOS releases](APPLE_RELEASES.md).
+
 The 1.0.0 DMG is unsigned by a developer and is not notarized. The packaging
 script ad-hoc signs a staging copy so its nested code has consistent signatures.
 The app remains unsandboxed. It retains its source entitlements except for

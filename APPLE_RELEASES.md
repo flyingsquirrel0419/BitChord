@@ -1,19 +1,24 @@
-# One Apple release
+# BitChord releases for iPhone and iPad
 
-The installed version is always the marketing version **and build number**. `AppleApp/project.yml` is the shared source for both platforms. The next candidate is 1.0.8 (build 17); this does not mean it has been published.
+[Latest stable build](https://github.com/flyingsquirrel0419/BitChord/releases/latest) · [Release iOS workflow](https://github.com/flyingsquirrel0419/BitChord/actions/workflows/release.yml) · [Issue tracker](https://github.com/flyingsquirrel0419/BitChord/issues)
 
-Both files belong to one immutable GitHub release. Use the same source revision, version and build for iOS and Mac. Build from a clean commit and pass `BITCHORD_BUILD_REVISION=$(git rev-parse --short=12 HEAD)` to Xcode; the iOS packaging script stamps this automatically and marks an uncommitted tree `-dirty`.
+This project maintains its own version history, releases, and support channels in `flyingsquirrel0419/BitChord`. The [original projects](README.md#credits) are credited for their work. Optional AutoMix models still download from the Apple port’s release assets and are checked against [pinned hashes](AppleApp/Sources/PlaybackSession/AutomixModelStore.swift).
 
-`scripts/release-apple.sh VERSION` runs steps 1–3 from a clean checkout (native core, shared framework, project, IPA, unsigned Mac archive with its dSYMs, DMG, manifest) into `build/release`. The **Release** GitHub workflow runs the same script on a macOS runner; see `.github/workflows/release.yml`. Release notes live in `release-notes/VERSION.md`.
+## Prepare a build
 
-1. Generate the project and frameworks as usual. Archive the unsigned IPA with `scripts/package-ios-ipa.sh VERSION --output-dir build/release`.
-2. Export the Mac Release app with the same build identity and revision, then run `scripts/package-mac-dmg.sh VERSION EXPORT_FOLDER --output-dir build/release`.
-3. Run `python3 scripts/prepare-apple-release.py --ipa PATH_TO_IPA --dmg PATH_TO_DMG --output-dir build/release`. This reads the apps' Info.plists, refuses mismatched identities/revisions, and writes `release.json`, `SHA256.txt` and `INSTALL.md` for exactly those two files. It never uploads anything.
-4. Attach both installers and these three metadata files to one draft release. Supply notes identifying the fixes and minimum OS versions. Keep old releases available for recovery, but use `/releases/latest` as the single public entry point.
-5. Use the existing Sparkle signing workflow to generate the appcast for the **same** Mac build and DMG. Never hand-edit a signed appcast or publish a different file under an existing signed asset name. Verify installation before marking the paired release latest.
+1. Set `MARKETING_VERSION` and increment `CURRENT_PROJECT_VERSION` in [AppleApp/project.yml](AppleApp/project.yml). Keep the app and widget on the same build number.
+2. Write the user-facing changes in `release-notes/VERSION.md`, replacing VERSION with the marketing version. Commit the changes to the branch you intend to release.
+3. Run [Release iOS](.github/workflows/release.yml) on that branch. Enter the marketing version without a leading `v`. The runner builds the native engine, shared framework and app with Xcode 27.
 
-The app reads the latest release and its `release.json` to select the right installer. A malformed manifest cannot cause a fallback to an arbitrary file. Legacy releases without a manifest still show their notes and a unique platform installer, but cannot assert equality or offer a same-version update when the published build number is unknown.
+| Mode | Result |
+| --- | --- |
+| `build` | Workflow artifact only |
+| `draft` | Unpublished GitHub release for review |
+| `prerelease` | Public preview. Supply a preview number to reserve the stable tag for later, for example `v1.0.16-rc.5`. |
+| `publish` | Public stable release tagged `vVERSION` |
 
-Mac updates use Sparkle's download/signature/replace flow. A manual DMG install is the first-install/recovery path. On iOS the user signs the IPA with their existing signing app and identity; downloading an IPA is not an installation. Preserve `app.bitchord.BitChord` and its data rather than uninstalling first.
+## Verify the release
 
-The existing private build 12 IPA/DMG are not regenerated or relabelled by this change. No release is published by the scripts above unless the separate, explicit publishing options/workflow are invoked.
+The [manifest generator](scripts/prepare-ios-release.py) reads the packaged IPA and checks its identifier, version, build and revision. Check that the release points to the intended commit and contains the unsigned IPA, `release.json`, `SHA256.txt` and `INSTALL.md`. In the download directory, run `shasum -a 256 -c SHA256.txt` before signing.
+
+For a stable release, confirm that the latest release link resolves to the new tag. The [in-app updater](AppleApp/Sources/UI/UpdateChecker.swift) uses this repository’s release metadata. To test an upgrade, follow the [installation instructions](README.md#install) with the same signing identity and check that local data survives.

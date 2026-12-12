@@ -4,7 +4,7 @@
 
 # BitChord
 
-**SwiftUI로 만든 iPhone·iPad용 음악 플레이어**
+**독립 프로젝트로 개발하는 iPhone·iPad용 SwiftUI 음악 플레이어**
 
 YouTube Music, 기기 안의 음악 파일, WebDAV 보관함을 하나의 재생 대기열에 담으세요.<br>
 AutoMix로 곡을 자연스럽게 잇거나 라이브 앨범을 끊김 없이 들을 수 있습니다.
@@ -83,7 +83,7 @@ Xcode에서 **BitChord** 스킴과 iPhone, iPad 또는 Apple Silicon 시뮬레�
 
 공유 프레임워크는 기본적으로 Debug로 빌드합니다. Release 빌드에는 `CONFIG=release ./scripts/build-shared-framework.sh`를 사용하세요. `shared/`나 `native-core/`를 수정했다면 해당 프레임워크를 다시 빌드하세요.
 
-원본 코드 비교와 저작자 표시를 위해 고정한 서브모듈은 빌드에 필요하지 않습니다. 직접 살펴보려면 `git submodule update --init --recursive`를 실행하세요.
+이 프로젝트는 iOS 빌드와 배포를 독립적으로 관리합니다. 패키징과 배포 절차는 [릴리스 가이드](APPLE_RELEASES.md)를 참고하세요.
 
 ## 기여하기
 
@@ -95,7 +95,7 @@ Xcode에서 **BitChord** 스킴과 iPhone, iPad 또는 Apple Silicon 시뮬레�
 
 이 저장소는 [Kushagra Singh과 기여자들의 BitChord](https://github.com/kushagrasinghx/BitChord)를 Apple 플랫폼으로 이식한 [Martin BAGUMA의 프로젝트](https://github.com/bagumamartin/BitChord)를 기반으로 합니다. [iPhone과 iPad 화면](artwork/Sources.md)은 프로젝트의 기존 디자인 파일에서 가져왔습니다.
 
-원본의 [고정 리비전](https://github.com/kushagrasinghx/BitChord/tree/fe198ac)과 [기여자 목록](https://github.com/kushagrasinghx/BitChord/blob/fe198ac/MAINTAINERS.md), InnerTubeX, Orchard, LastWave-native, am-lyrics의 기여 내용과 저작권 표기는 [영문 크레딧](README.md#credits)에서 확인할 수 있습니다.
+원본의 [고정 리비전](https://github.com/kushagrasinghx/BitChord/tree/fe198ac0bde052f8b84cfd84b1d271f8f1fcc7b2)과 [기여자 목록](https://github.com/kushagrasinghx/BitChord/blob/fe198ac/MAINTAINERS.md), InnerTubeX, Orchard, LastWave-native, am-lyrics의 기여 내용과 저작권 표기는 [영문 크레딧](README.md#credits)에서 확인할 수 있습니다.
 
 ## 라이선스와 이용 안내
 
