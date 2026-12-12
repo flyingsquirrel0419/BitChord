@@ -4,9 +4,9 @@ extension PlaybackController {
     /// Complete local files can be measured as a whole; growing files cannot.
     var displayedBitrateKbps: Int? {
         guard let nerd else { return nil }
-        if QualityUpgrade.Format.isLosslessCodec(nerd.codec) {
-            return cachedAverageBitrateKbps
-        }
+        // The full file average applies to Opus/AAC too. `nerd.kbps` may be a
+        // provider claim or a short packet probe for a growing stream.
+        if let cachedAverageBitrateKbps { return cachedAverageBitrateKbps }
         return nerd.kbps > 0 ? Int(nerd.kbps) : nil
     }
 

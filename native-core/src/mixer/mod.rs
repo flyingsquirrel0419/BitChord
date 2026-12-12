@@ -196,7 +196,9 @@ pub fn run_mixer(
         protector: Protector::new(device_rate),
         pipeline_tail_frames: 0,
         output_generation: 0,
-        queue_target_ms: 250,
+        // iOS shares CPU with Core ML analysis and route handling. Give its
+        // callback more headroom before adaptive underrun recovery kicks in.
+        queue_target_ms: if cfg!(target_os = "ios") { 370 } else { 250 },
         underrun_counter: None,
         observed_underruns: 0,
         nerd,

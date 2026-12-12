@@ -2,11 +2,32 @@ package com.music.bitchord.data.sources
 
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.test.*
 
 class VerifiedQualityTest {
+    @Test fun playingUpgradeCanVerifyFlacAfterTheFirstNoteDeadline() = runTest {
+        StreamVerification.register(object : StreamVerification.Verifier {
+            override fun verify(url: String, headers: Map<String, String>, callback: StreamVerification.Callback) {
+                backgroundScope.launch {
+                    delay(2_200)
+                    callback.onResult("flac", 800, 44_100, 24)
+                }
+            }
+        })
+        try {
+            val report = SourceResolutionReport()
+            val result = withContext(report) {
+                StreamVerification.verify(SourceStream("https://example.test/slow-flac"), patient = true)
+            }
+            assertEquals("flac", result?.format?.codec)
+            assertTrue(result?.format?.verified == true)
+            assertTrue(report.diagnostic()?.contains("decoder=") == true)
+        } finally { StreamVerification.register(null) }
+    }
+
     @Test fun decoderEvidenceReplacesFalseLosslessAndBitrateClaims() = runTest {
         StreamVerification.register(object : StreamVerification.Verifier {
             override fun verify(url: String, headers: Map<String, String>, callback: StreamVerification.Callback) {
@@ -35,7 +56,7 @@ class VerifiedQualityTest {
         try {
             val report = SourceResolutionReport()
             assertNull(withContext(report) { StreamVerification.verify(SourceStream("https://example.test/stalled", StreamFormat("flac"))) })
-            assertTrue(report.summary()!!.contains("verified"))
+            assertTrue(report.summary()!!.contains("timed out"))
         } finally { StreamVerification.register(null) }
     }
 

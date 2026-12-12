@@ -3,8 +3,10 @@ package com.music.bitchord.data.sources
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.resume
+import kotlin.time.TimeSource
 
 /** Host decoder evidence, collected before a provider answer participates in ranking. */
 @OptIn(ExperimentalAtomicApi::class)
@@ -18,12 +20,15 @@ object StreamVerification {
     private val native = AtomicReference<Verifier?>(null)
     fun register(verifier: Verifier?) { native.store(verifier) }
 
-    internal suspend fun verify(stream: SourceStream): SourceStream? {
+    internal suspend fun verify(stream: SourceStream, patient: Boolean = false): SourceStream? {
         val verifier = native.load() ?: return stream // Other hosts retain their own playback verification.
         if (PlaybackCodecCapabilities.canRenderDolby(stream.format.codec, stream.headers)) return stream
-        val format = withTimeoutOrNull(1_800) {
+        val started = TimeSource.Monotonic.markNow()
+        val answered = AtomicBoolean(false)
+        // A mid-playback upgrade has audio already running and can afford a
+        // patient remote FLAC probe. Keep the first-note path bounded.
+        val format = withTimeoutOrNull(if (patient) 8_000 else 1_800) {
             suspendCancellableCoroutine { continuation ->
-                val answered = AtomicReference(false)
                 verifier.verify(stream.url, stream.headers) { codec, kbps, rate, depth ->
                     if (answered.compareAndSet(false, true) && continuation.isActive) {
                         continuation.resume(if (codec.isNullOrBlank() || rate == null || rate <= 0) null else
@@ -32,8 +37,9 @@ object StreamVerification {
                 }
             }
         }
+        SourceResolutionReport.recordTiming("decoder", started.elapsedNow().inWholeMilliseconds)
         if (format == null) {
-            SourceResolutionReport.record("verification_failed")
+            SourceResolutionReport.record(if (answered.load()) "verification_failed" else "verification_timeout")
             return null
         }
         if (stream.format.isLossless == true && format.isLossless != true) {

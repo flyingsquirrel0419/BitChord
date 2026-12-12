@@ -45,6 +45,18 @@ struct AudioPipelineSheet: View {
                         row("Requested Source Quality", claimedQuality)
                         row("Measured Stream", measuredStream)
                         row("Source", sourceName)
+                        #if os(iOS)
+                        row("Audio Mixing", controller.mixWithOtherAudio
+                            ? "On · iOS may keep another app's Now Playing controls"
+                            : "Off · BitChord requests primary playback")
+                        if controller.mixWithOtherAudio {
+                            Button("Give BitChord Lock Screen controls") {
+                                controller.setMixWithOtherAudio(false)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("pipeline.disableAudioMixing")
+                        }
+                        #endif
                         if let id = controller.current?.id, let note = controller.sourceDecisionNotes[id] {
                             row("Source decision", note)
                         }

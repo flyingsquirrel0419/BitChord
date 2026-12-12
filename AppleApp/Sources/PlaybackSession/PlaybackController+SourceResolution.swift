@@ -110,9 +110,17 @@ extension PlaybackController {
             let musicOnlyVideo = prefs.preferMusicOnly && entry.isVideo && !OriginalVersion.shared.isPinned(videoId: entry.id)
             if (!musicOnlyVideo || (metadata?.playbackMediaId == entry.id && metadata?.recordingVerified == true)),
                let verified = NativeStreamVerifier.verifyCachedFile(cached) {
+            // `path(for:)` verified the complete manifest, byte count and hash.
+            // The native probe decodes only an opening slice; its packet rate
+            // can be 35 kbps for a 135 kbps song with a sparse introduction.
+            let wholeFileKbps = metadata.flatMap { manifest -> Int? in
+                guard manifest.complete else { return nil }
+                let seconds = manifest.durationSeconds.map(Double.init) ?? entry.durationSeconds
+                return AverageBitrate.kbps(bytes: manifest.bytes, duration: seconds)
+            }
             await latencyResolved?(ProcessInfo.processInfo.systemUptime, "cached", "stream cache")
             return ResolveOutcome(source: ResolvedSource(source: cached, headers: [:],
-                kbps: verified.estimatedKbps.map(Int.init) ?? metadata?.kbps ?? 0,
+                kbps: wholeFileKbps ?? metadata?.kbps ?? 0,
                 lossless: verified.format.losslessPcm, codec: verified.format.codec,
                 durationSec: metadata?.durationSeconds, loudnessDb: metadata?.relativeLoudnessDb,
                 clientName: "cache", origin: .cache, youtubeVideoId: metadata?.youtubeVideoId, sourceConfigId: metadata?.sourceConfigId), leftover: nil)

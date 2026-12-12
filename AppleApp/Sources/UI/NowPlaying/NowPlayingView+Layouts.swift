@@ -39,7 +39,9 @@ extension NowPlayingView {
     // arrangement — which is the only thing that should differ.
     #if os(iOS)
     var iOSBody: some View {
-        NavigationStack {
+        // The sheet owns the NavigationStack in PlayerNavigationStack. A second
+        // stack here swallowed pushes to artist and album detail pages.
+        Group {
             // The arrangement is the only thing that differs between the
             // shapes, so the arrangement is the only thing decided here. Every
             // slot below — the sleeve, the panes, the deck — is built once and
@@ -139,6 +141,24 @@ extension NowPlayingView {
     var portraitPlayer: some View {
         VStack(spacing: 0) {
             stage
+            #if os(iOS)
+            if pane == .main && controller.mixWithOtherAudio {
+                Button {
+                    controller.setMixWithOtherAudio(false)
+                } label: {
+                    Label("Audio mixing is on · Turn off for Lock Screen controls", systemImage: "waveform")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(.white.opacity(0.14), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 8)
+                .accessibilityIdentifier("player.disableAudioMixing")
+            }
+            #endif
             if pane != .lyrics || lyricsControlsOpen || keepsLyricsPlaybackDeckVisible {
                 deck
                     .transition(.move(edge: .bottom).combined(with: .opacity))

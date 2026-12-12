@@ -26,6 +26,7 @@ struct AccountIntegrationsView: View {
     @State private var listenToken = PlatformSettings.shared.getSecret(key: "listenbrainz_token") ?? ""
     @State private var listenEnabled = PlatformSettings.shared.getBoolean(key: "listenbrainz_enabled", default: false)
     @State private var discordToken = PlatformSettings.shared.getSecret(key: "discord_token") ?? ""
+    @State private var discordGatewayStatus = DiscordGateway.shared.connectionStatus
     @State private var discordName = PlatformSettings.shared.getString(key: "discord_username", default: "")
     @State private var discordRpc = PlatformSettings.shared.getBoolean(key: "discord_rpc_enabled", default: true)
     @State private var discordStatus = PlatformSettings.shared.getString(key: "discord_status", default: "online")
@@ -145,7 +146,7 @@ struct AccountIntegrationsView: View {
                 if !discordToken.isEmpty {
                     if !discordInfoDismissed {
                         VStack(alignment: .leading, spacing: 8) {
-                            Text("Discord has no API for an app to set your presence, so this signs in as your account and speaks its protocol. Your token is stored on this device and only ever sent to Discord — but it is your whole account, and automating one is against Discord's terms of service. Bans for presence alone aren't a thing anyone reports; it's still your call.")
+                            Text("This connection uses an unofficial user gateway. Discord's supported iOS Rich Presence path uses the Social SDK and account authorization. Your stored user token grants account access; this gateway may stop after a protocol failure.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             Button("Dismiss") { discordInfoDismissed = true }
@@ -153,6 +154,12 @@ struct AccountIntegrationsView: View {
                         }
                     }
                     Toggle("Rich Presence", isOn: $discordRpc)
+                    if discordRpc && discordGatewayStatus.hasPrefix("Stopped") {
+                        Button("Retry Discord gateway") {
+                            DiscordGateway.shared.disconnect()
+                            DiscordGateway.shared.connect(token: discordToken)
+                        }
+                    }
                     Toggle("Lead with the song", isOn: $discordUseDetails)
                     Toggle("Customise the card", isOn: $discordAdvanced)
                     if discordAdvanced {
@@ -288,6 +295,9 @@ struct AccountIntegrationsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Account & Integrations")
+        .onReceive(NotificationCenter.default.publisher(for: .discordGatewayStatusChanged)) { _ in
+            discordGatewayStatus = DiscordGateway.shared.connectionStatus
+        }
         .modifier(AccountScrobblePersist(
             lastFmEnabled: $lastFmEnabled,
             lastFmScrobble: $lastFmScrobble,
@@ -380,6 +390,7 @@ struct AccountIntegrationsView: View {
     private var discordSubtitle: String {
         if discordToken.isEmpty { return "Tap to connect" }
         if !discordRpc { return "Connected, presence off" }
+        if discordGatewayStatus != "Ready" { return "Gateway: \(discordGatewayStatus)" }
         if !discordName.isEmpty { return "Sharing as @\(discordName)" }
         return "Sharing your listens"
     }

@@ -41,6 +41,7 @@ struct NowPlayingView: View {
     @State var lyricsScrubbing = false
     @State var volumeDragging = false
     @State var showOutputDevice = false
+    @State var confirmAudioMixing = false
     /// The same switch as Settings ▸ Playback ▸ Show Music Videos, flipped
     /// from the pill while the track plays.
     @AppStorage("show_music_videos") var showMusicVideos = false
@@ -78,6 +79,14 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showPipeline) {
             AudioPipelineSheet()
         }
+        #if os(iOS)
+        .confirmationDialog("Play alongside other apps?", isPresented: $confirmAudioMixing) {
+            Button("Enable audio mixing") { controller.setMixWithOtherAudio(true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("iOS may show another app in Lock Screen and Control Center while audio mixing is enabled. Turn mixing off to give BitChord audio priority.")
+        }
+        #endif
         .sheet(isPresented: $showOutputDevice) {
             OutputDeviceSheet()
                 .environment(controller)
@@ -216,6 +225,9 @@ struct NowPlayingView: View {
             parts.append(QualityUpgrade.Format.isLosslessCodec(nerd.codec) ? "Lossless" : nerd.codec)
         }
         if controller.racingLossless { parts.append("Checking for better audio…") }
+        #if os(iOS)
+        if controller.mixWithOtherAudio { parts.append("Mixing on · Lock Screen controls limited") }
+        #endif
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

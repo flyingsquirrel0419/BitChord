@@ -134,7 +134,10 @@ struct DetailView: View {
             pinned = PlaylistPinning.pinnedIds().contains(browseId)
             await load()
         }
-        .onAppear { mirrorPlaybackContext() }
+        .onAppear {
+            PlaybackDebugLog.shared.record("detail appeared id=\(browseId) artist=\(browseId.hasPrefix("UC"))")
+            mirrorPlaybackContext()
+        }
         .onChange(of: controller.playbackContextRevision) { _, _ in mirrorPlaybackContext() }
         .task(id: signatureLookupKey) {
             await loadArtistSignature()
@@ -1375,6 +1378,7 @@ struct DetailView: View {
         }
         guard generation == PageSession.generation(), pageRequestID == request, !Task.isCancelled else { return }
         loading = false
+        PlaybackDebugLog.shared.record("detail finished id=\(browseId) rendered=\(page != nil) error=\(error != nil)")
         mirrorPlaybackContext()
         if error == nil { await DownloadStore.shared.syncIfOwned(browseId: browseId) }
     }

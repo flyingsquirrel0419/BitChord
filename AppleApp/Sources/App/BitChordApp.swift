@@ -584,8 +584,10 @@ final class AppModel {
         #else
         if nowPlayingPresented {
             playerPath.append(destination)
+            PlaybackDebugLog.shared.record("player page push pathDepth=\(playerPath.count) id=\(destination.id)")
         } else {
             pendingDetail = destination
+            PlaybackDebugLog.shared.record("player page sheet id=\(destination.id)")
         }
         #endif
     }
