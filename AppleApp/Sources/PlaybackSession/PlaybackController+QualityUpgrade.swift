@@ -149,6 +149,7 @@ extension PlaybackController {
         let lookupReport = PlaybackLookupReport()
         qualityUpgradeTask?.cancel()
         qualityUpgradeTask = Task.detached(priority: .utility) { [weak self] in
+            let lookupStarted = ProcessInfo.processInfo.systemUptime
             let better: QualityUpgrade.Candidate?
             if let shelved {
                 better = shelved
@@ -189,6 +190,7 @@ extension PlaybackController {
                     }
                 )
             }
+            log.record("upgrade lookup finished in \(Int((ProcessInfo.processInfo.systemUptime - lookupStarted) * 1_000))ms candidate=\(better != nil)", about: mediaId)
             defer {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
@@ -400,6 +402,7 @@ extension PlaybackController {
             return
         }
         QualityUpgrade.beginAudition(mediaId)
+        let auditionStarted = ProcessInfo.processInfo.systemUptime
         let warmed: String?
         if stream.url.hasPrefix("/") || stream.url.hasPrefix("file:") {
             let path = stream.url.hasPrefix("file:")
@@ -415,12 +418,16 @@ extension PlaybackController {
             )
         }
         QualityUpgrade.endAudition(mediaId)
+        log.record("upgrade stream opened in \(Int((ProcessInfo.processInfo.systemUptime - auditionStarted) * 1_000))ms success=\(warmed != nil)", about: mediaId)
         guard let path = warmed else {
             QualityUpgrade.forget(mediaId)
             log.record("upgrade audition failed", about: mediaId)
             return
         }
-        guard await RecordingIdentityVerifier.matches(videoId: mediaId, candidate: path, allowTimingEdits: entry.isVideo) else {
+        let identityStarted = ProcessInfo.processInfo.systemUptime
+        let identityMatches = await RecordingIdentityVerifier.matches(videoId: mediaId, candidate: path, allowTimingEdits: entry.isVideo)
+        log.record("upgrade identity check \(Int((ProcessInfo.processInfo.systemUptime - identityStarted) * 1_000))ms accepted=\(identityMatches)", about: mediaId)
+        guard identityMatches else {
             guard !Task.isCancelled else { return }
             QualityUpgrade.refuseUpgrades(mediaId); QualityUpgrade.forget(mediaId)
             await StreamFileCache.shared.forget(videoId: "\(mediaId)#\(QualityUpgrade.upgraded)")
@@ -475,6 +482,7 @@ extension PlaybackController {
         // in `MainActor.run` is a Swift 6 error.
         let swapPos = effectivePos
         do {
+            let mixerStarted = ProcessInfo.processInfo.systemUptime
             // Same track, better source: the engine opens the replacement and
             // equal-power crossfades into it *in place* (upstream
             // `swapCurrentToVersion`) instead of reloading the track. A reload
@@ -511,7 +519,9 @@ extension PlaybackController {
                     expectedSource: priorSource ?? ""
                 )
             }) else { return }
+            log.record("upgrade mixer opened in \(Int((ProcessInfo.processInfo.systemUptime - mixerStarted) * 1_000))ms", about: mediaId)
             log.record("upgrade candidate opened; waiting for mixer acceptance", about: mediaId)
+            let approvalStarted = ProcessInfo.processInfo.systemUptime
             let accepted = await PlaybackSwapConfirmation.wait(
                 isCurrent: {
                     await MainActor.run {
@@ -521,6 +531,7 @@ extension PlaybackController {
                 },
                 outcome: { engine.sourceSwapOutcome(source: info.source) }
             )
+            log.record("upgrade mixer approval \(Int((ProcessInfo.processInfo.systemUptime - approvalStarted) * 1_000))ms accepted=\(accepted.map { String(describing: $0) } ?? "pending")", about: mediaId)
             guard let accepted else { return }
             guard accepted == true else {
                 QualityUpgrade.refuseUpgrades(mediaId)

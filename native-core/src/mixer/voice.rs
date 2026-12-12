@@ -18,6 +18,47 @@ use crate::transition_filter::TransitionFilter;
 
 pub(super) const CHUNK_FRAMES: usize = 512;
 
+/// A decoder's short packet probe describes only the opening fraction of a
+/// recording. For a finished local file, use its full byte length instead.
+fn complete_file_kbps(kind: &SourceKind, duration: f64) -> Option<u32> {
+    let SourceKind::Path(path) = kind else {
+        return None;
+    };
+    if source_still_growing(path)
+        || std::path::Path::new(&format!("{path}.failed")).exists()
+        || std::path::Path::new(&format!("{path}.playback-cancelled")).exists()
+        || !duration.is_finite()
+        || duration <= 0.0
+    {
+        return None;
+    }
+    let bytes = std::fs::metadata(path).ok()?.len();
+    let kbps = (bytes as f64 * 8.0 / duration / 1_000.0).round();
+    (kbps.is_finite() && kbps > 0.0 && kbps <= u32::MAX as f64).then_some(kbps as u32)
+}
+
+#[cfg(test)]
+mod bitrate_tests {
+    use super::*;
+
+    #[test]
+    fn completed_file_uses_whole_recording_and_growing_file_has_no_average() {
+        let path = std::env::temp_dir().join(format!("bitchord-bitrate-{}", std::process::id()));
+        std::fs::write(&path, vec![0u8; 2_844_354]).unwrap();
+        let source = SourceKind::Path(path.to_string_lossy().into_owned());
+        assert_eq!(complete_file_kbps(&source, 169.021), Some(135));
+        let grow = format!("{}.grow", path.display());
+        std::fs::write(&grow, []).unwrap();
+        assert_eq!(complete_file_kbps(&source, 169.021), None);
+        let complete = format!("{}.complete", path.display());
+        std::fs::write(&complete, []).unwrap();
+        assert_eq!(complete_file_kbps(&source, 169.021), Some(135));
+        std::fs::remove_file(grow).unwrap();
+        std::fs::remove_file(complete).unwrap();
+        std::fs::remove_file(path).unwrap();
+    }
+}
+
 pub(super) struct Voice {
     pub(super) _source_lease: crate::playback_regions::SourceLease,
     pub(super) head_trim_allowed: bool,
@@ -210,7 +251,13 @@ impl Voice {
                 sample_rate: src_rate,
                 bit_depth: decoder.bit_depth(),
                 channels: decoder.channels() as u32,
-                kbps: request.claimed_kbps,
+                kbps: complete_file_kbps(
+                    &kind,
+                    decoder_duration
+                        .filter(|value| *value > 0.0 && value.is_finite())
+                        .unwrap_or(duration),
+                )
+                .unwrap_or(request.claimed_kbps),
             },
             decoder,
             finished: false,

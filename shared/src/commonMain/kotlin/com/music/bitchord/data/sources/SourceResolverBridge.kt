@@ -438,7 +438,7 @@ object SourceResolverBridge {
             val report = SourceResolutionReport()
             try {
                 val stream = withContext(report) { block() }
-                callback.onResult(stream?.encode(), report.summary())
+                callback.onResult(stream?.encode(), report.diagnostic())
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) { callback.onResult(null, "Preferred sources could not provide playable audio.") }
         }

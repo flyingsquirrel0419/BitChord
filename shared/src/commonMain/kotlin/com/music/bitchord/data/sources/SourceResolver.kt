@@ -673,6 +673,7 @@ object SourceResolver {
         allowLossless: Boolean = true,
     ): SourceStream? {
         for (query in TrackMatcher.queries(target)) {
+            val searchStarted = kotlin.time.TimeSource.Monotonic.markNow()
             val candidates = attempt(source) {
                 source.search(
                     query = query,
@@ -683,7 +684,9 @@ object SourceResolver {
                     // this is about to ask for.
                     request = request,
                 )
-            } ?: return null
+            }
+            SourceResolutionReport.recordTiming("search", searchStarted.elapsedNow().inWholeMilliseconds)
+            if (candidates == null) return null
             var matches = TrackMatcher.ranked(candidates, target)
             if (requireSharedArtist) {
                 matches = matches.filter { TrackMatcher.sharesArtist(target.artist, it.artist) }
@@ -720,7 +723,7 @@ object SourceResolver {
                 matches = matches.filter { TrackMatcher.withinSeconds(it, target, upgradeLengthSlackSeconds()) }
             }
             if (matches.isEmpty()) continue
-            return streamBest(source, matches, target, request, allowLossless)
+            return streamBest(source, matches, target, request, allowLossless, waitForAll)
         }
         SourceResolutionReport.record("no_match")
         return null
@@ -767,20 +770,24 @@ object SourceResolver {
         target: TrackMatcher.Target,
         request: StreamRequest,
         allowLossless: Boolean,
+        patient: Boolean,
     ): SourceStream? {
         val wantsLossless = request is StreamRequest.Lossless
         val ordered = preferred(matches, target, wantsLossless)
         var settleFor: SourceStream? = null
         for (match in ordered.take(STREAM_ATTEMPTS)) {
             val trackId = SourceRegistry.parseTrackKey(match.videoId)?.second ?: match.videoId
-            val opened = attempt(source) { source.stream(trackId, request) } ?: continue
+            val openStarted = kotlin.time.TimeSource.Monotonic.markNow()
+            val opened = attempt(source) { source.stream(trackId, request) }
+            SourceResolutionReport.recordTiming("stream_open", openStarted.elapsedNow().inWholeMilliseconds)
+            if (opened == null) continue
             // The row this URL came from knows how long the recording is; the URL
             // itself doesn't. Carried along so a caller swapping this into a track
             // already playing can check it.
             val stream = StreamVerification.verify(opened.copy(
                 durationSec = TrackMatcher.secondsOf(match.durationText),
                 sourceConfigId = source.configId,
-            )) ?: continue
+            ), patient = patient) ?: continue
             val served = stream.format
             if (rejectUnsupportedNativeStream(source, stream, match.title)) continue
             if (!allowLossless && served.isLossless == true) {
