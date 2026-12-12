@@ -29,7 +29,7 @@ extension PlaybackController {
             canvasFallbackURL = nil
             canvasSource = nil
             canvasIdentity = identity
-            nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil, fallback: nil)
+            nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil)
         }
         canvasLookupGeneration &+= 1
         let generation = canvasLookupGeneration
@@ -42,7 +42,7 @@ extension PlaybackController {
             canvasURL = nil
             canvasFallbackURL = nil
             canvasSource = nil
-            nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil, fallback: nil)
+            nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil)
             return
         }
         CanvasBridge.shared.lookup(title: entry.title, artist: entry.artist, album: entry.albumName, callback: CanvasAdapter { [weak self] json in
@@ -73,7 +73,7 @@ extension PlaybackController {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard let self, self.canvasLookupGeneration == generation,
                       let latest = self.current, latest.id == entry.id,
-                      let album = latest.albumName else { return }
+                      self.canvasURL == nil, let album = latest.albumName else { return }
                 self.canvasLookupGeneration &+= 1
                 let retryGeneration = self.canvasLookupGeneration
                 CanvasBridge.shared.lookup(title: latest.title, artist: latest.artist, album: album, callback: CanvasAdapter { [weak self] json in
@@ -113,14 +113,16 @@ extension PlaybackController {
 #if os(iOS)
         guard #available(iOS 27, *) else { return }
         Task { @MainActor [weak self] in
-            var video = await AnimatedArtworkAssets.shared.preparedVideo(for: source)
-            if video == nil, let fallback {
-                video = await AnimatedArtworkAssets.shared.preparedVideo(for: fallback)
+            for candidate in [source, fallback].compactMap({ $0 }) {
+                guard self?.canvasLookupGeneration == generation, self?.current?.id == entryID else { return }
+                guard await AnimatedArtworkAssets.shared.preparedVideo(for: candidate) != nil else { continue }
+                guard let self, self.canvasLookupGeneration == generation, self.current?.id == entryID else { return }
+                // Render both ratios from the original, never a square cropped from the tall export.
+                self.nowPlaying.updateAnimatedArtwork(for: entryID, url: candidate)
+                PlaybackDebugLog.shared.record("Now Playing Canvas ready format=\(candidate.pathExtension) alternate=\(candidate != source)")
+                return
             }
-            PlaybackDebugLog.shared.record("Now Playing animated video preparation id=\(entryID) success=\(video != nil)")
-            guard let self, self.canvasLookupGeneration == generation,
-                  self.current?.id == entryID, let video else { return }
-            self.nowPlaying.updateAnimatedArtwork(for: entryID, url: video, fallback: nil)
+            PlaybackDebugLog.shared.record("Now Playing Canvas unavailable, keeping still artwork")
         }
 #endif
     }

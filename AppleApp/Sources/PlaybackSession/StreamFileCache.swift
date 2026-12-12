@@ -437,6 +437,9 @@ actor CanvasFileCache {
     /// The system artwork API needs a local movie. Some clip CDNs use URLs
     /// without an extension; only accept those after checking their media type.
     func localArtworkVideo(for remote: URL) async -> URL? {
+        if ["m3u8", "m3u"].contains(remote.pathExtension.lowercased()) {
+            return await localPlaylistVideo(for: remote)
+        }
         let cached = await cachedFile(for: remote)
         if cached.isFileURL { return cached }
         guard remote.pathExtension.isEmpty, ["https", "http"].contains(remote.scheme?.lowercased() ?? "") else { return nil }
@@ -453,6 +456,36 @@ actor CanvasFileCache {
             DiskCache.allowLockedPlayback(dest)
             DiskCache.trimFolder(folder, limitBytes: Self.limit)
             return FileManager.default.fileExists(atPath: dest.path) ? dest : nil
+        } catch { return nil }
+    }
+
+    private func localPlaylistVideo(for remote: URL) async -> URL? {
+        guard remote.scheme == "https" else { return nil }
+        let dest = folder.appendingPathComponent("\(DiskCache.hashName(remote.absoluteString))-hls.mp4")
+        if FileManager.default.fileExists(atPath: dest.path) {
+            DiskCache.touch(dest)
+            DiskCache.allowLockedPlayback(dest)
+            return dest
+        }
+        do {
+            let movie = try await CanvasPlaylist.movie(remote) { url, range, limit in
+                var request = CanvasMediaRequest.download(url)
+                if let range {
+                    request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
+                }
+                let (file, response) = try await URLSession.shared.download(for: request)
+                defer { try? FileManager.default.removeItem(at: file) }
+                guard let http = response as? HTTPURLResponse,
+                      http.statusCode == (range == nil ? 200 : 206),
+                      let final = response.url, final.scheme == "https",
+                      let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+                      size > 0, size <= limit else { throw CanvasPlaylist.Failure.invalid }
+                return (try Data(contentsOf: file), final)
+            }
+            try movie.write(to: dest, options: .atomic)
+            DiskCache.allowLockedPlayback(dest)
+            DiskCache.trimFolder(folder, limitBytes: Self.limit, keepingPrefix: dest.lastPathComponent)
+            return dest
         } catch { return nil }
     }
 

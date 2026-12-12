@@ -15,6 +15,7 @@ framework="$repo/AppleApp/Frameworks/BitChordShared.xcframework/macos-arm64"
 xcrun swiftc -parse-as-library -O -module-cache-path /tmp/bitchord-swift-module-cache \
   -F "$framework" -framework BitChordShared \
   -Xlinker -rpath -Xlinker "$framework/BitChordShared.framework/Versions/A" \
+  "$repo/AppleApp/Sources/PlaybackSession/CanvasPlaylist.swift" \
   "$repo/AppleApp/Sources/PlaybackSession/CanvasMediaRequest.swift" \
   "$work/CanvasFileCache.swift" "$repo/scripts/canvas-verify/main.swift" \
   -o "$work/verify"

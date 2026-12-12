@@ -191,10 +191,10 @@ final class NowPlayingController {
     }
 
     /// Publish a matching canvas only after its lookup has completed.
-    func updateAnimatedArtwork(for id: String, url: URL?, fallback: URL?) {
+    func updateAnimatedArtwork(for id: String, url: URL?) {
 #if os(iOS)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
-            model.updateAnimatedArtwork(for: id, url: url, fallback: fallback)
+            model.updateAnimatedArtwork(for: id, url: url)
         }
 #endif
     }
@@ -343,9 +343,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
     var preparing: Bool { playback.preparing }
     var artworkData: Data?
     var artworkURL: String?
-    var coverMotionEnabled = false
     var animatedURL: URL?
-    var animatedFallbackURL: URL?
     var canNext = false
     var canPrevious = false
     var canSeek = false
@@ -382,18 +380,12 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 return try ArtworkRepresentation(data: data)
             }
             : nil
-        let movie = animatedURL
-        let cover = coverMotionEnabled ? imageData : nil
-        if let artwork, movie != nil || cover != nil {
-            let key = movie?.absoluteString ?? "cover-\(imageURL ?? "embedded")"
+        if let artwork, let movie = animatedURL {
             let resolve: @Sendable (Bool) async -> URL? = { square in
-                let assets = AnimatedArtworkAssets.shared
-                if let movie { return await assets.preparedVideo(for: movie, square: square) }
-                guard let cover else { return nil }
-                return await assets.preparedCoverMotion(for: cover, id: contentID, square: square)
+                await AnimatedArtworkAssets.shared.preparedVideo(for: movie, square: square)
             }
             let animated = AnimatedArtwork(
-                id: "\(contentID)|\(key)",
+                id: "\(contentID)|canvas|\(movie.absoluteString)",
                 supportedAspectRatios: [.square, .tall],
                 preview: { _, ratio in
                     PlaybackDebugLog.shared.record("Now Playing animated preview requested ratio=\(ratio)")
@@ -513,24 +505,21 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 artworkData: Data?, thumbnailUrl: String?, isPlaying: Bool,
                 position: Double?) {
         let elapsed = position ?? (contentID == id ? nil : 0)
-        if contentID != id { animatedURL = nil; animatedFallbackURL = nil }
+        if contentID != id { animatedURL = nil }
         contentID = id
         self.title = title
         self.artist = artist
         self.duration = duration
         self.artworkData = artworkData
         self.artworkURL = thumbnailUrl
-        coverMotionEnabled = PlatformSettings.shared.getBoolean(key: "animated_canvas", default: true)
         let speed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
         updateRate(isPlaying ? speed : 0, position: elapsed)
     }
 
-    func updateAnimatedArtwork(for id: String, url: URL?, fallback: URL?) {
+    func updateAnimatedArtwork(for id: String, url: URL?) {
         guard contentID == id else { return }
-        coverMotionEnabled = PlatformSettings.shared.getBoolean(key: "animated_canvas", default: true)
-        guard animatedURL != url || animatedFallbackURL != fallback else { return }
+        guard animatedURL != url else { return }
         animatedURL = url
-        animatedFallbackURL = fallback
         // Canvas arrives asynchronously, after the initial Now Playing publish.
         // Ask the active session to publish the new artwork representation.
         if url != nil { lifecycle.request(reason: "animated artwork ready") }
@@ -563,7 +552,6 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         title = ""
         contentID = nil
         animatedURL = nil
-        animatedFallbackURL = nil
     }
 
 #if DEBUG
