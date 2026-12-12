@@ -2,6 +2,8 @@
 
 [Documentation](README.md) · [Troubleshooting](TROUBLESHOOTING.md)
 
+![Illustration comparing gapless playback, fixed crossfade, and a beat-aware overlap](../artwork/readme/playback-modes.svg)
+
 | Mode | How to try it | What to listen for |
 | --- | --- | --- |
 | Gapless | Turn **AutoMix** off and set **Crossfade** to **0s**. Play two consecutive tracks from a continuous album in order. | No added pause between tracks. Silence already in the source will still play. |

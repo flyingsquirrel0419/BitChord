@@ -8,16 +8,16 @@
 
 # BitChord
 
-**次の曲まで、ひとつのミックスに。**
+**iPhone・iPad 向けのオープンソース YouTube Music クライアント**
 
-iPhone・iPad 向けのオープンソース音楽プレーヤー。YouTube Music、ローカルファイル、WebDAV をひとつのキューにまとめ、AutoMix で曲をつなげます。
+YouTube Music の検索・探索・再生に対応。ダウンロードした曲、ローカルファイル、WebDAV ライブラリも同じアプリで聴けます。
 
 [![iOS・iPadOS 18 以降](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#インストール)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
 <a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="iPhone・iPad 向け BitChord をダウンロード"></a>
 
-[**インストール**](#インストール)　·　[再生モード](#再生モード)　·　[ソースからビルド](#ソースからビルド) · [ドキュメント](docs/README.md)
+[**主な機能**](#主な機能) · [インストール](#インストール) · [ソースからビルド](#ソースからビルド) · [ドキュメント](docs/README.md)
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="最近再生した曲とミニプレーヤーが表示された iPhone のホーム画面"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="気分やジャンルのカードが並ぶ iPhone の探索画面"></a>
 
@@ -25,55 +25,36 @@ iPhone・iPad 向けのオープンソース音楽プレーヤー。YouTube Musi
 
 </div>
 
+<a id="features"></a>
+<a id="再生モード"></a>
+
+## 主な機能
+
+### 音楽とライブラリ
+
+- **YouTube Music** の検索、探索、再生。Google へのログインは任意です。
+- **オフラインダウンロード**、ローカルファイル、WebDAV ライブラリに対応。
+- 提供元にタイミング情報がある場合は**同期歌詞**を表示。
+
+### 再生と連携
+
+- ギャップレス、クロスフェード、オプションの **AutoMix** に対応。[再生モード](docs/PLAYBACK.md)
+- **Audio Pipeline** で音源形式と出力経路を確認できます。ロスレス再生には対応する音源が必要です。
+- システムの再生コントロールと Last.fm・ListenBrainz への再生履歴の送信。
+
 <a id="download"></a>
+
 
 ## インストール
 
 1. [最新版](https://github.com/flyingsquirrel0419/BitChord/releases/latest)の **Assets** から、名前が `-ios-unsigned.ipa` で終わるファイルをダウンロードします。iOS または iPadOS 18 以降が必要です。
 2. [AltStore](https://altstore.io)、[SideStore](https://sidestore.io)、[Sideloadly](https://sideloadly.io) のいずれかで IPA に署名してインストールします。端末に案内が表示されたら、開発元のプロファイルを信頼してください。
-3. 曲を検索して再生し、もう 1 曲をキューに追加します。「再生中」画面で **AutoMix** をオンにすると、最初の曲の終わりにミックスを聴けます。
+3. BitChord を開き、曲を検索して再生します。Google へのログインは任意です。
 
 <details>
 <summary>アップデート、署名、iCloud</summary>
 
 データを残すには、アプリを削除せず、同じ署名 ID で新しい IPA に署名して上書きインストールします。署名方法によっては定期的な更新が必要です。開発チームに iCloud の権限がない場合、対応する設定は端末に保存されます。
-
-</details>
-
-<a id="features"></a>
-
-## 再生モード
-
-同じキューを、3つの方法で。ギャップレス再生はアルバムの流れを保ち、クロスフェードは指定した時間で曲を重ね、AutoMix は曲に合わせて切り替え方を調整します。
-
-![曲間を空けない再生、固定時間のクロスフェード、拍に合わせたミックスの比較図](artwork/readme/playback-modes.svg)
-
-| 聴き方 | 設定方法 |
-| --- | --- |
-| アルバムを途切れずに聴く | 再生設定で **AutoMix** をオフにし、**Crossfade** を **0 秒**にします。 |
-| 一定の長さで曲を重ねる | **AutoMix** をオフにして **Crossfade** の長さを選びます。 |
-| 曲に合わせてつなぐ | **AutoMix** をオンにすると、テンポ、拍、フレーズを分析し、曲をつなぐタイミングと方法を決めます。 |
-| 曲順を調整して自然につなぐ | AutoMix と **Smart Sequencing** を併用します。シャッフルより優先され、手動で追加した曲の順番は維持されます。 |
-
-### 音源から出力までを確認する
-
-再生中に **Audio Pipeline** を開くと、音源のコーデックと、音源・出力機器のサンプルレートを確認できます。たとえば 48 kHz の録音を 44.1 kHz で出力する場合、どこで変換されるかがわかります。
-
-設定した配信元にロスレス版がある場合、まず再生を始め、同じ録音だと確認できた時点で切り替えられます。実際の出力形式は機器によって異なります。
-
-### ライブラリと歌詞
-
-- **オフライン再生** — 曲をジャケットと一緒にダウンロードできます。端末や WebDAV のファイルも再生できます。
-- **同期歌詞** — 配信元のタイミング情報に応じて、行ごと、または単語ごとに歌詞を追えます。
-- **再生中** — ウィジェットやシステムのコントロールで操作できます。iOS 27 ではシステムの要求に応じてロック画面用のアニメーションアートワークを提供します。
-- **再生履歴** — Last.fm や ListenBrainz に記録したり、Discord Rich Presence で再生中の曲を共有したりできます。
-
-<details>
-<summary>オプションのサービスと分析モデル</summary>
-
-- **Listen Together** には対応サーバーが必要です。アプリでアドレスを入力するか、ビルド時に `LISTEN_TOGETHER_SERVER` を設定します。
-- **AutoMix** には解析機能が内蔵されています。追加モデルはアプリでダウンロードできます。
-- [アドオンの更新](ADDON_REFRESH.md)には更新用リンクを入力します。利用可否は提供元によって異なります。
 
 </details>
 

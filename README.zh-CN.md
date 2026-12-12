@@ -8,16 +8,16 @@
 
 # BitChord
 
-**让下一首歌融入当前的混音。**
+**适用于 iPhone 和 iPad 的开源 YouTube Music 客户端**
 
-适用于 iPhone 和 iPad 的开源音乐播放器。将 YouTube Music、本地文件与 WebDAV 加入同一队列，再由 AutoMix 按歌曲特点衔接。
+搜索、浏览并播放 YouTube Music，也能在同一个应用中收听离线下载、本地文件和 WebDAV 音乐库。
 
 [![iOS 和 iPadOS 18 或更高版本](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#安装)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
 <a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="下载 iPhone 和 iPad 版 BitChord"></a>
 
-[**安装**](#安装)　·　[播放方式](#播放方式)　·　[从源码构建](#从源码构建) · [文档](docs/README.md)
+[**主要功能**](#主要功能) · [安装](#安装) · [从源码构建](#从源码构建) · [文档](docs/README.md)
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="iPhone 首页中的最近播放和迷你播放器"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="iPhone 探索页面中的心情和流派卡片"></a>
 
@@ -25,55 +25,36 @@
 
 </div>
 
+<a id="features"></a>
+<a id="播放方式"></a>
+
+## 主要功能
+
+### 音乐与音乐库
+
+- 搜索、浏览和播放 **YouTube Music**，可选择登录 Google。
+- 支持**离线下载**、本地音频文件和 WebDAV 音乐库。
+- 歌词来源提供时间戳时，可显示**同步歌词**。
+
+### 播放与集成
+
+- 支持无缝播放、交叉淡化和可选的 **AutoMix**。参见[播放模式](docs/PLAYBACK.md)。
+- 在 **Audio Pipeline** 查看音源格式和输出路径。无损播放需要兼容的音源。
+- 支持系统播放控件，以及 Last.fm、ListenBrainz 播放记录同步。
+
 <a id="download"></a>
+
 
 ## 安装
 
 1. 在[最新版本](https://github.com/flyingsquirrel0419/BitChord/releases/latest)的 **Assets** 中下载以 `-ios-unsigned.ipa` 结尾的文件。需要 iOS 或 iPadOS 18 及以上版本。
 2. 使用 [AltStore](https://altstore.io)、[SideStore](https://sidestore.io) 或 [Sideloadly](https://sideloadly.io) 签名并安装 IPA。如设备提示，请信任开发者描述文件。
-3. 搜索并播放一首歌，再将另一首加入队列。在“正在播放”中开启 **AutoMix**，听听第一首歌接近结尾时的过渡效果。
+3. 打开 BitChord，搜索一首歌并播放。Google 登录是可选的。
 
 <details>
 <summary>更新、签名与 iCloud</summary>
 
 为保留本地数据，请使用相同的签名身份覆盖安装新版 IPA。部分签名方式需要定期续签。iCloud 功能需要开发团队具备相应权限，否则支持本地存储的设置会保存在设备上。
-
-</details>
-
-<a id="features"></a>
-
-## 播放方式
-
-同一队列，三种听法。无缝播放保留专辑的连贯性，交叉淡化按设定时长衔接，AutoMix 则根据歌曲调整过渡方式。
-
-![无缝衔接、固定时长淡化和按节拍衔接的对比示意图](artwork/readme/playback-modes.svg)
-
-| 想要的效果 | 设置方法 |
-| --- | --- |
-| 无缝播放专辑 | 在播放设置中关闭 **AutoMix**，将 **Crossfade** 设为 **0 秒**。 |
-| 固定淡入淡出时长 | 关闭 **AutoMix**，选择 **Crossfade** 的时长。 |
-| 根据歌曲自动过渡 | 开启 **AutoMix**，根据速度、节拍和乐句选择过渡时机和方式。 |
-| 优化播放顺序 | 同时开启 AutoMix 和 **Smart Sequencing**。智能排序优先于随机播放，并保留手动加入队列的歌曲顺序。 |
-
-### 从音源到输出设备
-
-播放时打开 **Audio Pipeline**，查看音源编码格式，并比较音源和输出设备的采样率。例如，播放 48 kHz 的录音而输出为 44.1 kHz 时，面板会显示在哪一步进行了转换。
-
-如果配置的音源提供无损版本，BitChord 可以先播放现有版本，确认是同一录音后再切换。实际输出格式取决于设备。
-
-### 音乐库与歌词
-
-- **离线收听** — 下载歌曲及封面。也可以播放设备或 WebDAV 音乐库中的文件。
-- **同步歌词** — 根据歌词提供方的时间信息，逐行或逐词跟唱。
-- **正在播放** — 通过小组件和系统控件控制播放。在 iOS 27 上，BitChord 可应系统请求提供锁屏动态封面。
-- **收听记录** — 将播放记录同步至 Last.fm 或 ListenBrainz，通过 Discord Rich Presence 分享正在听的歌曲。
-
-<details>
-<summary>可选服务与分析模型</summary>
-
-- **Listen Together** 需要兼容的服务器。可在应用中输入地址，或在构建时设置 `LISTEN_TOGETHER_SERVER`。
-- **AutoMix** 内置分析功能，也可在应用中下载额外模型。
-- [续订插件](ADDON_REFRESH.md)需要自行提供续订链接。能否使用取决于提供方。
 
 </details>
 

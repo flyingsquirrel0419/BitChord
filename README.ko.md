@@ -8,16 +8,16 @@
 
 # BitChord
 
-**다음 곡까지, 한 곡처럼.**
+**iPhone·iPad용 오픈소스 YouTube Music 클라이언트**
 
-YouTube Music, 로컬 파일, WebDAV를 하나의 대기열에 담는 iPhone·iPad용 오픈소스 플레이어. 곡을 잇는 타이밍은 AutoMix에 맡겨보세요.
+YouTube Music을 검색하고 둘러보고 재생하세요. 다운로드한 곡, 로컬 파일, WebDAV 보관함도 한 앱에서 들을 수 있어요.
 
 [![iOS 및 iPadOS 18 이상](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#설치)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
 <a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="iPhone·iPad용 BitChord 다운로드"></a>
 
-[**설치**](#설치)　·　[재생 방식](#재생-방식)　·　[직접 빌드하기](#직접-빌드하기) · [문서](docs/README.md)
+[**주요 기능**](#주요-기능) · [설치](#설치) · [직접 빌드하기](#직접-빌드하기) · [문서](docs/README.md)
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="최근 재생 목록과 미니 플레이어가 보이는 iPhone 홈 화면"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="분위기와 장르 카드가 보이는 iPhone 탐색 화면"></a>
 
@@ -25,11 +25,31 @@ YouTube Music, 로컬 파일, WebDAV를 하나의 대기열에 담는 iPhone·iP
 
 </div>
 
+<a id="features"></a>
+<a id="재생-방식"></a>
+
+## 주요 기능
+
+### 음악과 보관함
+
+- **YouTube Music** 검색·탐색·재생. Google 계정은 선택적으로 연결할 수 있어요.
+- **오프라인 다운로드**, 로컬 음악 파일, WebDAV 보관함을 지원해요.
+- 가사 제공처의 시간 정보가 있으면 **동기화 가사**를 볼 수 있어요.
+
+### 재생과 연동
+
+- Gapless, Crossfade, 선택 기능인 **AutoMix**를 지원해요. [재생 모드 가이드](docs/PLAYBACK.md)
+- **Audio Pipeline**에서 음원 형식과 출력 경로를 확인하세요. 무손실 재생에는 호환 음원이 필요해요.
+- 시스템 재생 제어와 Last.fm·ListenBrainz 감상 기록 연동을 지원해요.
+
+<a id="download"></a>
+
+
 ## 설치
 
 1. [최신 릴리스](https://github.com/flyingsquirrel0419/BitChord/releases/latest)의 **Assets**에서 이름이 `-ios-unsigned.ipa`로 끝나는 파일을 받으세요. iOS 또는 iPadOS 18 이상이 필요합니다.
 2. [AltStore](https://altstore.io), [SideStore](https://sidestore.io), [Sideloadly](https://sideloadly.io) 중 하나로 IPA에 서명하고 설치하세요. 기기에서 요청하면 개발자 프로필을 신뢰하도록 설정하세요.
-3. 곡을 검색해 재생하고 대기열에 한 곡을 더 추가하세요. **지금 재생 중** 화면에서 **AutoMix**를 켜면 첫 곡이 끝날 무렵 두 곡이 어떻게 이어지는지 들을 수 있습니다.
+3. BitChord를 열고 곡을 검색해 재생하세요. Google 로그인은 선택 사항이에요.
 
 <details>
 <summary>업데이트와 서명, iCloud 사용 안내</summary>
@@ -39,41 +59,6 @@ YouTube Music, 로컬 파일, WebDAV를 하나의 대기열에 담는 iPhone·iP
 </details>
 
 [재생 모드 가이드](docs/PLAYBACK.md) · [설치·재생 문제 해결](docs/TROUBLESHOOTING.md)
-
-## 재생 방식
-
-같은 대기열도 세 가지 방식으로 들을 수 있어요. Gapless는 앨범의 흐름을 그대로, Crossfade는 정해둔 시간만큼, AutoMix는 곡에 맞춰 이어줍니다.
-
-![곡을 바로 잇는 Gapless, 고정 시간만큼 겹치는 Crossfade, 박자를 분석하는 AutoMix 비교 그림](artwork/readme/playback-modes.svg)
-
-| 이렇게 듣고 싶다면 | 이렇게 설정하세요 |
-| --- | --- |
-| 라이브 앨범을 곡 사이 공백 없이 듣기 | 재생 설정에서 **AutoMix**를 끄고 **Crossfade**를 **0초**로 맞추세요. |
-| 매번 같은 시간 동안 두 곡 겹치기 | **AutoMix**를 끈 상태에서 **Crossfade** 시간을 정하세요. |
-| 곡마다 다른 타이밍에 전환하기 | **AutoMix**를 켜세요. 템포와 박자, 악구를 분석해 전환 시점과 방식을 정합니다. |
-| 곡이 자연스럽게 이어지도록 순서 조정하기 | AutoMix와 **Smart Sequencing**을 함께 켜세요. 셔플보다 우선하며 직접 대기열에 추가한 곡의 순서는 유지합니다. |
-
-### 음원부터 출력까지 확인하기
-
-재생 중 **Audio Pipeline**을 열면 음원의 코덱과 샘플레이트, 출력 기기의 샘플레이트를 확인할 수 있습니다. 예를 들어 48kHz 음원을 44.1kHz로 출력할 때 어느 단계에서 변환하는지 보여줍니다.
-
-설정한 음원 서비스에서 무손실 버전을 찾으면 먼저 재생을 시작한 뒤 같은 녹음인지 확인하고 전환할 수 있습니다. 실제 출력 형식은 연결한 기기에 따라 달라집니다.
-
-### 보관함과 가사
-
-- **오프라인 재생** — 앨범 커버와 함께 곡을 내려받거나 기기와 WebDAV에 있는 파일을 재생하세요.
-- **동기화 가사** — 가사 제공처의 시간 정보에 따라 현재 줄이나 단어를 따라갈 수 있습니다.
-- **시스템 연동** — 위젯과 시스템 제어기로 재생을 조작하세요. iOS 27에서는 시스템 요청에 따라 움직이는 잠금화면 커버도 제공합니다.
-- **감상 기록과 공유** — Last.fm이나 ListenBrainz에 재생 기록을 남기고 Discord Rich Presence로 듣고 있는 곡을 공유할 수 있습니다.
-
-<details>
-<summary>선택 기능과 분석 모델</summary>
-
-- **Listen Together**를 사용하려면 호환 서버 주소를 앱에서 입력하거나 빌드할 때 `LISTEN_TOGETHER_SERVER`로 지정하세요.
-- **AutoMix**는 내장 분석 기능으로 작동합니다. 앱에서 추가 모델을 받을 수 있습니다.
-- [애드온 갱신](ADDON_REFRESH.md)에는 직접 입력한 갱신 링크를 사용합니다. 이용 가능 여부는 제공처에 따라 달라집니다.
-
-</details>
 
 ## 직접 빌드하기
 

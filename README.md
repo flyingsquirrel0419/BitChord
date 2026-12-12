@@ -8,16 +8,16 @@
 
 # BitChord
 
-**Make the next track part of the mix.**
+**An open-source YouTube Music client for iPhone and iPad.**
 
-An open-source player for iPhone and iPad. Queue YouTube Music, local files, and WebDAV together, then let AutoMix find the transition.
+Search, browse, and play YouTube Music. Keep downloads, local files, and WebDAV libraries in the same app.
 
 [![iOS and iPadOS 18 or later](https://img.shields.io/badge/iOS_%26_iPadOS-18%2B-30363D?style=flat-square&logo=apple)](#install)
 [![GPL v3](https://img.shields.io/badge/License-GPLv3-30363D?style=flat-square)](LICENSE)
 
 <a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="Download BitChord for iPhone and iPad"></a>
 
-[**Install**](#install) · [Listening modes](#listening-modes) · [Documentation](docs/README.md) · [Contribute](CONTRIBUTING.md)
+[**Features**](#features) · [Install](#install) · [Build from source](#build-from-source) · [Docs](docs/README.md)
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="iPhone Listen Now with recent tracks and the mini player"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="iPhone Explore with mood and genre cards"></a>
 
@@ -25,7 +25,24 @@ An open-source player for iPhone and iPad. Queue YouTube Music, local files, and
 
 </div>
 
+<a id="listening-modes"></a>
+
+## Features
+
+### Listen
+
+- **YouTube Music** search, browsing, and playback, with optional Google sign-in.
+- **Offline downloads**, local audio files, and WebDAV libraries.
+- **Synced lyrics** when the lyrics provider supplies timing.
+
+### Playback and integrations
+
+- Gapless playback, Crossfade, and optional **AutoMix**. See [playback modes](docs/PLAYBACK.md).
+- **Audio Pipeline** shows the source format and output route. Lossless needs a compatible source.
+- System playback controls, plus scrobbling to Last.fm or ListenBrainz.
+
 <a id="download"></a>
+
 
 ## Install
 
@@ -33,7 +50,7 @@ An open-source player for iPhone and iPad. Queue YouTube Music, local files, and
 
 1. On the [latest release](https://github.com/flyingsquirrel0419/BitChord/releases/latest), open **Assets** and download the file ending in `-ios-unsigned.ipa`.
 2. Sign and install the IPA with [AltStore](https://altstore.io), [SideStore](https://sidestore.io), or [Sideloadly](https://sideloadly.io). Trust the developer profile if your device prompts you.
-3. Open BitChord and try a track. To hear AutoMix, add a second track to the queue and enable **AutoMix** in **Now Playing**.
+3. Open BitChord, search for a track, and play it. Google sign-in is optional.
 
 For release candidates, use [All releases](https://github.com/flyingsquirrel0419/BitChord/releases). If signing, updating, or playback fails, see [Troubleshooting](docs/TROUBLESHOOTING.md).
 
@@ -41,45 +58,6 @@ For release candidates, use [All releases](https://github.com/flyingsquirrel0419
 <summary>Updating, signing, and iCloud</summary>
 
 To keep local data, leave BitChord installed and use the same signing identity and installed bundle identifier when signing the new IPA, then install it over the previous build. Some signing methods require periodic renewal. iCloud features require a signing team with the appropriate capabilities. Otherwise, supported settings stay on the device.
-
-</details>
-
-<a id="features"></a>
-
-## Listening modes
-
-Same queue, three ways to play. Gapless keeps an album intact, Crossfade uses the time you choose, and AutoMix adapts the blend to the tracks.
-
-![Illustration of back-to-back tracks, a fixed overlap, and a beat-aware overlap](artwork/readme/playback-modes.svg)
-
-| When you want to… | Try this |
-| --- | --- |
-| Hear a live album without pauses | Turn off **AutoMix** and set **Crossfade** to **0s** in playback settings. |
-| Fade songs together for a fixed time | Leave **AutoMix** off and choose a **Crossfade** duration. |
-| Match each transition to the music | Enable **AutoMix**. It analyzes tempo, beats, and phrases to choose when and how to blend the tracks. |
-| Find a smoother order for a long queue | Turn on **Smart Sequencing** with AutoMix. It takes priority over shuffle and keeps manually queued tracks in order. |
-
-See the [playback guide](docs/PLAYBACK.md) for what to test when a transition, quality indicator, or Lock Screen control behaves unexpectedly.
-
-### Follow the audio path
-
-Open **Audio Pipeline** during playback to compare the source codec and sample rate with the output device. For example, a 48 kHz recording playing through a 44.1 kHz route needs sample rate conversion. The panel shows where that happens.
-
-When a configured source offers a lossless copy, BitChord can start playback immediately and switch once it verifies the recording. The source format and the audio your device outputs can differ.
-
-### Library and lyrics
-
-- **Offline listening** — Download tracks with their artwork, or play files from your device and WebDAV libraries.
-- **Synced lyrics** — Follow the current line or individual words when a lyrics provider supplies timing.
-- **Now Playing** — Control playback with widgets and system controls. On iOS 27, BitChord can supply animated Lock Screen artwork when the system requests it.
-- **Listening history** — Scrobble to Last.fm or ListenBrainz, or share the current track through Discord Rich Presence.
-
-<details>
-<summary>Optional services and analysis models</summary>
-
-- **Listen Together** needs a compatible server. Enter its address in the app or set `LISTEN_TOGETHER_SERVER` at build time.
-- **AutoMix** works with built-in analysis. Additional models are available in the app.
-- [Addon renewal](ADDON_REFRESH.md) uses a renewal link you supply. Availability depends on the provider.
 
 </details>
 
