@@ -28,7 +28,7 @@ struct VideoTheaterView: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color.black
+                Color.black.ignoresSafeArea()
                 VideoLayerView(player: VideoPlayback.shared.player)
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .contentShape(Rectangle())
@@ -114,7 +114,6 @@ struct VideoTheaterView: View {
                 .animation(.easeOut(duration: 0.22), value: controlsVisible)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .ignoresSafeArea()
         }
         .background(.black)
         .onAppear {

@@ -545,23 +545,21 @@ struct VideoSurface<Fallback: View>: View {
     @State private var theaterPresented = false
 
     private func caption(_ text: String, loading: Bool) -> some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 6) {
-                if loading {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "video.slash")
-                        .font(.caption)
-                }
-                Text(text)
-                    .font(.caption.weight(.medium))
+        HStack(spacing: 6) {
+            if loading {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "video.slash")
+                    .font(.caption)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.ultraThinMaterial, in: Capsule())
-            .padding(10)
+            Text(text)
+                .font(.caption.weight(.medium))
+                .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.horizontal, 12)
         .allowsHitTesting(false)
         .transition(.opacity)
     }
@@ -625,12 +623,18 @@ struct VideoSurface<Fallback: View>: View {
                         .controlSize(.small)
                         .padding(10)
                     }
-            } else if announcesLoading, showMusicVideos, VideoPlayback.shared.isLoading {
-                caption("Loading music video", loading: true)
-                    .accessibilityIdentifier("player.musicVideoLoading")
-            } else if announcesLoading, showMusicVideos, let notice = VideoPlayback.shared.notice {
-                caption(notice, loading: false)
-                    .accessibilityIdentifier("player.musicVideoNotice")
+            }
+        }
+        // Center notices above the hero fade without resizing the artwork.
+        .overlay {
+            if announcesLoading, showMusicVideos, !VideoPlayback.shared.showsVideo {
+                if VideoPlayback.shared.isLoading {
+                    caption("Loading music video", loading: true)
+                        .accessibilityIdentifier("player.musicVideoLoading")
+                } else if let notice = VideoPlayback.shared.notice {
+                    caption(notice, loading: false)
+                        .accessibilityIdentifier("player.musicVideoNotice")
+                }
             }
         }
         .animation(.easeInOut(duration: 0.25), value: VideoPlayback.shared.showsVideo)

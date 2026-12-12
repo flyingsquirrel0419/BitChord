@@ -107,9 +107,9 @@ extension NowPlayingView {
             )
             .toolbar(.hidden, for: .navigationBar)
             .toolbarTitleDisplayMode(.inline)
-            // Keep the established edge-to-edge phone artwork. The iPad page
-            // respects its system top inset so the player has room for chrome.
-            .ignoresSafeArea(.container, edges: isIPad ? [] : .top)
+            // Only artwork can extend under the phone status bar. Keep the
+            // video and its theater and PiP buttons inside the safe area.
+            .ignoresSafeArea(.container, edges: (isIPad || videoShowing) ? [] : .top)
         }
     }
     #endif
