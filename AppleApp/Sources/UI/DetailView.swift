@@ -139,8 +139,8 @@ struct DetailView: View {
             mirrorPlaybackContext()
         }
         .onChange(of: controller.playbackContextRevision) { _, _ in mirrorPlaybackContext() }
-        .task(id: signatureLookupKey) {
-            await loadArtistSignature()
+        .task(id: signatureRequest) { [request = signatureRequest] in
+            await loadArtistSignature(request)
         }
         // The shelf's "Show all" grid is a normal push, so the grid keeps its
         // own scroll state and popping back restores this page's carousels
@@ -158,24 +158,29 @@ struct DetailView: View {
         return .other
     }
 
-    private var signatureLookupKey: String {
-        let enabled = PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true)
-        let endpoint = PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
-        return "\(browseId)|\(page?.title ?? initialTitle)|\(enabled)|\(endpoint)"
+    // A browse result often has the same name as the eventual page. Keep
+    // the task ID nil until the page is known to be an artist.
+    private var signatureRequest: ArtistSignatureRequest? {
+        ArtistSignatureRequest(
+            browseID: browseId, loadedArtistTitle: page.flatMap { kind(of: $0) == .artist ? $0.title : nil },
+            initialTitle: initialTitle,
+            enabled: PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true),
+            endpoint: PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
+        )
     }
 
-    private func loadArtistSignature() async {
+    private func loadArtistSignature(_ request: ArtistSignatureRequest?) async {
+        guard !Task.isCancelled else { return }
         artistSignature = nil
-        guard PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true),
-              let page, kind(of: page) == .artist else { return }
-        let endpoint = PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
-        let title = page.title.isEmpty ? initialTitle : page.title
+        guard let request else { return }
         for delaySeconds in [0, 5, 15, 30] {
             if delaySeconds > 0 {
                 try? await Task.sleep(nanoseconds: UInt64(delaySeconds) * 1_000_000_000)
             }
             guard !Task.isCancelled else { return }
-            switch await ArtistSignatureRepository.shared.signature(for: title, endpointOverride: endpoint) {
+            let result = await ArtistSignatureRepository.shared.signature(for: request.name, endpointOverride: request.endpoint)
+            guard !Task.isCancelled, request == signatureRequest else { return }
+            switch result {
             case .found(let found):
                 artistSignature = found
                 return
