@@ -13,7 +13,18 @@
 //! a Neural Engine call) counts too, because the budget is wall time.
 
 use std::cell::Cell;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+static BACKGROUNDED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_backgrounded(value: bool) {
+    BACKGROUNDED.store(value, Ordering::Relaxed);
+}
+
+pub(crate) fn backgrounded() -> bool {
+    BACKGROUNDED.load(Ordering::Relaxed)
+}
 
 /// Work between checks before a rest is due. Short enough that a sampler
 /// averaging over a second sees the duty cycle, not a burst.
@@ -30,8 +41,8 @@ thread_local! {
     static STATE: Cell<Option<(f64, Instant)>> = const { Cell::new(None) };
 }
 
-/// Arms pacing on the calling thread until dropped. `None` leaves the thread
-/// unpaced (the Performance tier). Nesting restores the outer setting.
+/// Only analysis entry points arm this. Performance runs freely in the
+/// foreground but stays registered for a mid-plan scene change.
 pub(crate) struct Paced {
     previous: Option<(f64, Instant)>,
     _thread_bound: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -41,9 +52,13 @@ impl Paced {
     pub(crate) fn arm(duty: Option<f64>) -> Self {
         let next = duty
             .filter(|d| d.is_finite() && *d > 0.0 && *d < 1.0)
-            .map(|d| (d, Instant::now()));
+            .unwrap_or(1.0);
+        let next = Some((next, Instant::now()));
         let previous = STATE.with(|state| state.replace(next));
-        Self { previous, _thread_bound: std::marker::PhantomData }
+        Self {
+            previous,
+            _thread_bound: std::marker::PhantomData,
+        }
     }
 }
 
@@ -58,15 +73,34 @@ impl Drop for Paced {
 #[inline]
 pub(crate) fn tick() {
     STATE.with(|state| {
-        let Some((duty, start)) = state.get() else { return };
+        let Some((duty, start)) = state.get() else {
+            return;
+        };
+        let background = backgrounded();
+        if !background && duty == 1.0 {
+            // Do not charge foreground work to the first background window.
+            state.set(Some((duty, Instant::now())));
+            return;
+        }
         let worked = start.elapsed();
         if worked < SLICE {
             return;
         }
-        let rest = worked.mul_f64((1.0 - duty) / duty).min(LONGEST_REST);
+        let rest = rest_for(worked, duty, background);
         std::thread::sleep(rest);
         state.set(Some((duty, Instant::now())));
     });
+}
+
+fn rest_for(worked: Duration, duty: f64, background: bool) -> Duration {
+    // Inference windows can exceed 400 ms. Allow enough rest between
+    // windows to leave CPU for the mixer even in Performance mode.
+    let (share, cap) = if background {
+        (duty.min(0.30), Duration::from_secs(2))
+    } else {
+        (duty, LONGEST_REST)
+    };
+    worked.mul_f64((1.0 - share) / share).min(cap)
 }
 
 #[cfg(test)]
@@ -103,8 +137,16 @@ mod tests {
     }
 
     #[test]
-    fn performance_tier_is_unpaced() {
+    fn performance_tracks_scene_changes_without_pacing_foreground() {
         let _paced = Paced::arm(None);
-        assert!(STATE.with(|s| s.get()).is_none());
+        let duty = STATE.with(|s| s.get().unwrap().0);
+        let window = Duration::from_millis(300);
+        assert_eq!(rest_for(window, duty, false), Duration::ZERO);
+        assert_eq!(rest_for(window, duty, true), Duration::from_millis(700));
+        assert_eq!(rest_for(window, 0.6, true), Duration::from_millis(700));
+        assert_eq!(
+            rest_for(Duration::from_secs(10), duty, true),
+            Duration::from_secs(2)
+        );
     }
 }

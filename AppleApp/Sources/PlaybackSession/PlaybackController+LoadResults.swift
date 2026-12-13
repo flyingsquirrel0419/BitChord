@@ -327,9 +327,7 @@ extension PlaybackController {
         // to `Tier::Plain`. The incoming side still analysed fine, so the only
         // symptom was a plausible-looking cue sitting on top of a plain 12 s
         // crossfade — which was every transition on normal streaming playback.
-        let currentSource = loadedSourcePath ?? ""
-        let outgoingDuration = duration > 0 ? duration : (current?.durationSeconds ?? 0)
-        let currentSourceHeaders = loadedSourceHeaders
+        let initialDuration = duration > 0 ? duration : (current?.durationSeconds ?? 0)
         let repeatedSource = selfMix ? repeatableCurrentSource() : nil
         let currentText = current?.itemText ?? ""
         let nextText = next.itemText
@@ -344,7 +342,7 @@ extension PlaybackController {
         let fadeSeconds = automix ? max(pendingAutomixPlan?.fadeSeconds ?? 8, 8)
             : Double(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
         let preparationBudget = PlaybackPreparationPolicy.lookupBudget(
-            remainingSeconds: outgoingDuration - position, transitionSeconds: fadeSeconds
+            remainingSeconds: initialDuration - position, transitionSeconds: fadeSeconds
         )
         nextPreparationSignature = signature
         nextPreparationTask = Task.detached(priority: .userInitiated) {
@@ -363,7 +361,7 @@ extension PlaybackController {
                 // artwork all compete too. Let the opening settle first; a
                 // short track or a late queue change skips the wait.
                 try await Self.waitForOpeningToSettle(
-                    engine: engine, outgoingDuration: outgoingDuration,
+                    engine: engine, outgoingDuration: initialDuration,
                     transitionSeconds: fadeSeconds
                 )
                 let selection: ResolveOutcome
@@ -399,14 +397,16 @@ extension PlaybackController {
                         )
                     }
                 }
-                let stillQueueTarget = await MainActor.run { [weak self] in
-                    guard let self else { return false }
-                    return self.playGeneration == generation
-                        && self.nextEntry?.id == nextId
-                        && self.current?.id == outgoingId
-                        && self.queueNextRevision == revision
+                // The opening wait can outlast a lossless swap. Bind both queue
+                // submissions to the source now playing, keeping the generation gate.
+                let active = await MainActor.run { [weak self] () -> (String, [String: String], Double)? in
+                    guard let self, self.playGeneration == generation,
+                          self.nextEntry?.id == nextId, self.current?.id == outgoingId,
+                          self.queueNextRevision == revision else { return nil }
+                    return (self.loadedSourcePath ?? "", self.loadedSourceHeaders,
+                            self.duration > 0 ? self.duration : initialDuration)
                 }
-                guard stillQueueTarget else { return }
+                guard let (currentSource, currentSourceHeaders, outgoingDuration) = active else { return }
                 let resolved = outcome.source
                 guard !PlaybackCodecCapabilities.shared.canRenderDolby(codec: resolved.codec, headers: resolved.headers) else { return }
                 let incomingDuration = next.durationSeconds > 0
@@ -437,7 +437,7 @@ extension PlaybackController {
                     startSeconds: 0, plan: safetyPlan, headers: resolved.headers,
                     claimedKbps: Swift.UInt32(resolved.kbps),
                     loudnessDb: resolved.loudnessDb, durationSeconds: declaredDuration
-                ), expectedSource: expectedSource)
+                ), expectedSource: currentSource)
                 }) != nil else { return }
                 if let safetyPlan {
                     await MainActor.run { [weak self] in
@@ -464,14 +464,6 @@ extension PlaybackController {
                 var muIncomingDone = false
                 while true {
                     try Task.checkCancellation()
-                    let stillPlanning = await MainActor.run { [weak self] in
-                        guard let self else { return false }
-                        return self.playGeneration == generation
-                            && self.nextEntry?.id == nextId
-                            && self.current?.id == outgoingId
-                            && self.queueNextRevision == revision
-                    }
-                    guard stillPlanning else { return }
                     // An analysis of a file still downloading is thrown away:
                     // the cache is keyed on the file's size, so the finished
                     // file is analysed again from the top (decode, beat and
@@ -484,6 +476,23 @@ extension PlaybackController {
                         let remaining = outgoingDuration - engine.positionSeconds()
                         if outgoingDuration <= 0 || remaining < safetyFade + 60 { break }
                         try await Task.sleep(nanoseconds: 2_000_000_000)
+                    }
+                    // The safety overlap is already armed. Wait outside the
+                    // shared analysis turn while paused, and revalidate after
+                    // the progressive file wait even if this is the same ID.
+                    while true {
+                        try Task.checkCancellation()
+                        let decision = await MainActor.run { [weak self] in
+                            guard let self else { return PlaybackPreparationPolicy.Analysis.stop }
+                            return PlaybackPreparationPolicy.analysis(
+                                current: self.playGeneration == generation && self.queueNextRevision == revision
+                                    && self.current?.id == outgoingId && self.nextEntry?.id == nextId,
+                                enabled: self.automixEnabled, playing: self.isPlaying, paused: self.state == .paused
+                            )
+                        }
+                        if decision == .stop { return }
+                        if decision == .run { break }
+                        try await Task.sleep(for: .seconds(2))
                     }
                     // C's instrumentation: a transition is being armed against
                     // an outgoing track whose analysed tail is unknown. One line
@@ -531,18 +540,22 @@ extension PlaybackController {
                         if !muOutgoingDone {
                             let decode = decoder(outgoingDuration, currentSourceHeaders)
                             outOk = await AnalysisTurns.take {
-                                await MusicUnderstandingAnalyzer.analyzeAndSeed(
+                                guard !Task.isCancelled else { return false }
+                                return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: currentSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
                                 )
                             }
                             muOutgoingDone = outOk || Self.fileSettled(currentSource)
                         }
-                        if !muIncomingDone {
+                        try Task.checkCancellation()
+                        if resolved.source == currentSource { muIncomingDone = muOutgoingDone }
+                        if !muIncomingDone && resolved.source != currentSource {
                             let decode = decoder(incomingDuration, resolved.headers)
                             let incomingSource = resolved.source
                             inOk = await AnalysisTurns.take {
-                                await MusicUnderstandingAnalyzer.analyzeAndSeed(
+                                guard !Task.isCancelled else { return false }
+                                return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: incomingSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
                                 )
@@ -601,7 +614,7 @@ extension PlaybackController {
                             // the incoming is then never armed and the queue advances by
                             // a cut. We already know the length.
                             durationSeconds: declaredDuration
-                        ), expectedSource: expectedSource)
+                        ), expectedSource: currentSource)
                     }) != nil
                     guard queued else { return }
                     // This synchronous query is ordered after QueueNext on the

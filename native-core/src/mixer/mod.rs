@@ -210,6 +210,7 @@ pub fn run_mixer(
         swap_probe: SwapProbe::default(),
     };
 
+    let mut last_raise: Option<std::time::Instant> = None;
     loop {
         if shutdown.load(Ordering::Relaxed) {
             return;
@@ -226,7 +227,12 @@ pub fn run_mixer(
         if let Some(counter) = &state.underrun_counter {
             let count = counter.load(Ordering::Relaxed);
             if count > state.observed_underruns {
-                state.queue_target_ms = (state.queue_target_ms + 60).min(1000);
+                // One drain can span many callbacks. Count all of them but
+                // give the producer time to refill before raising latency again.
+                if state.playing && last_raise.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
+                    state.queue_target_ms = (state.queue_target_ms + 60).min(1000);
+                    last_raise = Some(std::time::Instant::now());
+                }
                 crate::diagnostics::technical_event(format!(
                     "output underruns={} queue_target_ms={}",
                     count, state.queue_target_ms
@@ -235,8 +241,12 @@ pub fn run_mixer(
             }
         }
         if state.playing {
-            render_available(&mut state, &mut ring);
-            if state.flush_ring.load(Ordering::Acquire)
+            // A draining tail, a waiting decoder or less than one free chunk
+            // can leave us below target with no work. Never poll those states
+            // at full speed. Only the producer waits, never the audio callback.
+            let progressed = render_available(&mut state, &mut ring);
+            if !progressed
+                || state.flush_ring.load(Ordering::Acquire)
                 || state.bail_flush.load(Ordering::Acquire)
                 || state.buffered_frames.load(Ordering::Relaxed)
                     >= state.device_rate as u64 * state.queue_target_ms / 1000

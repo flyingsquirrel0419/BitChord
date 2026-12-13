@@ -38,6 +38,7 @@ enum MusicUnderstandingAnalyzer {
     /// Call from the scene's `.background` transition.
     static func noteBackground() {
 #if canImport(UIKit)
+        setAnalysisBackgrounded(backgrounded: true)
         setGpuSuspended(true)
         Task { await MusicAnalysisQueue.shared.cancelAll() }
 #endif
@@ -45,6 +46,9 @@ enum MusicUnderstandingAnalyzer {
 
     /// Call from the scene's `.active` transition.
     static func noteForeground() {
+#if canImport(UIKit)
+        setAnalysisBackgrounded(backgrounded: false)
+#endif
         setGpuSuspended(false)
     }
 

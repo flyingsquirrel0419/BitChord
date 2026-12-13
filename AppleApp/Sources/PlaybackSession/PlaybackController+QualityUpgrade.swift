@@ -324,8 +324,31 @@ extension PlaybackController {
         let incomingDuration = entry.durationSeconds > 0
             ? entry.durationSeconds : Double(stream.durationSec ?? 0)
         let allowEffects = self.pacing.allowsEffect(for: TransitionPair(outgoing: outgoingId, incoming: mediaId))
-        let plan = await AnalysisTurns.take {
-            engine.planAutomix(
+        let plan: TransitionPlanRec? = await AnalysisTurns.take {
+            // Queue analysis may have taken the whole lead time. A verified
+            // replacement can wait for the ramp to finish instead of decoding
+            // the same track again on the background CPU backend.
+            guard !Task.isCancelled else { return nil }
+            let shouldPlan = await MainActor.run {
+                guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
+                      self.loadedSourcePath == outgoing, self.current?.id == outgoingId else { return false }
+                if !PlaybackPreparationPolicy.canReplanUpgrade(
+                    enabled: self.automixEnabled, playing: self.isPlaying,
+                    background: MusicUnderstandingAnalyzer.isBackgrounded,
+                    duration: self.duration > 0 ? self.duration : outgoingDuration,
+                    end: self.pendingAutomixPlan?.transitionEndSeconds ?? 0,
+                    position: self.position, fade: self.pendingAutomixPlan?.fadeSeconds ?? fade
+                ) {
+                    var local = stream
+                    local.url = path
+                    QualityUpgrade.shelve(mediaId, stream: local)
+                    log.record("queued upgrade deferred until after the blend", about: mediaId)
+                    return false
+                }
+                return true
+            }
+            guard shouldPlan, !Task.isCancelled else { return nil }
+            return engine.planAutomix(
                 outgoingPath: outgoing,
                 incomingPath: path,
                 outgoingText: outgoingText,
@@ -340,8 +363,10 @@ extension PlaybackController {
                 allowEffects: allowEffects
             )
         }
+        guard let plan, !Task.isCancelled else { return }
         let target = await MainActor.run { () -> (PlaybackLoadSubmissionGate, UInt64)? in
-            guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
+            guard self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+                  self.playGeneration == generation, self.nextEntry?.id == mediaId,
                   self.loadedSourcePath == outgoing else { return nil }
             self.queueNextRevision &+= 1
             self.loadSubmissionGate.setQueueRevision(self.queueNextRevision)
@@ -373,7 +398,9 @@ extension PlaybackController {
         }
         await StreamFileCache.shared.markRecordingVerified(mediaID: mediaId, cacheKey: "\(mediaId)#\(QualityUpgrade.upgraded)", sourcePath: path)
         await MainActor.run { [weak self] in
-            guard let self, self.playGeneration == generation, self.nextEntry?.id == mediaId else { return }
+            guard let self, self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+                  self.playGeneration == generation, self.nextEntry?.id == mediaId,
+                  self.queueNextRevision == revision, self.loadedSourcePath == outgoing else { return }
             self.adoptAutomixPlan(plan)
             self.resolvedOrigin[mediaId] = .substitute
         }
@@ -618,7 +645,7 @@ extension PlaybackController {
                 guard let self, self.playGeneration == generation, self.current?.id == mediaId else { return }
                 self.sourceDecisionNotes[mediaId] = note
             }
-            log.record("upgrade refused; original source remains active", about: mediaId)
+            log.record("upgrade refused: \(note)", about: mediaId)
         }
     }
 }
