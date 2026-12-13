@@ -1120,15 +1120,16 @@ struct iPadPlaybackChrome: ViewModifier {
 
 #if os(iOS)
 /// iPhone: a large swipe-to-dismiss sheet that zooms out of the mini player
-/// (WWDC 323 `MusicPlaybackView` pattern). iPad: a page-sized sheet.
+/// (WWDC 323 `MusicPlaybackView` pattern). iPad: a full-screen cover even in Split View.
 struct NowPlayingTakeover: ViewModifier {
     @Binding var isPresented: Bool
     var zoomNamespace: Namespace.ID
-    @Environment(\.horizontalSizeClass) private var sizeClass
+    // Presentation and dismissal must agree across rotations and split views.
+    static var usesTabletCover: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     func body(content: Content) -> some View {
         Group {
-            if sizeClass == .regular {
+            if Self.usesTabletCover {
                 // Full screen, unconditionally: `.page` sheet sizing renders
                 // as a floating card on iPadOS 27, and only a cover is
                 // guaranteed edge to edge.
