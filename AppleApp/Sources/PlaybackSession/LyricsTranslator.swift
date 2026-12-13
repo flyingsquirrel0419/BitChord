@@ -491,9 +491,17 @@ struct LyricBatch: Sendable {
         }
         var result: [Int: String] = [:]
         if progress == nil { try await fetch(groups.map(\.text)) }
-        for group in groups {
+        // Return the first verse immediately, then amortize session calls
+        // over small batches without changing the order of visible lines.
+        for (index, group) in groups.enumerated() {
             try Task.checkCancellation()
-            if progress != nil { try await fetch([group.text]) }
+            if progress != nil {
+                if index == 0 {
+                    try await fetch([group.text])
+                } else if (index - 1).isMultiple(of: 4) {
+                    try await fetch(groups[index...].prefix(4).map(\.text))
+                }
+            }
             if let value = cache[group.text], let aligned = group.aligned(value) {
                 result.merge(aligned) { _, latest in latest }
             } else {

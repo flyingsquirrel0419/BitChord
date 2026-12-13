@@ -511,13 +511,24 @@ private enum TranscriberAlignment {
             reportingOptions: [],
             attributeOptions: [.audioTimeRange, .transcriptionConfidence]
         )
-        do {
-            if let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-                try await install.downloadAndInstall()
+        for attempt in 1...2 {
+            if Task.isCancelled { return true }
+            do {
+                if let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+                    try await install.downloadAndInstall()
+                }
+                break
+            } catch {
+                guard !Task.isCancelled, !(error is CancellationError) else { return true }
+                let failure = error as NSError
+                let network = failure.domain == NSURLErrorDomain
+                    || (failure.userInfo[NSUnderlyingErrorKey] as? NSError)?.domain == NSURLErrorDomain
+                    || failure.localizedDescription.localizedCaseInsensitiveContains("Network Error")
+                let retry = network && attempt == 1
+                PlaybackDebugLog.shared.record("lyrics: speech model \(locale.identifier) unavailable domain=\(failure.domain) code=\(failure.code) retry=\(retry)")
+                guard retry else { return false }
+                try? await Task.sleep(for: .seconds(2))
             }
-        } catch {
-            PlaybackDebugLog.shared.record("lyrics: speech model for \(locale.identifier) unavailable: \(error)")
-            return false
         }
         guard !Task.isCancelled,
               let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber])
