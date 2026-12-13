@@ -296,7 +296,7 @@ extension PlaybackController {
         guard PlatformSettings.shared.getBoolean(key: "discord_rpc_enabled", default: true) else { return }
         guard let current else { return }
         let speed = PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)
-        let videoId = current.videoId
+        let videoId = youtubeVideoID(for: current) ?? current.videoId
         DiscordGateway.shared.updatePresence(
             title: current.title, artist: current.artist, album: current.albumName,
             positionMs: Swift.Int64(position * 1000), durationMs: Swift.Int64(duration * 1000),

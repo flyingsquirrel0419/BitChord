@@ -29,10 +29,12 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private var awaitingAck = false
     /// The latest presence, re-sent after every READY.
     private var lastPresence: String?
+    private var lastThumbnail: String?
     private var artworkTask: URLSessionDataTask?
     private var artworkPaths: [String: String] = [:]
     private var retryArtworkAfter = Date.distantPast
     private var failures = 0
+    private var retryExponent = 0
     /// Bumped on every connect, so callbacks from a socket already replaced are ignored.
     private var generation = 0
     private var receivedHello = false
@@ -59,6 +61,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         disconnect()
         self.token = token
         failures = 0
+        retryExponent = 0
         oversizedReceiveFailures = 0
         setConnectionStatus("Connecting")
         PlaybackDebugLog.shared.record("Discord gateway connecting")
@@ -69,6 +72,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         blockedToken = nil
         token = nil
         lastPresence = nil
+        lastThumbnail = nil
+        artworkPaths.removeAll()
         tearDown()
         setConnectionStatus("Disconnected")
     }
@@ -80,6 +85,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             positionMs: positionMs, durationMs: durationMs, speed: speed, videoId: videoId,
             thumbnailUrl: thumbnailUrl
         )
+        lastThumbnail = thumbnailUrl
         lastPresence = payload
         if ready { sendPresence(payload) }
     }
@@ -137,7 +143,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         tearDown()
         failures += 1
         setConnectionStatus("Retrying")
-        let delay = min(60, pow(2, Double(min(failures, 6))))
+        retryExponent = min(6, retryExponent + 1)
+        let delay = min(60, pow(2, Double(retryExponent)))
         PlaybackDebugLog.shared.record("Discord gateway reconnect scheduled closeStatus=\(closeCode.map(String.init) ?? "unknown") delay=\(Int(delay))s")
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             self?.reconnectTimer = nil
@@ -215,6 +222,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         case 1:
             beat()
         case 11:
+            // READY alone is common on short-lived connections. Wait for a live heartbeat.
+            if ready && awaitingAck { retryExponent = 0 }
             awaitingAck = false
         case 7, 9:
             // Reconnect (7) or invalid session (9). This client never resumes, so
@@ -242,6 +251,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         blockedToken = token
         token = nil
         lastPresence = nil
+        lastThumbnail = nil
+        artworkPaths.removeAll()
         tearDown()
         setConnectionStatus("Stopped · reconnect manually")
     }
@@ -262,7 +273,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private func sendPresence(_ payload: String) {
         artworkTask?.cancel()
         artworkTask = nil
-        guard let cover = DiscordArtwork(payload), let token, let session,
+        guard let cover = DiscordArtwork(payload, thumbnail: lastThumbnail), let token, let session,
               let endpoint = URL(string: "https://discord.com/api/v10/applications/\(cover.application)/external-assets") else {
             send(payload)
             PlaybackDebugLog.shared.record("Discord presence sent without proxy-eligible artwork")
@@ -279,7 +290,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         request.httpShouldHandleCookies = false
         request.setValue(token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["urls": [cover.url]])
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["urls": cover.urls])
         let connection = generation
         artworkTask = session.dataTask(with: request) { [weak self] data, response, error in
             guard let self, self.ready, self.generation == connection,
