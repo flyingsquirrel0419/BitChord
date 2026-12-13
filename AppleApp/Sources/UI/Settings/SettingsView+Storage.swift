@@ -132,11 +132,15 @@ extension SettingsView {
             SettingsToggleLine(glyph: .storage, title: "Cache Lyrics",
                 subtitle: "Reuse saved lyrics and translations. Turn off to skip reading and saving them.",
                 isOn: $lyricsCacheEnabled)
+                .onChange(of: lyricsCacheEnabled) { _, enabled in
+                    PlaybackDebugLog.shared.record("lyrics cache: enabled=\(enabled)")
+                }
         }
         rows.row("Clear Lyrics Cache", "clear", "lyrics", "translation", "cache", "storage") {
             Button {
                 Task {
                     let remaining = await Self.lyricsCacheBytes(clear: true)
+                    PlaybackDebugLog.shared.record("lyrics cache: clear remainingBytes=\(remaining)")
                     lyricsCacheNote = remaining == 0 ? "Lyrics cache cleared" : "Some cached files remain"
                 }
             } label: {
