@@ -732,7 +732,11 @@ object InnertubeParser {
             .distinctBy { it.videoId }
         val songs = parsed.filter { it.setVideoId != null }
         val suggested = parsed.filter { it.setVideoId == null }
-        val token = continuationToken(scope)
+        // The shelf's own token only: the first one in scope can be the Suggestions
+        // section's, whose rows would then be appended as playlist tracks.
+        val shelf = collectRenderers(scope, "musicPlaylistShelfRenderer").firstOrNull()
+            ?: scope.o("musicPlaylistShelfContinuation")
+        val token = shelf?.let { continuationToken(it) }
         return PlaylistShelfPage(songs, token, suggested)
     }
 
