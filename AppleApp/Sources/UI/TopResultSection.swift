@@ -188,6 +188,6 @@ struct TopResultSection: View {
                 entityType: "TRACK"
             ))
         }
-        controller.playRadio(hit.asEntry())
+        controller.playSearchRadio(hit.asEntry())
     }
 }

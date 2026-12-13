@@ -83,7 +83,7 @@ actor VideoVersionAlignment {
     /// song never finished downloading or the video's audio could not be had.
     func map(songId: String, videoId: String) async -> Map? {
         guard !Task.isCancelled else { return nil }
-        let key = "\(songId)_\(videoId)"
+        let key = "picture2_\(songId)_\(videoId)"
         if let known = maps[key] { return known }
         let file = directory.appendingPathComponent("\(key).json")
         if let data = try? Data(contentsOf: file),
@@ -137,14 +137,18 @@ actor VideoVersionAlignment {
                 PlaybackDebugLog.shared.record("video align: \(videoId) could not be decoded", about: songId)
                 return nil
             }
+            let confident = rec.confident || VideoPictureAlignment.strongSingleOffset(
+                segments: rec.segments.count, similarity: rec.similarity,
+                minimum: rec.minimumWindowSimilarity, baseline: rec.baseline, coverage: rec.coverage
+            )
             let map = Map(
                 segments: rec.segments.map { .init(songStart: $0.songStart, songEnd: $0.songEnd, offset: $0.offset) },
-                confident: rec.confident,
+                confident: confident,
                 minimumWindowSimilarity: rec.minimumWindowSimilarity
             )
             PlaybackDebugLog.shared.record(String(
                 format: "video align: %@ %@ in %.1fs (similarity %.2f, baseline %.2f, window minimum %.2f, coverage %.2f): %@",
-                videoId, rec.confident ? "aligned" : "NOT confident", Date().timeIntervalSince(started),
+                videoId, confident ? "aligned" : "NOT confident", Date().timeIntervalSince(started),
                 rec.similarity, rec.baseline, rec.minimumWindowSimilarity, rec.coverage, map.summary
             ), about: songId)
             if let data = try? JSONEncoder().encode(map) { try? data.write(to: file, options: .atomic) }

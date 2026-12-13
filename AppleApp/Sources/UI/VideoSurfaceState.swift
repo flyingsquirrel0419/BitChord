@@ -69,3 +69,12 @@ struct VideoLookupFailures {
         return "No music video for this song"
     }
 }
+
+// Only for muted picture sync. Audio replacement still requires native verification.
+enum VideoPictureAlignment {
+    static func strongSingleOffset(segments: Int, similarity: Double, minimum: Double,
+                                   baseline: Double, coverage: Double) -> Bool {
+        segments == 1 && coverage >= 0.99 && similarity >= 0.995 && minimum >= 0.99
+            && similarity - baseline >= 0.06 && minimum - baseline >= 0.05
+    }
+}

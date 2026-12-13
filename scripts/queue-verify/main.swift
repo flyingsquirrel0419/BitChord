@@ -14,6 +14,13 @@ func track(_ id: String, order: Int? = nil, autoplay: Bool = false) -> QueueEntr
     entry.contextOrder = order
     return entry
 }
+for mask in 0..<16 {
+    let leaves = PlaybackQueuePolicy.shouldLeaveRepeatAll(
+        searchRadio: mask & 1 != 0, autoplay: mask & 2 != 0,
+        repeatAll: mask & 4 != 0, hasSeed: mask & 8 != 0
+    )
+    check(leaves == (mask == 15), "Only seeded autoplay search should exit repeat-all")
+}
 let queue = [track("played", order: 0), track("selected", order: 1),
              track("manual"), track("low", order: 2), track("high", order: 3),
              track("suggestion", autoplay: true)]
