@@ -79,6 +79,7 @@ import Foundation
         precondition(translator.outcome == .working && translator.translatedLines == nil)
         let active = translator.deviceJob!
         var seenSlots: [Int] = []
+        var progressiveCalls = [[String]]()
         let streamed = try await active.batch.translate(progress: { slot, text in
             seenSlots.append(slot)
             translator.publishSlot(slot, text: text, job: active, lines: rows)
@@ -87,9 +88,11 @@ import Foundation
                 precondition(translator.subtitle(at: 2, original: duet) == nil)
             }
         }) { texts in
+            progressiveCalls.append(texts)
             let fake = ["Hello\nStay": "안녕\n있어 줘", "Hello": "안녕", "Please": "제발"]
             return Dictionary(uniqueKeysWithValues: texts.enumerated().map { ($0.offset, fake[$0.element]!) })
         }
+        precondition(progressiveCalls == [["Hello\nStay"], ["Hello", "Please"]])
         precondition(seenSlots == [2, 4, 8, 5] && streamed == result)
         translator.publishSlot(2, text: "old", job: job, lines: rows)
         precondition(translator.subtitle(at: 1, original: line) == "안녕")
