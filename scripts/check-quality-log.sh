@@ -19,7 +19,8 @@ checks = {
     "one quality record is emitted on every successful track start": "quality-start" in load,
     "source field reports the resolved playback origin": "switch resolvedOrigin[entry.id]" in load and all(origin in load for origin in ["case .local:", "case .cache:", "case .youtube:", "case .substitute:"]),
     "quality record includes claimed and measured stream/output fields": all(field in load for field in fields),
-    "pipeline sheet shows claimed quality beside measured stream": 'row("Claimed Quality", claimedQuality)' in sheet and 'row("Measured Stream", measuredStream)' in sheet,
+    "pipeline sheet shows claimed quality beside measured stream": 'row("Requested Source Quality", claimedQuality)' in sheet and 'row("Measured Stream", measuredStream)' in sheet,
+    "missing loudness takes precedence over measurement substring": load.index("== \"no measurement\"") < load.index("contains(\"measurement\")"),
     "loudness origin maps the engine's actual metadata": 'loudnessOrigin = "player_response"' in load and 'loudnessOrigin = "analyzed"' in load and 'loudnessOrigin = "none"' in load,
     "diagnostic persistence sanitizes and bounds each event": "Self.sanitize(" in log and "capacity" in log and "limit = 2 * 1024 * 1024" in log,
 }
@@ -28,3 +29,14 @@ for label, passed in checks.items():
 if not all(checks.values()):
     raise SystemExit(1)
 PY
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cat >"$work/main.swift" <<'SWIFT'
+import Foundation
+let report = "failure\n[clients] A=x, B=y, B=y, C=z, B=y"
+precondition(PlaybackDebugLog.compactClientReport(report) == "failure\n[clients] A=x, B=y, C=z (2 duplicates omitted)")
+precondition(PlaybackDebugLog.compactClientReport("other, other") == "other, other")
+SWIFT
+swiftc "$root/AppleApp/Sources/PlaybackSession/PlaybackDebugLog.swift" "$work/main.swift" -o "$work/test"
+"$work/test"

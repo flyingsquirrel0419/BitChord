@@ -106,7 +106,9 @@ extension PlaybackController {
         }
         let rawLoudnessOrigin = nerd?.loudnessOrigin.lowercased() ?? ""
         let loudnessOrigin: String
-        if rawLoudnessOrigin.contains("youtube") {
+        if rawLoudnessOrigin == "no measurement" {
+            loudnessOrigin = "none"
+        } else if rawLoudnessOrigin.contains("youtube") {
             loudnessOrigin = "player_response"
         } else if rawLoudnessOrigin.contains("measurement") || rawLoudnessOrigin.contains("replaygain") || rawLoudnessOrigin.contains("ebu r128") {
             loudnessOrigin = "analyzed"
