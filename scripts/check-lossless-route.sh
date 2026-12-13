@@ -14,6 +14,7 @@ source = (root / "AppleApp/Sources/PlaybackSession/PlaybackController+SourceReso
 session = (root / "AppleApp/Sources/PlaybackSession/AudioSessionManager.swift").read_text()
 kotlin = (root / "shared/src/commonMain/kotlin/com/music/bitchord/data/sources/SourceResolver.kt").read_text()
 preferences = (root / "AppleApp/Sources/PlaybackSession/PlaybackController+Preferences.swift").read_text()
+controller = (root / "AppleApp/Sources/PlaybackSession/PlaybackController.swift").read_text()
 checks = {
     "unknown Bluetooth codec is conservatively capped": "guard let codec = bluetoothCodec?.lowercased() else { return false }" in route,
     "source quality can remain lossless independently of the physical Bluetooth output": "PlaybackCodecCapabilities.allowLosslessSources" in kotlin and "StreamRequest.Best" in kotlin and "val allowLosslessSources" in (root / "shared/src/commonMain/kotlin/com/music/bitchord/data/sources/PlaybackCodecCapabilities.kt").read_text(),
@@ -24,7 +25,10 @@ checks = {
     "speaker normalization compares the AVAudioSession raw port value": "AVAudioSession.Port.builtInSpeaker.rawValue" in preferences,
     "bit-perfect remains opt-in and engine startup applies eligibility gating": 'bit_perfect_output", default: false' in (root / "AppleApp/Sources/PlaybackSession/PlaybackController.swift").read_text() and "let startBitPerfect = effectiveBitPerfectOutput" in (root / "AppleApp/Sources/PlaybackSession/PlaybackController.swift").read_text() and "setBitPerfectEnabled(enabled: startBitPerfect)" in (root / "AppleApp/Sources/PlaybackSession/PlaybackController.swift").read_text() and "guard bitPerfectOutput" in preferences,
     "Settings UI keeps automatic bit-perfect opt-in": 'bit_perfect_output", default: false' in (root / "AppleApp/Sources/UI/Settings/SettingsView.swift").read_text(),
-    "route changes follow source preference and re-offer after returning to wired": "qualityUpgradeTask?.cancel()" in (root / "AppleApp/Sources/PlaybackSession/PlaybackController.swift").read_text() and "returnedFromBluetooth" in (root / "AppleApp/Sources/PlaybackSession/PlaybackController.swift").read_text(),
+    "a new lookup cancels the previous upgrade": "qualityUpgradeTask?.cancel()" in upgrade,
+    "returning from Bluetooth re-offers an upgrade": all(fragment in controller for fragment in (
+        "if returnedFromBluetooth", "QualityUpgrade.resetAutomaticAttemptForRoute(entry.id)", "self.lookForBetterCopy(entry,"
+    )),
 }
 for label, passed in checks.items():
     print(f"{'PASS' if passed else 'FAIL'} {label}")

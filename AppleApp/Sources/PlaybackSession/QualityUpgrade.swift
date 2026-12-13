@@ -105,6 +105,23 @@ enum QualityUpgrade {
         return store.shelved[mediaId]
     }
 
+    // Dropping an obsolete offer is different from accepting one. Keep the
+    // original quality floor and never undo a refusal or an accepted upgrade.
+    static func renewLookup(_ id: String, target: Target, playing: Format?, canSubstitute: Bool) -> Bool {
+        store.lock.withLock {
+            store.shelved.removeValue(forKey: id)
+            guard !store.refused.contains(id), !store.upgraded.contains(id) else { return false }
+            store.asked.remove(id)
+            guard canSubstitute, !target.title.trimmingCharacters(in: .whitespaces).isEmpty,
+                  playing?.lossless != true else { return false }
+            if store.pending[id] == nil {
+                store.pending[id] = Pending(target: target, inFlight: nil, playing: playing)
+            }
+            store.racing.insert(id)
+            return true
+        }
+    }
+
     static func unshelve(_ mediaId: String) {
         store.lock.lock(); defer { store.lock.unlock() }
         store.shelved.removeValue(forKey: mediaId)
