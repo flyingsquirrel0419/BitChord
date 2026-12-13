@@ -613,24 +613,19 @@ extension PlaybackController {
     /// not request media bytes; the opening range remains coupled to playback.
     func warmUpcoming(around index: Int, generation: UInt64) {
         guard state == .playing || state == .buffering || state == .paused else { return }
-        guard NetworkQuality.shared.connected, repeatMode != .one else {
+        guard NetworkQuality.shared.connected else {
             urlPrefetchTask?.cancel(); urlPrefetchFingerprint = nil
             return
         }
-        // Repeat-one never arms a different next track into the engine, but the
-        // song after the loop still has to be measured while the loop runs —
-        // otherwise turning repeat off starts a cold whole-track decode with
-        // seconds left (upstream requestAnalysisAround). Automix self-mix only
-        // needs the current file, which is already loaded.
-        // The shared resolver caches issued URLs for 20 seconds. Keep the work
-        // within that freshness window and cap it to a visible queue-sized set.
+        // Repeat-one loops the current reader, but manual Next still advances.
+        // Warm just its URL on unmetered connections. Never download the track.
         let metered = NetworkQuality.shared.metered
-        let prefetchCount = metered ? 1 : 3
+        let prefetchCount = PlaybackQueuePolicy.urlLookahead(repeatOne: repeatMode == .one, metered: metered)
         let prefetch = queue.dropFirst(index + 1).prefix(prefetchCount).filter {
             $0.source.hasPrefix("yt:") && !$0.id.hasPrefix("saavn:")
         }
         let prefs = ResolvePrefs.current()
-        let fingerprint = "\(prefs.maxKbps)|metered=\(metered)|" + prefetch.map(\.id).joined(separator: "|")
+        let fingerprint = "\(generation)|\(prefs.maxKbps)|metered=\(metered)|" + prefetch.map(\.id).joined(separator: "|")
         guard fingerprint != urlPrefetchFingerprint else { return }
         urlPrefetchFingerprint = fingerprint
         urlPrefetchTask?.cancel()

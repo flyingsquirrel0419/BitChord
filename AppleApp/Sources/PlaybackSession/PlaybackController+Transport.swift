@@ -371,7 +371,16 @@ extension PlaybackController {
         autoplayRefresh.invalidate()
         persistSession()
         syncEngineQueueNext()
-        maybeAutoplay(force: true)
+        // The repeat control cycles through three states. Apply the loop
+        // immediately but let rapid taps settle before starting network work.
+        repeatFillTask?.cancel()
+        guard let context = recommendationContext else { return }
+        repeatFillTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, let self, self.recommendationContext == context,
+                  self.repeatMode == next else { return }
+            self.maybeAutoplay(force: true)
+        }
     }
 
     func toggleShuffle() {

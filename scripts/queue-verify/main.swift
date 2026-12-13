@@ -14,12 +14,15 @@ func track(_ id: String, order: Int? = nil, autoplay: Bool = false) -> QueueEntr
     entry.contextOrder = order
     return entry
 }
+check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: true) == 0, "no speculative loop traffic on cellular")
+check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: false) == 1, "warm manual Next during a loop")
+check(PlaybackQueuePolicy.urlLookahead(repeatOne: false, metered: false) == 3, "regular queue prefetch")
 for mask in 0..<16 {
     let leaves = PlaybackQueuePolicy.shouldLeaveRepeatAll(
-        searchRadio: mask & 1 != 0, autoplay: mask & 2 != 0,
+        radioSeed: mask & 1 != 0, autoplay: mask & 2 != 0,
         repeatAll: mask & 4 != 0, hasSeed: mask & 8 != 0
     )
-    check(leaves == (mask == 15), "Only seeded autoplay search should exit repeat-all")
+    check(leaves == (mask == 15), "Only seeded autoplay radio should exit repeat-all")
 }
 let queue = [track("played", order: 0), track("selected", order: 1),
              track("manual"), track("low", order: 2), track("high", order: 3),
@@ -72,6 +75,7 @@ for changed in [context("yt:next", index: 1), context(index: 1), context(generat
     check(!refresh.accepts(request, current: changed), "Selection, skip/back, queue or account changes reject stale replies")
 }
 let rated = refresh.begin(initial, force: true)!
+check(!refresh.isLatest(request) && refresh.isLatest(rated), "Superseded delayed retries stay cancelled")
 check(!refresh.accepts(request, current: initial) && refresh.accepts(rated, current: initial), "A successful rating supersedes the old request even with the same seed")
 check(!refresh.shouldRetry(request), "A superseded reply is never retried")
 check((1...AutoplayRefreshState.maxRetries).allSatisfy { _ in refresh.shouldRetry(rated) }, "A reply that landed mid-load is retried while it is the newest request")

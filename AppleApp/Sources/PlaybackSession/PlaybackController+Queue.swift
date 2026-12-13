@@ -23,7 +23,7 @@ extension PlaybackController {
         shuffleStart: Bool = false,
         boundedContext: Bool = false,
         continuationToken: String? = nil,
-        searchRadio: Bool = false
+        radioSeed: Bool = false
     ) {
         noteLocalIntent()
         guard entries.indices.contains(index) else { return }
@@ -36,8 +36,8 @@ extension PlaybackController {
         // Same song already loading or playing: extra taps are from the
         // download delay, not a request to restart.
         let leaveRepeatAll = PlaybackQueuePolicy.shouldLeaveRepeatAll(
-            searchRadio: searchRadio, autoplay: autoplayEnabled, repeatAll: repeatMode == .all,
-            hasSeed: searchRadio && youtubeVideoID(for: entry) != nil
+            radioSeed: radioSeed, autoplay: autoplayEnabled, repeatAll: repeatMode == .all,
+            hasSeed: radioSeed && youtubeVideoID(for: entry) != nil
         )
         if leaveRepeatAll { repeatMode = .off }
         if !leaveRepeatAll, !boundedContext, current?.id == entry.id,
@@ -60,9 +60,10 @@ extension PlaybackController {
             entries = PlaybackQueuePolicy.startingWith(entries, seed: Int.random(in: entries.indices))
             index = 0
         }
+        let rank = automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true)
         let ordered = PlaybackQueuePolicy.orderList(
-            entries, after: index, automix: automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true),
-            shuffle: useShuffle, scores: useShuffle ? [] : tasteScores(entries)
+            entries, after: index, automix: rank, shuffle: useShuffle,
+            scores: rank && entries.count - index > 2 ? tasteScores(entries) : []
         )
         contextContinuationTask?.cancel()
         contextContinuationTask = nil
@@ -499,15 +500,9 @@ extension PlaybackController {
         syncEngineQueueNext()
     }
 
-    /// A single search seed would loop itself forever under repeat-all.
-    /// Preserve repeat-one and explicit playlist repeat settings outside search.
-    func playSearchRadio(_ entry: QueueEntry) {
-        play([entry], searchRadio: true)
-    }
-
-    /// Upstream `playRadio`: seed plus related mix via `next` + QueueBuilder.
+    /// A radio request from search, Home or a context menu starts a new queue.
     func playRadio(_ entry: QueueEntry, context: String? = nil) {
-        play([entry], at: 0, context: context)
+        play([entry], at: 0, context: context, radioSeed: true)
     }
 
     /// SwiftUI `onMove` entry: destination is the pre-remove insertion index.

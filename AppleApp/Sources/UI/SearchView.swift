@@ -1339,7 +1339,7 @@ struct SearchView: View {
                     isCurrent: isCurrentlyPlaying(hit),
                     play: {
                         recordTrackEntity(hit)
-                        controller.playSearchRadio(hit.asEntry())
+                        controller.playRadio(hit.asEntry())
                     },
                     playNext: { controller.playNext(hit.asEntry()) },
                     addToQueue: { controller.addToQueue(hit.asEntry()) }
@@ -1383,7 +1383,7 @@ struct SearchView: View {
                     isCurrent: isCurrentlyPlaying(hit),
                     play: {
                         recordTrackEntity(hit)
-                        controller.playSearchRadio(hit.asEntry())
+                        controller.playRadio(hit.asEntry())
                     },
                     playNext: { controller.playNext(hit.asEntry()) },
                     addToQueue: { controller.addToQueue(hit.asEntry()) }
@@ -1766,7 +1766,7 @@ struct SearchView: View {
                 query = entity.title
                 Task { await performSearch() }
             } else {
-                controller.playSearchRadio(QueueEntry.youtube(
+                controller.playRadio(QueueEntry.youtube(
                     videoId: entity.id, title: entity.title,
                     artist: entity.subtitle, thumbnailUrl: entity.artworkUrl
                 ))
