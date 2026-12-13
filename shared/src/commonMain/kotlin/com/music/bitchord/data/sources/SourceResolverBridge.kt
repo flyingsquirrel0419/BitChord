@@ -71,11 +71,13 @@ object SourceResolverBridge {
         return SourceResolver.worthSwapping(candidate, playing)
     }
 
-    fun saavnEnabled(): Boolean = SourceRegistry.active().any { it.kind == SourceKind.JIOSAAVN }
+    fun saavnEnabled(): Boolean = runCatching {
+        SourceRegistry.active().any { it.kind == SourceKind.JIOSAAVN }
+    }.getOrDefault(false)
 
     // Recheck the active connection and source order after an asynchronous lookup.
     private fun preferredKind(configId: String): SourceKind? {
-        val active = SourceRegistry.activeForPlayback()
+        val active = runCatching { SourceRegistry.activeForPlayback() }.getOrNull() ?: return null
         val youtube = active.indexOfFirst { it.kind == SourceKind.YOUTUBE }
         val index = active.indexOfFirst { it.configId == configId }
         return if (index in 0 until youtube) active[index].kind else null
