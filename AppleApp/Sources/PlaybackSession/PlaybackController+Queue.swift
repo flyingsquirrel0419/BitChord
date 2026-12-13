@@ -22,7 +22,8 @@ extension PlaybackController {
         shuffleRequested: Bool? = nil,
         shuffleStart: Bool = false,
         boundedContext: Bool = false,
-        continuationToken: String? = nil
+        continuationToken: String? = nil,
+        searchRadio: Bool = false
     ) {
         noteLocalIntent()
         guard entries.indices.contains(index) else { return }
@@ -34,7 +35,12 @@ extension PlaybackController {
         }
         // Same song already loading or playing: extra taps are from the
         // download delay, not a request to restart.
-        if !boundedContext, current?.id == entry.id,
+        let leaveRepeatAll = PlaybackQueuePolicy.shouldLeaveRepeatAll(
+            searchRadio: searchRadio, autoplay: autoplayEnabled, repeatAll: repeatMode == .all,
+            hasSeed: searchRadio && youtubeVideoID(for: entry) != nil
+        )
+        if leaveRepeatAll { repeatMode = .off }
+        if !leaveRepeatAll, !boundedContext, current?.id == entry.id,
            playbackContextID == contextID,
            !shuffleStart, shuffleRequested == nil || shuffleRequested == shuffleEnabled,
            queue.filter({ $0.contextOrder != nil }).sorted(by: { ($0.contextOrder ?? 0) < ($1.contextOrder ?? 0) }).map(\.id) == entries.map(\.id),
@@ -491,6 +497,12 @@ extension PlaybackController {
             return
         }
         syncEngineQueueNext()
+    }
+
+    /// A single search seed would loop itself forever under repeat-all.
+    /// Preserve repeat-one and explicit playlist repeat settings outside search.
+    func playSearchRadio(_ entry: QueueEntry) {
+        play([entry], searchRadio: true)
     }
 
     /// Upstream `playRadio`: seed plus related mix via `next` + QueueBuilder.

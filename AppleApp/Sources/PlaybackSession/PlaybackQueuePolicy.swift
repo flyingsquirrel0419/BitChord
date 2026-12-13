@@ -13,6 +13,10 @@ enum PlaybackQueuePolicy {
     /// Rows after the committed queue that can be reconsidered by AutoMix.
     static let sequencingWindowRows = 10
 
+    static func shouldLeaveRepeatAll(searchRadio: Bool, autoplay: Bool, repeatAll: Bool, hasSeed: Bool) -> Bool {
+        searchRadio && autoplay && repeatAll && hasSeed
+    }
+
     static func shouldRefillAutoplay(upcomingCount: Int) -> Bool {
         upcomingCount < autoplayRefillThreshold
     }
