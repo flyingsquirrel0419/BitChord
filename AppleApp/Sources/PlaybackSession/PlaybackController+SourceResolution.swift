@@ -403,7 +403,11 @@ extension PlaybackController {
             // the debug log lives, and a report that says "playback failed" is worth
             // nothing next to one that says which client refused and why.
             if let streamError = error as? InnertubeStreamResolver.StreamError {
-                PlaybackDebugLog.shared.record(streamError.raw, about: videoId)
+                let phase = rebuilt ? "retry" : "initial"
+                let details = streamError.raw.range(of: "\n[clients]").map {
+                    String(streamError.raw[$0.lowerBound...])
+                } ?? ""
+                PlaybackDebugLog.shared.record("stream resolution failed phase=\(phase)\(details)", about: videoId)
             }
         }
         /// Rung 2: a rebuilt session, asked once.

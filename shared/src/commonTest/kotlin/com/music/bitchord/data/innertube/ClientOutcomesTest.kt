@@ -1,5 +1,6 @@
 package com.music.bitchord.data.innertube
 
+import com.metrolist.innertubex.extraction.PlaybackFailureDetail
 import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
 import com.metrolist.innertubex.extraction.StreamDiagnostics
 import com.metrolist.innertubex.extraction.StreamResolveException
@@ -29,6 +30,24 @@ class ClientOutcomesTest {
     fun findsTheExtractorFailureBehindAWrapper() {
         val wrapped = IllegalStateException("resolve failed", failure(listOf(attempt("IOS", "http:403"))))
         assertEquals("\n[clients] IOS=http:403", PlayerBridge.clientOutcomes(wrapped))
+    }
+
+    @Test
+    fun reportsSafeDetailsAndTimingWithoutProviderText() {
+        val error = StreamResolveException(
+            StreamResolveException.Reason.UNAVAILABLE, "private title and email",
+            diagnostics = StreamDiagnostics(
+                listOf(attempt("WEB_REMIX", "playability:ERROR")), true,
+                listOf(PlaybackFailureDetail.TEMPORARY, PlaybackFailureDetail.OTHER), 2, false,
+            ),
+        )
+        assertEquals(
+            "\n[clients] authenticatedPage result=UNAVAILABLE elapsedMs=531 attempts=1 requestErrors=2 " +
+                "playable=false details=TEMPORARY|OTHER, WEB_REMIX=playability:ERROR",
+            PlayerBridge.clientOutcomes(error, elapsedMs = 531),
+        )
+        assertEquals("\n[clients] result=UNKNOWN elapsedMs=9",
+            PlayerBridge.clientOutcomes(IllegalStateException("private title"), elapsedMs = 9))
     }
 
     @Test

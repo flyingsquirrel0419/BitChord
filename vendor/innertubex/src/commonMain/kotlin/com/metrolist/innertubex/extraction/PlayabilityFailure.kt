@@ -20,6 +20,19 @@ internal fun isConfirmedAgeGate(
     status == "AGE_CHECK_REQUIRED" || status == "AGE_VERIFICATION_REQUIRED" ||
         (status == "LOGIN_REQUIRED" && (desktopLegacyAgeGateReason ?: 0) > 0)
 
+internal fun PlayabilityFailure.reportDetail(): PlaybackFailureDetail {
+    val text = reason.orEmpty().trim().lowercase()
+    return when {
+        text.isEmpty() -> PlaybackFailureDetail.NO_REASON
+        "temporar" in text || "try again" in text -> PlaybackFailureDetail.TEMPORARY
+        "country" in text || "region" in text -> PlaybackFailureDetail.REGION
+        "private video" in text || "video is private" in text -> PlaybackFailureDetail.PRIVATE
+        "has been removed" in text || "deleted" in text -> PlaybackFailureDetail.REMOVED
+        "unavailable" in text || "not available" in text -> PlaybackFailureDetail.UNAVAILABLE
+        else -> PlaybackFailureDetail.OTHER
+    }
+}
+
 internal fun PlayabilityFailure.terminalReason(): StreamResolveException.Reason? =
     when {
         status == "ERROR" -> StreamResolveException.Reason.UNAVAILABLE

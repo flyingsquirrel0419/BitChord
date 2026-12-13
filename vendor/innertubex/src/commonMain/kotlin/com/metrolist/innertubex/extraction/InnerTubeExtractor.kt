@@ -1794,6 +1794,9 @@ class InnerTubeExtractor internal constructor(
             StreamDiagnostics(
                 attempts = attempts.takeLast(32),
                 usedAuthenticatedWatchPage = usedAuthenticatedWatchPage,
+                failureDetails = failures.map { it.reportDetail() }.distinct(),
+                requestFailureCount = requestFailures.size,
+                sawPlayableResponse = sawPlayableResponse,
             )
     }
 

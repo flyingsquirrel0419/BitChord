@@ -58,6 +58,7 @@ object PlayerBridge {
 
     /** Cancellable replacement; older one-result entry points remain available. */
     fun resolveRequest(videoId: String, maxKbps: Int, callback: ResolveCallback): Long {
+        val started = TimeSource.Monotonic.markNow()
         val id = ids.addAndFetch(1)
         val generation = Innertube.sessionGeneration
         val job = bridgeScope.launch(start = CoroutineStart.LAZY) {
@@ -84,7 +85,7 @@ object PlayerBridge {
             } catch (e: Throwable) {
                 DebugLog.e("resolve failed for $videoId", e)
                 callback.onResult(null, (e.message ?: e.toString()) +
-                    clientOutcomes(e, CleanVisionClient.declinedReason(videoId)))
+                    clientOutcomes(e, CleanVisionClient.declinedReason(videoId), started.elapsedNow().inWholeMilliseconds))
             } finally { updateJobs { it - id } }
         }
         updateJobs { it + (id to job) }
@@ -117,15 +118,29 @@ object PlayerBridge {
      * "No playable stream found" and nothing about which client refused or why.
      * Client names and outcomes only: no URLs, user agents or account details.
      */
-    internal fun clientOutcomes(error: Throwable, cleanDeclined: String? = null): String {
+    internal fun clientOutcomes(
+        error: Throwable, cleanDeclined: String? = null, elapsedMs: Long? = null,
+    ): String {
         var cause: Throwable? = error
         while (cause != null && cause !is StreamResolveException) cause = cause.cause
-        val diagnostics = (cause as? StreamResolveException)?.diagnostics
+        val failure = cause as? StreamResolveException
+        val diagnostics = failure?.diagnostics
         val outcomes = listOfNotNull(cleanDeclined?.let { "${CleanVisionClient.PROFILE}=$it" }) +
             diagnostics?.attempts.orEmpty().map { "${it.clientName}=${it.outcome}" }
-        if (outcomes.isEmpty()) return ""
+        // Keep this behind the marker so it never changes the user-facing error.
+        val summary = if (elapsedMs == null) "" else buildString {
+            append("result=").append(failure?.reason?.name ?: "UNKNOWN")
+            append(" elapsedMs=").append(elapsedMs)
+            if (diagnostics != null) {
+                append(" attempts=").append(diagnostics.attempts.size)
+                append(" requestErrors=").append(diagnostics.requestFailureCount)
+                append(" playable=").append(diagnostics.sawPlayableResponse)
+                append(" details=").append(diagnostics.failureDetails.joinToString("|") { it.name }.ifEmpty { "NONE" })
+            }
+        }
+        if (outcomes.isEmpty() && summary.isEmpty()) return ""
         val page = if (diagnostics?.usedAuthenticatedWatchPage == true) " authenticatedPage" else ""
-        return CLIENTS_MARKER + page + " " + outcomes.joinToString()
+        return CLIENTS_MARKER + page + " " + (listOf(summary).filter { it.isNotEmpty() } + outcomes).joinToString()
     }
 
     fun interface DoneCallback { fun onDone() }

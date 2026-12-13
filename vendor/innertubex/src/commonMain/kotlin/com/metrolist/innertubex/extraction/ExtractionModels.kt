@@ -487,9 +487,17 @@ public data class StreamAttemptDiagnostic(
     val outcome: String,
 )
 
+/** Coarse labels only. Provider sentences can contain personal information. */
+public enum class PlaybackFailureDetail {
+    NO_REASON, TEMPORARY, REGION, PRIVATE, REMOVED, UNAVAILABLE, OTHER,
+}
+
 public data class StreamDiagnostics(
     val attempts: List<StreamAttemptDiagnostic>,
     val usedAuthenticatedWatchPage: Boolean,
+    val failureDetails: List<PlaybackFailureDetail> = emptyList(),
+    val requestFailureCount: Int = 0,
+    val sawPlayableResponse: Boolean = false,
 )
 
 public class StreamResolveException(
