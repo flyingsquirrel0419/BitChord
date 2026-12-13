@@ -1972,6 +1972,31 @@ class InnerTubeExtractorTest {
         }
 
     @Test
+    fun uploadFetchesSignedInConfigEvenWithPublicCacheAndVisitor() =
+        runBlocking {
+            val client = jsonClient(DIRECT_RESPONSE)
+            val innerTube = InnerTube(client, retryDelay = {}).also {
+                it.cookie = "SAPISID=test-cookie"
+                it.visitorData = "visitor"
+            }
+            val modes = mutableListOf<Boolean>()
+            val parser = object : YtConfigParser {
+                override suspend fun fetchConfig(videoId: String, useLoginCookies: Boolean): PlayerConfig {
+                    modes += useLoginCookies
+                    return PlayerConfig("https://www.youtube.com/s/player/test/base.js", 123, null, null)
+                }
+            }
+            try {
+                val extractor = makeExtractor(client, innerTube, parser)
+                assertNotNull(extractor.extract("video", ContentHints(playbackClientOverrideId = "VISIONOS_0_1")))
+                assertNotNull(extractor.extract("upload", ContentHints(isUploaded = true)))
+                assertEquals(listOf(false, true), modes)
+            } finally {
+                client.close()
+            }
+        }
+
+    @Test
     fun anonymousAndAuthenticatedPlayerConfigsAreCachedSeparately() =
         runBlocking {
             val client = jsonClient(DIRECT_RESPONSE)
