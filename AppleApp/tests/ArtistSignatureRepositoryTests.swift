@@ -28,6 +28,19 @@ enum ArtistSignatureRepositoryTests {
             throw CheckFailure.failed("dated raster without thumbnail")
         }
         try expect(ArtistSignatureRequest(browseID: "UC2", loadedArtistTitle: " Jin - Topic ", initialTitle: "", enabled: true, endpoint: "")?.name == "Jin", "topic suffix")
+        let topic = ArtistSignatureRequest(browseID: "UC3", loadedArtistTitle: "Vaundy - 주제", initialTitle: "", enabled: true, endpoint: "")
+        try expect(topic?.name == "Vaundy", "localized Topic")
+        let logo = #"{"query":{"pages":{"1":{"title":"File:Vaundy Logo.svg","imageinfo":[{"thumburl":"https://example.org/logo.png"}]}}}}"#
+        let data = Data(logo.utf8)
+        try expect(ArtistSignatureRepository.parseResponse(data, requestedArtist: "Vaundy") == .notFound, "logo is not a signature")
+        try expect(ArtistSignatureRepository.parseResponse(data, requestedArtist: "Van", allowLogo: true) == .notFound, "reject unrelated logo")
+        guard case .found(let mark) = ArtistSignatureRepository.parseResponse(data, requestedArtist: "Vaundy", allowLogo: true), mark.isLogo else {
+            throw CheckFailure.failed("exact logo fallback")
+        }
+        let both = #"{"query":{"pages":{"1":{"title":"File:Jin Logo.svg","imageinfo":[{"thumburl":"https://example.org/logo.png"}]},"2":{"title":"File:Jin signature.png","imageinfo":[{"url":"https://example.org/sign.png"}]}}}}"#
+        guard case .found(let sign) = ArtistSignatureRepository.parseResponse(Data(both.utf8), requestedArtist: "Jin", allowLogo: true), !sign.isLogo else {
+            throw CheckFailure.failed("prefer signature over logo")
+        }
         try testParseSelectsMatchingSvgThumbnail()
         try testParseRejectsUnrelatedOrMalformedResults()
         try testMissingThumbnailIsNotFound()

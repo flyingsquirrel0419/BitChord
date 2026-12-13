@@ -13,7 +13,8 @@ struct ArtistSignatureRequest: Equatable, Sendable {
         let title = loadedArtistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         self.browseID = browseID
         let name = (title.isEmpty ? initialTitle : title).trimmingCharacters(in: .whitespacesAndNewlines)
-        self.name = name.hasSuffix(" - Topic") ? String(name.dropLast(8)) : name
+        let suffix = [" - Topic", " - 주제", " - トピック"].first { name.hasSuffix($0) }
+        self.name = String(name.dropLast(suffix?.count ?? 0))
         self.endpoint = endpoint
     }
 }
@@ -22,6 +23,7 @@ struct ArtistSignature: Equatable, Sendable {
     let artistName: String
     let imageURL: URL
     let isSVG: Bool
+    var isLogo = false
 }
 
 enum ArtistSignatureLookupResult: Equatable, Sendable {
@@ -40,7 +42,7 @@ actor ArtistSignatureRepository {
     private var cache: [String: ArtistSignatureLookupResult] = [:]
     private var recency: [String] = []
 
-    func signature(for artistName: String, endpointOverride: String) async -> ArtistSignatureLookupResult {
+    func signature(for artistName: String, endpointOverride: String, report: @Sendable (String) -> Void = { _ in }) async -> ArtistSignatureLookupResult {
         let name = artistName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, let url = Self.requestURL(artistName: name, endpointOverride: endpointOverride) else { return .notFound }
         let key = "\(url.absoluteString)|\(name.lowercased())"
@@ -50,10 +52,27 @@ actor ArtistSignatureRepository {
             return cached
         }
 
-        var result = await fetch(url, name: name)
+        // Direct filename lookups also work when the search service is unavailable.
+        let direct = Self.directURL(from: url, name: name)
+        var logo: ArtistSignature?
+        var result = ArtistSignatureLookupResult.notFound
+        if let direct {
+            result = await fetch(direct, name: name, allowLogo: true, report: report)
+            if case .found(let mark) = result, mark.isLogo {
+                logo = mark
+                result = .notFound
+            }
+        }
+        if result == .notFound || result == .failed {
+            result = await fetch(url, name: name, report: report)
+        }
         if result == .notFound, !Task.isCancelled,
            let alternate = Self.requestURL(artistName: name, endpointOverride: endpointOverride, autograph: true) {
-            result = await fetch(alternate, name: name)
+            result = await fetch(alternate, name: name, report: report)
+        }
+        if let logo, !Task.isCancelled {
+            if result == .failed { return .found(logo) }
+            if result == .notFound { result = .found(logo) }
         }
         guard result != .failed, !Task.isCancelled else { return .failed }
         recency.removeAll { $0 == key }
@@ -81,19 +100,44 @@ actor ArtistSignatureRepository {
 
     private var retryAfter: [String: Date] = [:]
 
-    private func fetch(_ url: URL, name: String) async -> ArtistSignatureLookupResult {
+    static func directURL(from url: URL, name: String) -> URL? {
+        guard !name.contains("|"), !name.contains("#"),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        var items = (parts.queryItems ?? []).filter { !["generator", "gsrsearch", "gsrnamespace", "gsrlimit", "titles"].contains($0.name) }
+        let titles = ["signature", "Signature", "Autograph", "Logo", "logo"].flatMap { kind in
+            ["svg", "png"].map { ext in "File:\(name) \(kind).\(ext)" }
+        }
+        items.append(URLQueryItem(name: "titles", value: titles.joined(separator: "|")))
+        parts.queryItems = items
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
+        return parts.url
+    }
+
+    private func fetch(_ url: URL, name: String, allowLogo: Bool = false, report: @Sendable (String) -> Void) async -> ArtistSignatureLookupResult {
         let host = url.host ?? ""
         guard !Task.isCancelled, (retryAfter[host] ?? .distantPast) <= Date() else { return .failed }
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue("BitChord/1.0 (https://github.com/flyingsquirrel0419/BitChord)", forHTTPHeaderField: "User-Agent")
-        guard case let (data, response)? = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse else { return .failed }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            if !Task.isCancelled { report("network code=\((error as NSError).code)") }
+            return .failed
+        }
+        guard let http = response as? HTTPURLResponse else { return .failed }
         if http.statusCode == 429 {
             let delay = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 30
             retryAfter[host] = Date().addingTimeInterval(max(1, delay))
         }
-        guard http.statusCode == 200 else { return .failed }
-        return Self.parseResponse(data, requestedArtist: name)
+        guard http.statusCode == 200 else {
+            report("HTTP \(http.statusCode)")
+            return .failed
+        }
+        let result = Self.parseResponse(data, requestedArtist: name, allowLogo: allowLogo)
+        if result == .failed { report("invalid or error response") }
+        return result
     }
 
     static func requestURL(artistName: String, endpointOverride: String, autograph: Bool = false) -> URL? {
@@ -116,7 +160,7 @@ actor ArtistSignatureRepository {
             "format": "json",
             "origin": "*",
         ]
-        for (name, value) in values {
+        for (name, value) in values.sorted(by: { $0.key < $1.key }) {
             query.removeAll { $0.name == name }
             query.append(URLQueryItem(name: name, value: value))
         }
@@ -130,7 +174,7 @@ actor ArtistSignatureRepository {
         return components.url
     }
 
-    static func parseResponse(_ data: Data, requestedArtist: String) -> ArtistSignatureLookupResult {
+    static func parseResponse(_ data: Data, requestedArtist: String, allowLogo: Bool = false) -> ArtistSignatureLookupResult {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               root["error"] == nil else { return .failed }
         guard let query = root["query"] as? [String: Any] else {
@@ -150,7 +194,8 @@ actor ArtistSignatureRepository {
             let filename = String(title.split(separator: ":", maxSplits: 1).last ?? "")
             let searchableTitle = normalize((filename as NSString).deletingPathExtension)
             let words = searchableTitle.split(separator: " ")
-            guard words.contains("signature") || words.contains("autograph") else { return nil }
+            let logo = allowLogo && searchableTitle == artist + " logo"
+            guard logo || words.contains("signature") || words.contains("autograph") else { return nil }
             // A short name such as Jin must not match Park Jinyoung or Choi Jin-sil.
             let owner = words.filter {
                 !["signature", "autograph", "transparent", "of", "vector", "cropped"].contains(String($0))
@@ -158,11 +203,11 @@ actor ArtistSignatureRepository {
             }
             let exact = words.filter { !["signature", "autograph"].contains(String($0)) }.joined()
             let key = artist.replacingOccurrences(of: " ", with: "")
-            guard exact == key || owner.joined() == key else { return nil }
+            guard logo || exact == key || owner.joined() == key else { return nil }
             let mime = (imageInfo["mime"] as? String)?.lowercased() ?? ""
             let svg = mime == "image/svg+xml" || title.lowercased().hasSuffix(".svg")
-            let score = (svg ? 100 : 0) + (searchableTitle.contains("signature") ? 10 : 0)
-            return (score, ArtistSignature(artistName: requestedArtist, imageURL: imageURL, isSVG: svg))
+            let score = (logo ? -200 : 0) + (svg ? 100 : 0) + (searchableTitle.contains("signature") ? 10 : 0)
+            return (score, ArtistSignature(artistName: requestedArtist, imageURL: imageURL, isSVG: svg, isLogo: logo))
         }
         guard let best = candidates.max(by: { $0.score < $1.score })?.signature else { return .notFound }
         return .found(best)
