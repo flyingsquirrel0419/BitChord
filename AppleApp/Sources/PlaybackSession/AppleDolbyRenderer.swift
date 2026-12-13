@@ -61,14 +61,23 @@ final class AppleDolbyRenderer {
         }
         guard preparation == revision else { throw CancellationError() }
         guard item.status == .readyToPlay, player === instance else { throw Failure.unavailable }
-        var tracks = try await asset.loadTracks(withMediaType: .audio)
+        // A master playlist may include AAC and Dolby alternatives.
+        // Only inspect enabled audio tracks, or a single unambiguous asset.
+        func enabledAudio() -> [AVAssetTrack] {
+            item.tracks.filter(\.isEnabled).compactMap(\.assetTrack).filter { $0.mediaType == .audio }
+        }
+        var tracks = enabledAudio()
+        if tracks.isEmpty {
+            let candidates = try await asset.loadTracks(withMediaType: .audio)
+            if candidates.count == 1 { tracks = candidates }
+        }
         if tracks.isEmpty {
             instance.volume = 0
             instance.play()
             for _ in 0..<100 {
                 try Task.checkCancellation()
-            guard preparation == revision else { throw CancellationError() }
-                tracks = item.tracks.compactMap { $0.assetTrack }.filter { $0.mediaType == .audio }
+                guard preparation == revision else { throw CancellationError() }
+                tracks = enabledAudio()
                 if !tracks.isEmpty { break }
                 try await Task.sleep(for: .milliseconds(100))
             }
@@ -97,10 +106,11 @@ final class AppleDolbyRenderer {
         guard preparation == revision else { throw CancellationError() }
         guard let format else { throw Failure.format }
         let seconds = CMTimeGetSeconds(item.duration)
-        let isDeclaredAtmos = ["eac3-joc", "ec3-joc", "dolby-atmos"].contains(codec?.lowercased() ?? "")
+        let measured = format.mFormatID == kAudioFormatEnhancedAC3 ? "EAC3" : "AC3"
+        guard let sourceFormat = DolbySourceFormat.classify(measured: measured, declared: codec) else { throw Failure.format }
         let result = TrackInfoRec(title: title, artist: artist, source: source,
             durationSeconds: seconds.isFinite ? max(0, seconds) : 0,
-            codec: isDeclaredAtmos && format.mFormatID == kAudioFormatEnhancedAC3 ? "EAC3-JOC" : (format.mFormatID == kAudioFormatEnhancedAC3 ? "EAC3" : "AC3"),
+            codec: sourceFormat.rawValue,
             sampleRate: UInt32(format.mSampleRate), bitDepth: 0, channels: format.mChannelsPerFrame, kbps: bitrate)
         info = result
         if startAt > 0 { await instance.seek(to: CMTime(seconds: startAt, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) }

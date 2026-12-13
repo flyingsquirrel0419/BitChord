@@ -4,6 +4,10 @@ import AVFoundation
 let renderer = AppleDolbyRenderer()
 let source = CommandLine.arguments[1]
 var checks: [String: Bool] = [:]
+checks["standard_eac3"] = DolbySourceFormat.classify(measured: "EAC3", declared: "ec-3")?.caption == "Dolby Audio"
+checks["ac3_cannot_be_atmos"] = DolbySourceFormat.classify(measured: "AC3", declared: "dolby-atmos") == .ac3
+checks["joc_aliases"] = ["EAC3-JOC", "ec3-joc", "dolby-atmos"].allSatisfy { DolbySourceFormat.classify(measured: "EAC3", declared: $0)?.caption == "Dolby Atmos" }
+checks["no_false_badges"] = ["FLAC", "Opus", "AAC"].allSatisfy { DolbySourceFormat.classify(measured: $0, declared: "eac3-joc") == nil }
 do {
     renderer.volume = 0
     let info = try await renderer.prepare(source: source, title: "Apple Dolby validation", artist: "Apple", codec: "eac3-joc", headers: [:], startAt: 0, claimedKbps: 0)

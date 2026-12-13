@@ -220,8 +220,13 @@ struct NowPlayingView: View {
     var songStatusLine: String? {
         guard !hideSongStatus else { return nil }
         var parts: [String] = []
+        // Put the verified format first so long provider names cannot truncate it.
+        let dolby = controller.dolbyRenderer?.info.flatMap { DolbySourceFormat(rawValue: $0.codec) }
+        if let dolby {
+            parts.append(dolby.caption)
+        }
         if let source = controller.playbackSourceName { parts.append(source) }
-        if let nerd = controller.nerd {
+        if dolby == nil, let nerd = controller.nerd {
             parts.append(QualityUpgrade.Format.isLosslessCodec(nerd.codec) ? "Lossless" : nerd.codec)
         }
         if controller.racingLossless { parts.append("Checking for better audio…") }

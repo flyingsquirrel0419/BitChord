@@ -213,7 +213,10 @@ struct AudioSettingsPageView: View {
 
     private var dolbyStatus: String {
         guard AppleDolbyRenderer.available else { return "Unavailable · this system does not support the Apple Dolby renderer." }
-        if controller.dolbyRenderer != nil { return "Active · this track uses Apple’s Dolby renderer." }
+        if let renderer = controller.dolbyRenderer {
+            guard let info = renderer.info, let format = DolbySourceFormat(rawValue: info.codec) else { return "Preparing Dolby audio…" }
+            return "\(format.caption) source · \(info.channels) ch · \(info.sampleRate) Hz · Apple renderer"
+        }
         return preferences.dolbyAtmos ? "Requested · the current track is not using Apple’s Dolby renderer." : "Off · preference is disabled."
     }
     private var processingStatus: String {
