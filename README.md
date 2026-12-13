@@ -46,6 +46,10 @@ Search, browse, and play YouTube Music. Keep downloads, local files, and WebDAV 
 
 ## Install
 
+For stable updates in **FlareStore**, add the following repository URL. Use the same signing identity when updating.
+
+`https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json`
+
 **Requires iOS or iPadOS 18 or later.** GitHub releases contain an unsigned IPA; sign it with your sideloading tool before installing. This repository independently maintains the iPhone and iPad builds.
 
 1. On the [latest release](https://github.com/flyingsquirrel0419/BitChord/releases/latest), open **Assets** and download the file ending in `-ios-unsigned.ipa`.

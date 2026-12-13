@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate an unsigned IPA and prepare the iOS release manifest."""
 import argparse
+from datetime import date, datetime, timezone
 import hashlib
 import json
 from pathlib import Path
@@ -11,6 +12,8 @@ import zipfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--version', required=True)
 parser.add_argument('--output-dir', required=True, type=Path)
+parser.add_argument('--stable-repository', help='GitHub owner/repo for the stable FlareStore feed')
+parser.add_argument('--release-date', type=date.fromisoformat, default=datetime.now(timezone.utc).date())
 args = parser.parse_args()
 files = list(args.output_dir.glob(f'BitChord-{args.version}-build*-ios-unsigned.ipa'))
 if len(files) != 1:
@@ -36,3 +39,31 @@ manifest = dict(schema=1, version=version, build=int(build), revision=revision, 
     f'Download {ipa.name}, sign it with your own signing app and identity, and install it. '
     f'Requires {artifact["minimumOS"]}. The IPA does not include a developer signature or provisioning profile.\n'
 )
+
+# Keep the subscription URL stable but pin each download to its exact release.
+if args.stable_repository:
+    repo = args.stable_repository
+    if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo):
+        raise SystemExit('Expected a GitHub owner/repository')
+    if not re.fullmatch(r'\d+\.\d+\.\d+', version) or ipa.name != f'BitChord-{version}-build{build}-ios-unsigned.ipa':
+        raise SystemExit('Stable IPA filename must match its version and build')
+    home = f'https://github.com/{repo}'
+    icon = f'https://raw.githubusercontent.com/{repo}/main/artwork/readme/icon.png'
+    download = f'{home}/releases/download/v{version}/{ipa.name}'
+    size = ipa.stat().st_size
+    published = args.release_date.isoformat()
+    permissions = {key: value for key, value in info.items() if key.endswith('UsageDescription')}
+    release = dict(version=version, buildVersion=build, date=published, downloadURL=download,
+                   size=size, minOSVersion=info['MinimumOSVersion'], sha256=digest)
+    app = dict(
+        name='BitChord', bundleIdentifier=info['CFBundleIdentifier'], developerName=repo.split('/')[0],
+        localizedDescription='Play YouTube Music, local files and WebDAV libraries on iPhone and iPad. '
+                             'Includes AutoMix, synced lyrics and offline playback.',
+        iconURL=icon, category='music', versions=[release], appPermissions=dict(privacy=permissions),
+        # Older readers look for the latest version directly on the app.
+        version=version, versionDate=published, downloadURL=download, size=size,
+    )
+    feed = dict(name='BitChord', identifier=app['bundleIdentifier'] + '.source',
+                sourceURL=f'{home}/releases/latest/download/flarestore.json',
+                website=home, iconURL=icon, apps=[app], news=[])
+    (args.output_dir / 'flarestore.json').write_text(json.dumps(feed, indent=2) + '\n')
