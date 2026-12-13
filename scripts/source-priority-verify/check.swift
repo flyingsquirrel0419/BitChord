@@ -17,6 +17,12 @@ private actor SwapResultProbe {
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 15, transitionSeconds: 8) == 5)
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 10, transitionSeconds: 30) == 0.8)
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 0, transitionSeconds: 0) == 0.8)
+        let analysis = PlaybackPreparationPolicy.analysis
+        precondition(analysis(true, true, true, false) == .run)
+        precondition(analysis(true, true, false, true) == .wait)
+        precondition(analysis(false, true, false, true) == .stop)
+        precondition(analysis(true, false, true, false) == .stop)
+        precondition(analysis(true, true, false, false) == .stop)
         typealias Race = PlaybackSourceRace<String, String>
         let preferred = Race(preferPrimary: true)
         await preferred.finishFallback("youtube")

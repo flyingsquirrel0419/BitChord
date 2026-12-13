@@ -462,14 +462,6 @@ extension PlaybackController {
                 var muIncomingDone = false
                 while true {
                     try Task.checkCancellation()
-                    let stillPlanning = await MainActor.run { [weak self] in
-                        guard let self else { return false }
-                        return self.playGeneration == generation
-                            && self.nextEntry?.id == nextId
-                            && self.current?.id == outgoingId
-                            && self.queueNextRevision == revision
-                    }
-                    guard stillPlanning else { return }
                     // An analysis of a file still downloading is thrown away:
                     // the cache is keyed on the file's size, so the finished
                     // file is analysed again from the top (decode, beat and
@@ -482,6 +474,23 @@ extension PlaybackController {
                         let remaining = outgoingDuration - engine.positionSeconds()
                         if outgoingDuration <= 0 || remaining < safetyFade + 60 { break }
                         try await Task.sleep(nanoseconds: 2_000_000_000)
+                    }
+                    // The safety overlap is already armed. Wait outside the
+                    // shared analysis turn while paused, and revalidate after
+                    // the progressive file wait even if this is the same ID.
+                    while true {
+                        try Task.checkCancellation()
+                        let decision = await MainActor.run { [weak self] in
+                            guard let self else { return PlaybackPreparationPolicy.Analysis.stop }
+                            return PlaybackPreparationPolicy.analysis(
+                                current: self.playGeneration == generation && self.queueNextRevision == revision
+                                    && self.current?.id == outgoingId && self.nextEntry?.id == nextId,
+                                enabled: self.automixEnabled, playing: self.isPlaying, paused: self.state == .paused
+                            )
+                        }
+                        if decision == .stop { return }
+                        if decision == .run { break }
+                        try await Task.sleep(for: .seconds(2))
                     }
                     // C's instrumentation: a transition is being armed against
                     // an outgoing track whose analysed tail is unknown. One line
@@ -529,18 +538,22 @@ extension PlaybackController {
                         if !muOutgoingDone {
                             let decode = decoder(outgoingDuration, currentSourceHeaders)
                             outOk = await AnalysisTurns.take {
-                                await MusicUnderstandingAnalyzer.analyzeAndSeed(
+                                guard !Task.isCancelled else { return false }
+                                return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: currentSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
                                 )
                             }
                             muOutgoingDone = outOk || Self.fileSettled(currentSource)
                         }
-                        if !muIncomingDone {
+                        try Task.checkCancellation()
+                        if resolved.source == currentSource { muIncomingDone = muOutgoingDone }
+                        if !muIncomingDone && resolved.source != currentSource {
                             let decode = decoder(incomingDuration, resolved.headers)
                             let incomingSource = resolved.source
                             inOk = await AnalysisTurns.take {
-                                await MusicUnderstandingAnalyzer.analyzeAndSeed(
+                                guard !Task.isCancelled else { return false }
+                                return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: incomingSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
                                 )
