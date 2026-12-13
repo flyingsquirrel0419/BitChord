@@ -285,6 +285,7 @@ extension PlaybackController {
             let info = try await renderer.prepare(source: source.source, title: entry.title, artist: entry.artist,
                 codec: source.codec, headers: source.headers, startAt: start, claimedKbps: UInt32(max(0, source.kbps)))
             guard playGeneration == generation, dolbyRenderer === renderer else { renderer.stop(); return }
+            debugLog.record("dolby: prepared codec=\(info.codec) channels=\(info.channels) rate=\(info.sampleRate) route=\(AudioRouteState.shared.kind)", about: entry.id)
             renderer.onEnd = { [weak self, weak renderer] in
                 guard let self, self.playGeneration == generation, self.dolbyRenderer === renderer else { return }
                 self.handleTrackEnded(.natural, source: source.source)
@@ -301,7 +302,12 @@ extension PlaybackController {
             if hold { settleHeldLoad() }
         } catch {
             renderer.stop()
-            if dolbyRenderer === renderer { dolbyRenderer = nil }
+            if dolbyRenderer === renderer {
+                if !Task.isCancelled && !(error is CancellationError) {
+                    debugLog.record("dolby: prepare failed domain=\((error as NSError).domain) error=\((error as NSError).code)", about: entry.id)
+                }
+                dolbyRenderer = nil
+            }
             throw error
         }
     }
