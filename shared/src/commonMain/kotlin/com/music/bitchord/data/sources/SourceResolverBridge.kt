@@ -404,12 +404,8 @@ object SourceResolverBridge {
     fun rankOf(kind: String): Int =
         SourceKind.entries.firstOrNull { it.name == kind }?.rank ?: Int.MAX_VALUE
 
-    /**
-     * How many addons are enabled. Counted the same way [SourceBridge.searchAddons]
-     * asks them — `AddonSource` only — so a tab that says "no addons yet" and a
-     * search that finds none can never disagree.
-     */
-    fun addonCount(): Int = runCatching { SourceRegistry.active().count { it is AddonSource } }.getOrDefault(0)
+    /** Share the Addons tab's eligibility rule with SourceBridge.searchAddons. */
+    fun addonCount(): Int = runCatching { SourceRegistry.active().addonCatalogues().size }.getOrDefault(0)
 
     fun setEnabled(configId: String, enabled: Boolean, callback: ActionCallback) {
         sourceAction(callback) { SourceRegistry.setEnabled(configId, enabled) }
