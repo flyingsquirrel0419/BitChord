@@ -70,12 +70,12 @@ extension SettingsView {
                 SettingsSubToggle(title: "Play Animated Cover over Cellular", isOn: $canvasCellular)
             }
         }
-        rows.row("Artist Signatures", "artist", "signature", "wikimedia", "commons", "url", "logo") {
+        rows.row("Artist Signatures", "artist", "signature", "wikimedia", "commons", "url", "logo", "experimental") {
             VStack(alignment: .leading, spacing: 8) {
                 SettingsToggleLine(
                     glyph: .theme,
-                    title: "Artist Signatures",
-                    subtitle: "Show Wikimedia artist signatures on artist pages",
+                    title: "Artist Signatures (Experimental)",
+                    subtitle: "Show a Wikimedia signature or a matching artist logo when available",
                     isOn: Binding(
                         get: { artistSignatures },
                         set: { value in

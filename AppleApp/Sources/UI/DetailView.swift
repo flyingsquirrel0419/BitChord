@@ -70,6 +70,7 @@ struct DetailView: View {
     /// popping back restores this page's shelf run underneath it.
     @State private var showAllGrid: ShowAllGrid?
     @State private var artistSignature: ArtistSignature?
+    @State private var signatureBitmap: PlatformImage?
 
     /// Whether the window is wide enough for the roomier header controls.
     ///
@@ -139,8 +140,8 @@ struct DetailView: View {
             mirrorPlaybackContext()
         }
         .onChange(of: controller.playbackContextRevision) { _, _ in mirrorPlaybackContext() }
-        .task(id: signatureLookupKey) {
-            await loadArtistSignature()
+        .task(id: signatureRequest) { [request = signatureRequest] in
+            await loadArtistSignature(request)
         }
         // The shelf's "Show all" grid is a normal push, so the grid keeps its
         // own scroll state and popping back restores this page's carousels
@@ -158,33 +159,57 @@ struct DetailView: View {
         return .other
     }
 
-    private var signatureLookupKey: String {
-        let enabled = PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true)
-        let endpoint = PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
-        return "\(browseId)|\(page?.title ?? initialTitle)|\(enabled)|\(endpoint)"
+    // A browse result often has the same name as the eventual page. Keep
+    // the task ID nil until the page is known to be an artist.
+    private var signatureRequest: ArtistSignatureRequest? {
+        ArtistSignatureRequest(
+            browseID: browseId, loadedArtistTitle: page.flatMap { kind(of: $0) == .artist ? $0.title : nil },
+            initialTitle: initialTitle,
+            enabled: PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true),
+            endpoint: PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
+        )
     }
 
-    private func loadArtistSignature() async {
+    private func loadArtistSignature(_ request: ArtistSignatureRequest?) async {
+        guard !Task.isCancelled else { return }
         artistSignature = nil
-        guard PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true),
-              let page, kind(of: page) == .artist else { return }
-        let endpoint = PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
-        let title = page.title.isEmpty ? initialTitle : page.title
+        signatureBitmap = nil
+        guard let request else { return }
         for delaySeconds in [0, 5, 15, 30] {
             if delaySeconds > 0 {
                 try? await Task.sleep(nanoseconds: UInt64(delaySeconds) * 1_000_000_000)
             }
             guard !Task.isCancelled else { return }
-            switch await ArtistSignatureRepository.shared.signature(for: title, endpointOverride: endpoint) {
+            let result = await ArtistSignatureRepository.shared.signature(for: request.name, endpointOverride: request.endpoint) { [id = request.browseID] reason in
+                PlaybackDebugLog.shared.record("artist signature: \(reason)", about: id)
+            }
+            guard !Task.isCancelled, request == signatureRequest else { return }
+            let attempt = "delaySeconds=\(delaySeconds)"
+            switch result {
             case .found(let found):
+                let data = await ArtistSignatureRepository.shared.imageData(for: found)
+                guard !Task.isCancelled, request == signatureRequest else { return }
+                guard let data else {
+                    PlaybackDebugLog.shared.record("artist signature: image download unavailable \(attempt)", about: browseId)
+                    continue
+                }
+                guard let bitmap = PlatformImage(data: data) else {
+                    PlaybackDebugLog.shared.record("artist signature: decode failed bytes=\(data.count) \(attempt)", about: browseId)
+                    continue
+                }
+                PlaybackDebugLog.shared.record("artist signature: decoded logo=\(found.isLogo) svg=\(found.isSVG) bytes=\(data.count) \(attempt)", about: browseId)
+                signatureBitmap = bitmap
                 artistSignature = found
                 return
             case .notFound:
+                PlaybackDebugLog.shared.record("artist signature: no matching file", about: browseId)
                 return
             case .failed:
+                PlaybackDebugLog.shared.record("artist signature: lookup unavailable \(attempt)", about: browseId)
                 continue
             }
         }
+        PlaybackDebugLog.shared.record("artist signature: retries exhausted", about: browseId)
     }
 
     private func loadedPage(_ page: DetailPageModel) -> some View {
@@ -388,6 +413,19 @@ struct DetailView: View {
         }
     }
 
+    @ViewBuilder
+    private func signatureImage(_ image: Image, svg: Bool) -> some View {
+        if svg {
+            image.resizable().renderingMode(.template).scaledToFit().foregroundStyle(.white)
+        } else {
+            // Raster signatures can be opaque black ink on white paper.
+            // Derive alpha from ink density so the paper disappears.
+            image.resizable().renderingMode(.original).scaledToFit()
+                .background(Color.white).compositingGroup()
+                .colorInvert().luminanceToAlpha()
+        }
+    }
+
     /// The artist page's hero: the photo edge to edge, dissolved into the page
     /// wash at its foot, with the name and controls sitting on the join.
     ///
@@ -434,24 +472,25 @@ struct DetailView: View {
             }
 
             VStack(spacing: 6) {
-                if let signature = artistSignature, signature.artistName == title {
+                if let signature = artistSignature, signature.artistName == signatureRequest?.name,
+                   let bitmap = signatureBitmap {
                     VStack(spacing: 3) {
-                        AsyncImage(url: signature.imageURL) { image in
-                            image.resizable()
-                                .renderingMode(.template)
-                                .scaledToFit()
-                                .foregroundStyle(.white)
-                        } placeholder: {
-                            Text(title).font(.largeTitle.bold())
-                        }
-                        .frame(maxWidth: 320, maxHeight: 84)
-                        .accessibilityLabel("Artist signature for \(title)")
-                        Text("Signed by \(title)")
+                        #if os(iOS)
+                        signatureImage(Image(uiImage: bitmap), svg: signature.isSVG)
+                            .frame(height: 78)
+                        #else
+                        signatureImage(Image(nsImage: bitmap), svg: signature.isSVG)
+                            .frame(height: 78)
+                        #endif
+                        Text(signature.isLogo ? title : "Signed by \(title)")
                             .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(.white.opacity(0.9))
                             .lineLimit(1)
                     }
+                    .frame(maxWidth: 320)
+                    .shadow(color: .black.opacity(0.7), radius: 3)
                     .padding(.horizontal, 24)
+                    .onAppear { PlaybackDebugLog.shared.record("artist signature: image displayed", about: browseId) }
                 } else {
                     Text(title)
                         .font(.largeTitle.bold())
@@ -786,14 +825,12 @@ struct DetailView: View {
 
     /// "About the artist" / "About the album". An artist's section also holds
     /// the subscriber and listener counts, so a page with no blurb still gets
-    /// it; the signature goes here only when the header could not show it.
+    /// it.
     @ViewBuilder
     private func aboutSection(_ page: DetailPageModel, isArtist: Bool) -> some View {
         let desc = page.description.flatMap { $0.isEmpty ? nil : $0 }
         let hasStats = isArtist && (page.subscriberCountText != nil || page.monthlyListenerCount != nil)
-        let title = page.title.isEmpty ? initialTitle : page.title
-        let footerSignature = isArtist ? artistSignature.flatMap { $0.artistName == title ? nil : $0 } : nil
-        if kind(of: page) != .playlist, desc != nil || hasStats || footerSignature != nil {
+        if kind(of: page) != .playlist, desc != nil || hasStats {
             VStack(alignment: .leading, spacing: 10) {
                 Text(isArtist ? "About the artist" : "About the album")
                     .font(.title3.bold())
@@ -807,18 +844,7 @@ struct DetailView: View {
                     artistStatsRow(page: page)
                         .padding(.top, 2)
                 }
-                if let signature = footerSignature {
-                    AsyncImage(url: signature.imageURL) { image in
-                        image.resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .foregroundStyle(.primary)
-                    } placeholder: {
-                        Color.clear
-                    }
-                    .frame(maxWidth: 260, maxHeight: 100, alignment: .leading)
-                    .accessibilityLabel("Artist signature for \(signature.artistName)")
-                }
+
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 28)
