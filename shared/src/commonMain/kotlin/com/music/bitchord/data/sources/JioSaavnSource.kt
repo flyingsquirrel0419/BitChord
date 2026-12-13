@@ -73,10 +73,9 @@ class JioSaavnSource internal constructor(
             .onFailure { DebugLog.w("JioSaavn search failed: ${it.message}") }
             .getOrNull() ?: return emptyList()
         return rows
-            .sortedWith(
-                compareByDescending<JioSaavnRow> { it.explicit }
-                    .thenByDescending { it.durationSec ?: 0 }
-            )
+            // Preserve catalogue relevance within each group. Sorting by length
+            // could discard the exact match before TrackMatcher saw it.
+            .sortedByDescending { it.explicit }
             .take(limit)
             .map { it.toSong(config.id) }
     }

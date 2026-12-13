@@ -98,7 +98,7 @@ extension PlaybackController {
         }
         if !QualityUpgrade.isPending(mediaId) {
             if resolvedOrigin[mediaId] == .cache {
-                let playing = cachedFloor(kbps: kbps)
+                let playing = cachedFloor(codec: codec.isEmpty ? nil : codec, kbps: kbps)
                 let adopted = QualityUpgrade.adoptUnresolved(
                     mediaId: mediaId,
                     target: QualityUpgrade.Target(
@@ -131,8 +131,7 @@ extension PlaybackController {
         startUpgradeJob(entry: entry, prefs: prefs, shelved: nil)
     }
 
-    private func cachedFloor(kbps: UInt32) -> QualityUpgrade.Format? {
-        let codec = nerd?.codec
+    private func cachedFloor(codec: String?, kbps: UInt32) -> QualityUpgrade.Format? {
         guard kbps > 0 || codec != nil else { return nil }
         return QualityUpgrade.Format(codec: codec, kbps: kbps > 0 ? Int(kbps) : nil,
             lossless: QualityUpgrade.Format.isLosslessCodec(codec))
@@ -163,9 +162,10 @@ extension PlaybackController {
                 better = await QualityUpgrade.lookAgain(
                     mediaId: mediaId,
                     playingDurationSec: targetDuration,
-                    search: {
+                    search: { pendingFormat in
                         let playing = await MainActor.run { [weak self] () -> QualityUpgrade.Format? in
-                            guard let self, self.current?.id == mediaId else { return nil }
+                            // A queued track has no live decoder stats yet.
+                            guard let self, self.current?.id == mediaId else { return pendingFormat }
                             let kbps = self.nerd?.kbps ?? 0
                             let codec = self.nerd?.codec
                             return QualityUpgrade.Format(codec: codec, kbps: kbps > 0 ? Int(kbps) : nil,
@@ -180,7 +180,7 @@ extension PlaybackController {
                         let format = hit.format
                         let allowsLosslessSources = await MainActor.run { PlaybackCodecCapabilities.shared.allowLosslessSources }
                         if format.lossless && !allowsLosslessSources { return nil }
-                        guard QualityUpgrade.worthSwapping(format, playing: playing) else {
+                        guard QualityUpgrade.worthSwapping(format, playing: playing, configId: hit.sourceConfigId) else {
                             return nil
                         }
                         if let dur, !QualityUpgrade.sameRecordingAs(hit.durationSec, dur),
@@ -403,6 +403,9 @@ extension PlaybackController {
                   self.queueNextRevision == revision, self.loadedSourcePath == outgoing else { return }
             self.adoptAutomixPlan(plan)
             self.resolvedOrigin[mediaId] = .substitute
+            self.resolvedProviderName[mediaId] = stream.sourceConfigId.flatMap {
+                SourceResolverBridge.shared.sourceName(configId: $0)
+            }
         }
         QualityUpgrade.unshelve(mediaId)
         log.record("upgrade joined the blend as \(stream.format.summary)", about: mediaId)

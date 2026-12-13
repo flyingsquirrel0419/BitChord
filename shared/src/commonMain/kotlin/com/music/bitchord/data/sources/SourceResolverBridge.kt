@@ -71,6 +71,19 @@ object SourceResolverBridge {
         return SourceResolver.worthSwapping(candidate, playing)
     }
 
+    fun saavnEnabled(): Boolean = SourceRegistry.active().any { it.kind == SourceKind.JIOSAAVN }
+
+    // Recheck the active connection and source order after an asynchronous lookup.
+    fun worthSwappingFrom(candidateJson: String, playingJson: String?, configId: String?): Boolean {
+        if (configId == null) return worthSwapping(candidateJson, playingJson)
+        val active = SourceRegistry.activeForPlayback()
+        val youtube = active.indexOfFirst { it.kind == SourceKind.YOUTUBE }
+        val index = active.indexOfFirst { it.configId == configId }
+        if (index !in 0 until youtube) return false
+        val candidate = readFormat(candidateJson) ?: return false
+        return SourceResolver.worthSwapping(candidate, playingJson?.let(::readFormat), active[index].kind)
+    }
+
     /** Whether two runtimes are close enough to be the same recording. */
     fun sameRecordingAs(candidateSec: Int?, playingSec: Int?): Boolean =
         SourceResolver.sameRecordingAs(candidateSec, playingSec)

@@ -70,7 +70,6 @@ extension PlaybackController {
     struct ResolvePrefs: Sendable {
         let maxKbps: Int
         let wantLossless: Bool
-        let jiosaavn: Bool
         let canSubstitute: Bool
         let preferMusicOnly: Bool
 
@@ -81,7 +80,6 @@ extension PlaybackController {
             return ResolvePrefs(
                 maxKbps: Int(NetworkQuality.shared.maxKbps),
                 wantLossless: streamQuality == "LOSSLESS",
-                jiosaavn: PlatformSettings.shared.getBoolean(key: "jiosaavn_enabled", default: true),
                 canSubstitute: QualityUpgrade.canSubstituteForYouTube(),
                 preferMusicOnly: PlatformSettings.shared.getBoolean(key: "prefer_music_only", default: false)
             )
@@ -461,17 +459,18 @@ extension PlaybackController {
             if let seconds = stream.durationSeconds, seconds > 0 {
                 streamGate.lock.withLock { streamGate.durations[videoId] = seconds }
             }
+            let playbackCodec = stream.mimeType.lowercased().contains("opus") ? "Opus" : "AAC"
             do {
                 let localPath = try await streamViaKtor(
                     videoId: videoId, url: stream.url, headers: stream.headers,
-                    codec: stream.mimeType.lowercased().contains("opus") ? "Opus" : "AAC",
+                    codec: playbackCodec,
                     kbps: stream.kbps, relativeLoudnessDb: stream.loudnessDb,
                     youtubeVideoId: videoId, durationSeconds: stream.durationSeconds,
                     maxKbps: prefs.maxKbps, expectedMimeType: stream.mimeType,
                     firstRangeRetry: rangeRetry
                 )
                 return ResolvedSource(
-                    source: localPath, headers: [:], kbps: stream.kbps,
+                    source: localPath, headers: [:], kbps: stream.kbps, codec: playbackCodec,
                     durationSec: stream.durationSeconds, loudnessDb: stream.loudnessDb,
                     clientName: stream.clientName, resolutionAt: resolvedAt,
                     origin: .youtube, youtubeVideoId: videoId
@@ -484,7 +483,7 @@ extension PlaybackController {
                 guard rejected else {
                     DebugLog.shared.d(message: "\(videoId): stream failed: \(reason ?? "\(error)")")
                     return ResolvedSource(
-                        source: stream.url, headers: stream.headers, kbps: stream.kbps,
+                        source: stream.url, headers: stream.headers, kbps: stream.kbps, codec: playbackCodec,
                         durationSec: stream.durationSeconds, loudnessDb: stream.loudnessDb,
                         clientName: stream.clientName, resolutionAt: resolvedAt,
                         origin: .youtube, youtubeVideoId: videoId

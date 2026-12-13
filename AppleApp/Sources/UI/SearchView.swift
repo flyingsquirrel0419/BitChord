@@ -1904,7 +1904,7 @@ struct SearchView: View {
             do {
                 let page = try await InnertubeSearch.shared.searchPage(term, scope: wanted.rawValue)
                 var found = page.hits
-                if PlatformSettings.shared.getBoolean(key: "jiosaavn_enabled", default: true), wanted == .songs {
+                if wanted == .songs, SourceResolverBridge.shared.saavnEnabled() {
                     let extra = await JioSaavn.search(term)
                     found.insert(contentsOf: extra, at: 0)
                 }

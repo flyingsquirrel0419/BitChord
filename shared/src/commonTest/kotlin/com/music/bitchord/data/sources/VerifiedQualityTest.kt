@@ -78,6 +78,23 @@ class VerifiedQualityTest {
         assertTrue(SourceResolver.worthSwapping(StreamFormat("audio/aac", 320), StreamFormat("aac", 128)))
     }
 
+    @Test fun preferredSaavnCanReplaceTheYouTubeFallbackWithoutChangingCodecRanking() {
+        val opus = StreamFormat("Opus", 149)
+        val aac = StreamFormat("audio/mp4; codecs=\"mp4a.40.2\"", 318)
+        fun accepts(candidate: StreamFormat, baseline: StreamFormat?) =
+            SourceResolver.worthSwapping(candidate, baseline, SourceKind.JIOSAAVN)
+        assertTrue(accepts(aac, opus))
+        assertTrue(accepts(aac, StreamFormat("AAC", 128)))
+        assertFalse(accepts(aac.copy(kbps = 160), opus))
+        assertFalse(accepts(aac.copy(kbps = null), opus))
+        assertFalse(accepts(aac, opus.copy(kbps = 256)))
+        assertFalse(accepts(aac, null))
+        assertFalse(accepts(aac, StreamFormat("FLAC", 900)))
+        assertFalse(accepts(aac, StreamFormat("eac3-joc", 128)))
+        assertFalse(SourceResolver.worthSwapping(aac, opus, SourceKind.YOUTUBE))
+        assertFalse(SourceResolver.isBetter(aac, opus))
+    }
+
     @Test fun losslessFidelityUsesDecodedPrecisionRatherThanCompressionRate() {
         val cd = StreamFormat("flac", 1600, 44_100, 16, verified = true)
         val hiRes = StreamFormat("flac", 1000, 96_000, 24, verified = true)

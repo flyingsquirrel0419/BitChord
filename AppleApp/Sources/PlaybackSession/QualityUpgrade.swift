@@ -199,7 +199,7 @@ enum QualityUpgrade {
     static func lookAgain(
         mediaId: String,
         playingDurationSec: Int?,
-        search: () async -> Candidate?
+        search: (Format?) async -> Candidate?
     ) async -> Candidate? {
         let snapshot = store.lock.withLock { () -> (Task<Candidate?, Never>?, Format?)? in
             guard let waiting = store.pending[mediaId] else { return nil }
@@ -225,7 +225,7 @@ enum QualityUpgrade {
             let late = await lookup.value
             guard !Task.isCancelled else { return nil }
             if let late,
-               worthSwapping(late.format, playing: playing),
+               worthSwapping(late.format, playing: playing, configId: late.sourceConfigId),
                sameRecordingAs(late.durationSec, playingDurationSec)
             {
                 found = late
@@ -233,7 +233,7 @@ enum QualityUpgrade {
                 return late
             }
         }
-        let next = await search()
+        let next = await search(playing)
         guard !Task.isCancelled else { return nil }
         found = next
         answered = true
@@ -308,7 +308,7 @@ enum QualityUpgrade {
         store.racing.remove(mediaId)
     }
 
-    static func worthSwapping(_ candidate: Format, playing: Format?) -> Bool {
+    static func worthSwapping(_ candidate: Format, playing: Format?, configId: String?) -> Bool {
         // The judgement itself lives in the shared module, so the host cannot
         // drift from it. This used to be a second copy here, and the copies
         // disagreed in two ways that both mattered: this one had no Dolby-Atmos rule
@@ -316,9 +316,9 @@ enum QualityUpgrade {
         // chosen), and an unknown candidate bitrate was treated as no rather than
         // as a source that declined to describe itself.
         guard let candidateJson = formatJSON(candidate) else { return false }
-        return SourceResolverBridge.shared.worthSwapping(
+        return SourceResolverBridge.shared.worthSwappingFrom(
             candidateJson: candidateJson,
-            playingJson: playing.flatMap(formatJSON)
+            playingJson: playing.flatMap(formatJSON), configId: configId
         )
     }
 
