@@ -80,11 +80,13 @@ object VideoVersionBridge {
             }
             try {
                 Innertube.checkSession(generation)
+                var counterpartFailure: Throwable? = null
                 val counterpart = try {
                     parseCounterpart(Innertube.next(videoId), videoId)
                 } catch (error: CancellationException) {
                     throw error
-                } catch (_: Throwable) {
+                } catch (error: Throwable) {
+                    counterpartFailure = error
                     null
                 }
                 val found = if (counterpart != null) {
@@ -93,6 +95,8 @@ object VideoVersionBridge {
                     searchOfficialVideos(videoId, title, artist, durationText, generation)
                 }
                 Innertube.checkSession(generation)
+                // A failed counterpart lookup cannot establish a cacheable absence.
+                if (found.isEmpty()) counterpartFailure?.let { throw it }
                 cacheLock.withLock { store(videoId, found, Clock.System.now().toEpochMilliseconds()) }
                 callback.onResult(encode(found), null)
             } catch (e: Throwable) {
