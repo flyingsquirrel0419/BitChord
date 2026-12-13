@@ -897,7 +897,9 @@ class InnerTubeExtractor internal constructor(
         val nowMs = Clock.System.now().toEpochMilliseconds()
         val cachedConfig =
             getCachedPlayerConfig(useLoginCookies, nowMs)
-                ?: if (useLoginCookies && !diagnostics.session.visitorData.isNullOrBlank()) {
+                // A public cache hit can terminate on a playability error
+                // before the signed-in config is fetched for a private upload.
+                ?: if (useLoginCookies && hints.isUploaded != true && !diagnostics.session.visitorData.isNullOrBlank()) {
                     getCachedPlayerConfig(false, nowMs)?.also { diagnostics.triedPublicConfigBeforeLogin = true }
                 } else {
                     null
