@@ -6,6 +6,17 @@ enum PlaybackArtwork {
 
     static func url(_ raw: String) -> String {
         if LocalArtwork.isReference(raw) { return LocalArtwork.sizedReference(raw, pixels: pixels) }
+        if let source = URL(string: raw), source.scheme == "https", let host = source.host {
+            if ["i.ytimg.com", "img.youtube.com"].contains(host),
+               source.query == nil, source.path.hasPrefix("/vi/"),
+               ["default.jpg", "mqdefault.jpg", "hqdefault.jpg", "sddefault.jpg"].contains(source.lastPathComponent) {
+                return source.deletingLastPathComponent().appendingPathComponent("maxresdefault.jpg").absoluteString
+            }
+            if ["lh3.googleusercontent.com", "lh3.ggpht.com", "yt3.ggpht.com"].contains(host),
+               let size = raw.range(of: #"=s[0-9]+(?=-|$)"#, options: .regularExpression) {
+                return raw.replacingCharacters(in: size, with: "=s\(pixels)")
+            }
+        }
         guard OfflineArtworkStore.requestedPixels(raw) > 0 else { return raw }
         return raw.replacingOccurrences(of: #"w\d+-h\d+"#, with: "w\(pixels)-h\(pixels)", options: .regularExpression)
     }
@@ -20,7 +31,7 @@ enum PlaybackArtwork {
     static func needsFetch(_ data: Data?, url: String) -> Bool {
         guard let data, let size = OfflineArtworkStore.pixels(data) else { return true }
         if LocalArtwork.isReference(url) { return size < 1024 }
-        return size < pixels && OfflineArtworkStore.requestedPixels(url) > 0
+        return size < pixels && (OfflineArtworkStore.requestedPixels(url) > 0 || Self.url(url) != url)
     }
 
     /// Preserve the requested crop and avoid a 720p ceiling on larger sources.
@@ -45,6 +56,15 @@ actor ArtworkRequests {
         headers.forEach { request.setValue($0.value, forHTTPHeaderField: $0.key) }
         return try? await GuardedHTTP.shared.data(for: request)
     }) { self.store = store; self.fetch = fetch }
+    /// A high-resolution video still may not exist. Keep the original URL
+    /// usable on a cold cache and when only the old URL is available offline.
+    func cover(original: String, headers: [String: String]) async -> Data? {
+        let sized = PlaybackArtwork.url(original)
+        if let image = await data(url: sized, headers: headers) { return image }
+        guard sized != original, !Task.isCancelled else { return nil }
+        return await data(url: original, headers: headers)
+    }
+
     func data(url: String, headers: [String: String]) async -> Data? {
         // An in-flight list thumbnail must never satisfy a lock-screen request.
         let key = OfflineArtworkStore.key(url: url, headers: headers) + "|\(OfflineArtworkStore.requestedPixels(url))"

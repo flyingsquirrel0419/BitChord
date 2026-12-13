@@ -12,7 +12,7 @@ actor AnimatedArtworkAssets {
 
     func preparedVideo(for source: URL, square: Bool = false) async -> URL? {
         let shape = square ? "square" : "tall"
-        if source.isFileURL && source.lastPathComponent.hasSuffix("-now-playing-v2-\(shape).mp4") {
+        if source.isFileURL && source.lastPathComponent.hasSuffix("-now-playing-v3-\(shape).mp4") {
             return source
         }
         let key = "\(source.absoluteString)|\(shape)"
@@ -27,7 +27,7 @@ actor AnimatedArtworkAssets {
     private func makeVideo(for source: URL, square: Bool) async -> URL? {
         let shape = square ? "square" : "tall"
         let output = DiskCache.cachesSubfolder("canvas-now-playing").appendingPathComponent(
-            "\(DiskCache.hashName(source.absoluteString))-now-playing-v2-\(shape).mp4"
+            "\(DiskCache.hashName(source.absoluteString))-now-playing-v3-\(shape).mp4"
         )
         if FileManager.default.fileExists(atPath: output.path) {
             DiskCache.allowLockedPlayback(output)

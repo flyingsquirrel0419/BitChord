@@ -301,7 +301,7 @@ final class NowPlayingController {
         let sized = PlaybackArtwork.url(url)
         let headers = LocalArtwork.isReference(sized) ? [:] : WebDavBridge.shared.playbackHeaders(fileUrl: sized)
         Task.detached(priority: .utility) { [weak self] in
-            guard let data = await ArtworkRequests.shared.data(url: sized, headers: headers),
+            guard let data = await ArtworkRequests.shared.cover(original: url, headers: headers),
                   !data.isEmpty else { return }
             await MainActor.run { [weak self] in
                 guard let self, self.metadataKey == id, self.lastRequestedURL == url else { return }
@@ -365,13 +365,15 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         let imageURL = artworkURL
         let artwork: Artwork? = (imageData != nil || imageURL != nil)
             ? Artwork(id: "\(contentID)|\(imageURL ?? "embedded")|\(artworkRevision)") { _ in
-                if let imageData { return try ArtworkRepresentation(data: imageData) }
-                guard let imageURL
-                else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
-                let sized = PlaybackArtwork.url(imageURL)
-                let headers = LocalArtwork.isReference(sized) ? [:] : WebDavBridge.shared.playbackHeaders(fileUrl: sized)
-                guard let data = await ArtworkRequests.shared.data(url: sized, headers: headers)
-                else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+                var best = imageData
+                if let imageURL, !imageURL.isEmpty, PlaybackArtwork.needsFetch(imageData, url: imageURL) {
+                    let sized = PlaybackArtwork.url(imageURL)
+                    let headers = LocalArtwork.isReference(sized) ? [:] : WebDavBridge.shared.playbackHeaders(fileUrl: sized)
+                    let cover = await ArtworkRequests.shared.cover(original: imageURL, headers: headers)
+                    best = PlaybackArtwork.best(imageData, cover)
+                }
+                guard let data = best else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
+                PlaybackDebugLog.shared.record("Now Playing cover pixels=\(OfflineArtworkStore.pixels(data) ?? 0)")
                 return try ArtworkRepresentation(data: data)
             }
             : nil
@@ -380,7 +382,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 await AnimatedArtworkAssets.shared.preparedVideo(for: movie, square: square)
             }
             let animated = AnimatedArtwork(
-                id: "\(contentID)|canvas|\(movie.absoluteString)",
+                id: "\(contentID)|canvas-v3|\(movie.absoluteString)",
                 supportedAspectRatios: [.square, .tall],
                 preview: { _, ratio in
                     PlaybackDebugLog.shared.record("Now Playing animated preview requested ratio=\(ratio)")
