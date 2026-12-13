@@ -271,6 +271,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                 try Task.checkCancellation()
                 let side = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: id, forceRefresh: forceRefresh)
                 guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
+                var failures = VideoLookupFailures(lookupFailed: side == nil || forceRefresh)
                 self.resolvedId = id
                 // The upload is itself a music video (and not a still image
                 // posted as one): same file, same timeline.
@@ -288,14 +289,14 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                 // upload, with its own cut. Find it, check it is moving
                 // picture, and map the song onto it.
                 guard let track = self.hooks?.track() else { self.preparing = false; return }
-                let candidates = await Self.findVideoVersions(videoId: id, track: track)
+                let candidates = try await Self.findVideoVersions(videoId: id, track: track)
                 guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
                 var fallback: VideoVersion?
-                var alignmentUnavailable = false
                 for candidate in candidates.prefix(3) {
                     try Task.checkCancellation()
-                    guard let videoSide = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId) else {
+                    guard let videoSide = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId, forceRefresh: forceRefresh) else {
                         try Task.checkCancellation()
+                        failures.lookupFailed = true
                         continue
                     }
                     guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
@@ -328,6 +329,11 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                     self.controller.attach(videoSide)
                     let map = await VideoVersionAlignment.shared.map(songId: id, videoId: candidate.videoId)
                     guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
+                    if self.controller.state == .failed {
+                        failures.lookupFailed = true
+                        self.controller.detach()
+                        continue
+                    }
                     if let map, map.confident {
                         PlaybackDebugLog.shared.record(
                             "video: picture of \(candidate.videoId) for \(requestedTrack?.title ?? id) by \(requestedTrack?.artist ?? "") aligned: \(map.summary) min-window=\(String(format: "%.3f", map.minimumWindowSimilarity))",
@@ -339,21 +345,21 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                         self.prepareAhead()
                         return
                     }
-                    if map == nil { alignmentUnavailable = true }
+                    if map == nil { failures.timingUnavailable = true }
                     if map != nil, fallback == nil { fallback = candidate }
                     self.controller.detach()
                 }
                 self.preparing = false
                 guard let fallback else {
-                    PlaybackDebugLog.shared.record(alignmentUnavailable ? "video: timing unavailable, keeping song audio" : "video: no music video for this song", about: id)
-                    self.say(alignmentUnavailable ? "Couldn’t check music video timing" : "No music video for this song")
+                    PlaybackDebugLog.shared.record("video: \(failures.notice)", about: id)
+                    self.say(failures.notice)
                     self.prepareAhead()
                     self.side = nil
                     self.controller.detach()
                     return
                 }
                 // Only an explicit switch on this song can replace its audio.
-                guard self.gate.mayReplaceAudio(for: id, hasAlignment: !alignmentUnavailable) else {
+                guard self.gate.mayReplaceAudio(for: id, hasAlignment: !failures.timingUnavailable) else {
                     self.say("Music video timing differs from this song")
                     self.prepareAhead()
                     return
@@ -387,6 +393,9 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
         guard gate.canRequest, let id = gate.trackId,
               mountedId == id, resolvedId == id else { return }
         guard retriedId != id else {
+            // During alignment the current candidate is still speculative.
+            // The resolver will skip the failed item and try the remaining ones.
+            guard resolveTask == nil else { return }
             preparing = false
             side = nil
             say("The music video couldn’t be loaded")
@@ -457,7 +466,8 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                 }
             }
             let track = (title: next.title, artist: next.artist, seconds: next.seconds, durationText: next.durationText)
-            for candidate in await Self.findVideoVersions(videoId: next.videoId, track: track).prefix(3) {
+            guard let candidates = try? await Self.findVideoVersions(videoId: next.videoId, track: track) else { return }
+            for candidate in candidates.prefix(3) {
                 guard !Task.isCancelled else { return }
                 guard let side = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId) else { continue }
                 let qualifies = candidate.source == "counterpart"
@@ -519,17 +529,19 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
 
     private static func findVideoVersions(
         videoId: String, track: (title: String, artist: String, seconds: Double, durationText: String?)
-    ) async -> [VideoVersion] {
-        await withCheckedContinuation { continuation in
+    ) async throws -> [VideoVersion] {
+        try await withCheckedThrowingContinuation { continuation in
             VideoVersionBridge.shared.find(
                 videoId: videoId, title: track.title, artist: track.artist,
                 durationText: track.durationText ?? (track.seconds > 0 ? QueueEntry.formatDuration(track.seconds) : nil),
                 callback: VideoVersionAdapter { json, message in
-                    if let message {
-                        PlaybackDebugLog.shared.record("video: music-video search failed: \(message)", about: videoId)
+                    guard let json else {
+                        continuation.resume(throwing: VideoSideError(message: message ?? "Video search failed"))
+                        return
                     }
-                    let found = json.flatMap { try? JSONDecoder().decode([VideoVersion].self, from: Data($0.utf8)) } ?? []
-                    continuation.resume(returning: found)
+                    continuation.resume(with: Result {
+                        try JSONDecoder().decode([VideoVersion].self, from: Data(json.utf8))
+                    })
                 }
             )
         }

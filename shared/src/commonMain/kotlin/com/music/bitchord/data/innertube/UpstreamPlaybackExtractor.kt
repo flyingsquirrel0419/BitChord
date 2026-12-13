@@ -209,27 +209,16 @@ internal object UpstreamPlaybackExtractor {
     suspend fun videoSide(videoId: String): VideoSide? {
         val session = current()
         val visitor = Innertube.ensureVisitorData()
-        val response = try {
-            session.innerTube.player(VIDEO_CLIENT, videoId, requestVisitorData = visitor)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            DebugLog.d("$videoId: video side request refused: ${e.message}")
-            return null
-        }
+        // A failed request must reach the video UI. A successful response
+        // with no compatible moving picture can still return null below.
+        val response = session.innerTube.player(VIDEO_CLIENT, videoId, requestVisitorData = visitor)
         Innertube.checkSession(session.generation)
-        val root = try {
-            Json.parseToJsonElement(response.bodyAsText()).jsonObject
-        } catch (e: Throwable) {
-            DebugLog.d("$videoId: video side response was not JSON: ${e.message}")
-            return null
-        }
+        check(response.status.value in 200..299) { "Video lookup HTTP ${response.status.value}" }
+        val root = Json.parseToJsonElement(response.bodyAsText()).jsonObject
         val status = root["playabilityStatus"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull
-        if (status != null && status != "OK") {
-            DebugLog.d("$videoId: video side playability $status")
-            return null
-        }
-        val formats = root["streamingData"]?.jsonObject?.get("adaptiveFormats")?.jsonArray ?: return null
+        check(status == null || status == "OK") { "Video playability $status" }
+        val formats = root["streamingData"]?.jsonObject?.get("adaptiveFormats")?.jsonArray
+            ?: error("Missing video formats")
         val musicVideoType = root["videoDetails"]?.jsonObject?.get("musicVideoType")?.jsonPrimitive?.contentOrNull
         val heights = mutableSetOf<Int>()
         var best: VideoSide? = null
