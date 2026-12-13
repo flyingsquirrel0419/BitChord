@@ -1,0 +1,36 @@
+import Foundation
+
+/// Row indices keep translated text in step with the original lyric's clock.
+/// Prepare once per document, including when local alignment replaces the timings.
+struct LyricPreview {
+    private var entries: [(start: Int64, row: Int?)] = []
+
+    init() {}
+
+    init(starts: [Int64], texts: [String]) {
+        for (index, (start, raw)) in zip(starts, texts).enumerated() {
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !Self.isHeading(text) else { continue }
+            // An instrumental gap clears the strip. A heading leaves the last
+            // sung line in place until the next lyric starts.
+            entries.append((start, text.isEmpty ? nil : index))
+        }
+    }
+
+    func row(at position: Double, offsetMs: Int32) -> Int? {
+        let ms = max(0, Int64(position * 1000) - Int64(offsetMs))
+        return entries.last(where: { $0.start <= ms })?.row
+    }
+
+    // Keep bracketed vocals such as [oh oh oh] and inline lyrics.
+    private static func isHeading(_ text: String) -> Bool {
+        guard text.first == "[", text.last == "]" else { return false }
+        return text.range(
+            of: #"^\[\s*(?:intro|outro|verse|(?:pre|post)[ -]?chorus|chorus|"#
+                + #"refrain|bridge|hook|interlude|instrumental|breakdown|break|"#
+                + #"벌스|버스|코러스|쵸러스|코러쓰|후렴구?|프리코러스|브[리릿]지|인트로|아웃트로|간주)"#
+                + #"(?:\s*\d+)?(?:\s*[:：][^\]\n]+)?\s*\]$"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil
+    }
+}
