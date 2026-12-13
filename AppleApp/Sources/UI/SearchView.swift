@@ -380,7 +380,7 @@ struct SearchView: View {
     @State private var addonHistory: [String] = AddonSearchHistory.load()
     /// How many addons are enabled, so the Addons tab can say "no addons yet"
     /// before a query has to fail to prove it.
-    @State private var addonCount = 0
+    @State private var addonCount = -1
     /// The Library source's catalogue: the signed-in library's songs and its
     /// albums / artists / playlists shelves, loaded once the source is picked.
     /// The device's scanned songs come straight from `LocalLibrary`.
@@ -828,7 +828,11 @@ struct SearchView: View {
     /// screen stayed up — Settings is a separate window on the Mac, so a tab
     /// left open would otherwise keep saying "No addons yet" after one was added.
     private func refreshAddonCount() {
-        addonCount = Int(SourceResolverBridge.shared.addonCount())
+        let count = Int(SourceResolverBridge.shared.addonCount())
+        if searchSource == .addons && count != addonCount {
+            PlaybackDebugLog.shared.record("addon tab searchable sources=\(count)")
+        }
+        addonCount = count
     }
 
     private var youtubeResultsColumn: some View {
@@ -1148,8 +1152,8 @@ struct SearchView: View {
                     // is one screen away.
                     EmptyStateView(
                         icon: Image(.bchSearch),
-                        title: "No addons yet",
-                        subtitle: "Add an addon in Settings ▸ Sources to search it here.",
+                        title: "No searchable sources",
+                        subtitle: "Enable JioSaavn or an addon in Settings ▸ Sources.",
                         buttonTitle: "Open Sources"
                     ) {
                         #if os(macOS)
@@ -1904,7 +1908,7 @@ struct SearchView: View {
             do {
                 let page = try await InnertubeSearch.shared.searchPage(term, scope: wanted.rawValue)
                 var found = page.hits
-                if PlatformSettings.shared.getBoolean(key: "jiosaavn_enabled", default: true), wanted == .songs {
+                if wanted == .songs, SourceResolverBridge.shared.saavnEnabled() {
                     let extra = await JioSaavn.search(term)
                     found.insert(contentsOf: extra, at: 0)
                 }
@@ -1934,6 +1938,7 @@ struct SearchView: View {
     private func performAddonSearch(_ term: String) async {
         searchTask?.cancel()
         cancelSuggestions()
+        refreshAddonCount()
         searchingAddons = true
         attempted = true
         addonError = nil
@@ -1952,7 +1957,7 @@ struct SearchView: View {
                 addonHits = found
             } catch {
                 guard !Task.isCancelled else { return }
-                addonError = "Couldn't reach your sources. \(error.localizedDescription)"
+                addonError = error.localizedDescription
                 addonHits = []
             }
             searchingAddons = false

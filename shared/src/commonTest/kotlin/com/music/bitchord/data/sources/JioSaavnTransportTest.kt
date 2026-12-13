@@ -4,6 +4,16 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.*
 
 class JioSaavnTransportTest {
+    @Test fun longCoversDoNotDisplaceTheFirstSearchHit() = runTest {
+        val source = JioSaavnSource(SourceConfig(kind = SourceKind.JIOSAAVN)) { _, _ ->
+            """{"results":[
+                {"id":"a","title":"Original","more_info":{"duration":"180"}},
+                {"id":"b","title":"Long Cover","more_info":{"duration":"400"}}
+            ]}"""
+        }
+        assertEquals("Original", source.search("Original", 1, false, null).single().title)
+    }
+
     @Test fun catalogueAndMediaUseProviderProtocol() = runTest {
         val calls = mutableListOf<String>()
         val song = """{"id":"fixture","title":"Example","image":"https://example.test/150x150.jpg","explicit_content":"1","more_info":{"album":"Album","duration":"180","encrypted_media_url":"opaque","artistMap":{"primary_artists":[{"name":"Artist"}]}}}"""

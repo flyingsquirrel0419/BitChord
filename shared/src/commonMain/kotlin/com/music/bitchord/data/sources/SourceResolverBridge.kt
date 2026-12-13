@@ -71,6 +71,27 @@ object SourceResolverBridge {
         return SourceResolver.worthSwapping(candidate, playing)
     }
 
+    fun saavnEnabled(): Boolean = runCatching {
+        SourceRegistry.active().any { it.kind == SourceKind.JIOSAAVN }
+    }.getOrDefault(false)
+
+    // Recheck the active connection and source order after an asynchronous lookup.
+    private fun preferredKind(configId: String): SourceKind? {
+        val active = runCatching { SourceRegistry.activeForPlayback() }.getOrNull() ?: return null
+        val youtube = active.indexOfFirst { it.kind == SourceKind.YOUTUBE }
+        val index = active.indexOfFirst { it.configId == configId }
+        return if (index in 0 until youtube) active[index].kind else null
+    }
+
+    fun isPreferredSource(configId: String): Boolean = preferredKind(configId) != null
+
+    fun worthSwappingFrom(candidateJson: String, playingJson: String?, configId: String?): Boolean {
+        if (configId == null) return worthSwapping(candidateJson, playingJson)
+        val kind = preferredKind(configId) ?: return false
+        val candidate = readFormat(candidateJson) ?: return false
+        return SourceResolver.worthSwapping(candidate, playingJson?.let(::readFormat), kind)
+    }
+
     /** Whether two runtimes are close enough to be the same recording. */
     fun sameRecordingAs(candidateSec: Int?, playingSec: Int?): Boolean =
         SourceResolver.sameRecordingAs(candidateSec, playingSec)
@@ -385,12 +406,8 @@ object SourceResolverBridge {
     fun rankOf(kind: String): Int =
         SourceKind.entries.firstOrNull { it.name == kind }?.rank ?: Int.MAX_VALUE
 
-    /**
-     * How many addons are enabled. Counted the same way [SourceBridge.searchAddons]
-     * asks them — `AddonSource` only — so a tab that says "no addons yet" and a
-     * search that finds none can never disagree.
-     */
-    fun addonCount(): Int = runCatching { SourceRegistry.active().count { it is AddonSource } }.getOrDefault(0)
+    /** Share the Addons tab's eligibility rule with SourceBridge.searchAddons. */
+    fun addonCount(): Int = runCatching { SourceRegistry.active().addonCatalogues().size }.getOrDefault(0)
 
     fun setEnabled(configId: String, enabled: Boolean, callback: ActionCallback) {
         sourceAction(callback) { SourceRegistry.setEnabled(configId, enabled) }

@@ -315,7 +315,7 @@ object SourceResolver {
             allowLossless = PlaybackCodecCapabilities.allowLosslessSources,
         ) { candidate, stream ->
             (PlaybackCodecCapabilities.allowLosslessSources || stream.format.isLossless != true) &&
-                worthSwapping(stream.format, playing).also { worth ->
+                worthSwapping(stream.format, playing, candidate.kind).also { worth ->
                 // Named rather than skipped silently. This is the one refusal in the
                 // upgrade path that discards a stream already found, matched and
                 // length-checked, and a silent skip reads in the log exactly like a
@@ -512,7 +512,11 @@ object SourceResolver {
      * Lossless-to-lossless changes must improve decoded precision without
      * reducing the other known format dimension.
      */
-    internal fun worthSwapping(candidate: StreamFormat, playing: StreamFormat?): Boolean {
+    internal fun worthSwapping(
+        candidate: StreamFormat,
+        playing: StreamFormat?,
+        preferredSource: SourceKind? = null,
+    ): Boolean {
         // Never away from an immersive mix. A FLAC is a better *copy* and a worse
         // *mix* once Atmos is what the listener chose, and cutting one in over the
         // other mid-song is a downgrade dressed as an upgrade.
@@ -520,6 +524,13 @@ object SourceResolver {
         if (candidate.isDolbyAtmos) return playing?.isDolbyAtmos != true
         if (candidate.isLossless == true) return playing?.isLossless != true || isBetter(candidate, playing)
         val baseline = playing ?: return false
+        // An opted-in Saavn source ranks above the YouTube fallback. Honor
+        // that preference for its top AAC tier even if Opus started first.
+        // Keep general cross-codec ranking unchanged. The host still checks
+        // the decoded recording before replacing the current or queued file.
+        if (preferredSource == SourceKind.JIOSAAVN && candidate.isTopSaavnTier &&
+            baseline.codecFamily == "opus" && (baseline.kbps ?: 0) in 1..192
+        ) return true
         if (baseline.isLossless == true || candidate.codecFamily == null || candidate.codecFamily != baseline.codecFamily) return false
         val gain = (candidate.kbps ?: return false) - (baseline.kbps ?: return false)
         return gain >= UPGRADE_MIN_GAIN_KBPS
@@ -685,7 +696,10 @@ object SourceResolver {
                     request = request,
                 )
             }
-            SourceResolutionReport.recordTiming("search", searchStarted.elapsedNow().inWholeMilliseconds)
+            SourceResolutionReport.recordTiming(
+                if (source.kind == SourceKind.JIOSAAVN) "saavn_search" else "search",
+                searchStarted.elapsedNow().inWholeMilliseconds,
+            )
             if (candidates == null) return null
             var matches = TrackMatcher.ranked(candidates, target)
             if (requireSharedArtist) {
@@ -779,7 +793,10 @@ object SourceResolver {
             val trackId = SourceRegistry.parseTrackKey(match.videoId)?.second ?: match.videoId
             val openStarted = kotlin.time.TimeSource.Monotonic.markNow()
             val opened = attempt(source) { source.stream(trackId, request) }
-            SourceResolutionReport.recordTiming("stream_open", openStarted.elapsedNow().inWholeMilliseconds)
+            SourceResolutionReport.recordTiming(
+                if (source.kind == SourceKind.JIOSAAVN) "saavn_open" else "stream_open",
+                openStarted.elapsedNow().inWholeMilliseconds,
+            )
             if (opened == null) continue
             // The row this URL came from knows how long the recording is; the URL
             // itself doesn't. Carried along so a caller swapping this into a track
@@ -802,6 +819,11 @@ object SourceResolver {
                 return stream
             }
             SourceResolutionReport.record("provider_lossy")
+            // A second Saavn match cannot produce lossless. Return the verified
+            // top tier promptly while other sources continue their own searches.
+            if (source.kind == SourceKind.JIOSAAVN && served.isTopSaavnTier) {
+                return stream.copy(belowRequest = true)
+            }
             DebugLog.d(
                 "${source.displayName} offered ${served.summary} for '${match.title}'; looking further",
             )
@@ -962,6 +984,10 @@ object SourceResolver {
      * would start firing on differences no one can hear.
      */
     private const val UPGRADE_MIN_GAIN_KBPS = 96
+
+    // Allow a small margin for the decoder's estimate of nominal 320 kbps AAC.
+    private val StreamFormat.isTopSaavnTier: Boolean
+        get() = codecFamily == "aac" && (kbps ?: 0) >= 300
 
     /** What a row says when it is offering the bit-exact copy. */
     private const val LOSSLESS_QUALITY = "LOSSLESS"

@@ -571,10 +571,10 @@ private struct SourceRow: View {
             Text("Off · not checked or used for playback")
         } else if !config.isComplete {
             Text("Tap to finish setting up")
-        } else if config.kind == "JIOSAAVN" {
-            Text("May match the wrong version of a song. Enable at your own risk.")
         } else if skippedByQuality {
             Text("Not used on \(onMetered ? "mobile data" : "Wi-Fi") · quality is set to \(ceiling)")
+        } else if config.kind == "JIOSAAVN" {
+            Text("May match the wrong version of a song. Enable at your own risk.")
         } else if probing {
             Text("Checking…").foregroundStyle(.secondary)
         } else if let health {

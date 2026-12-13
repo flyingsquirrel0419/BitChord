@@ -89,16 +89,21 @@ extension PlaybackController {
         let prefs = ResolvePrefs.current()
         // A selected lossless source remains useful on Bluetooth; the output
         // encoding is reported separately from the source format.
+        let floor = cachedFloor(codec: codec.isEmpty ? nil : codec, kbps: kbps)
         if let shelved = QualityUpgrade.shelvedFor(mediaId) {
+            guard shelved.stillEligible else {
+                retryChangedSource(entry, playing: floor)
+                return
+            }
             debugLog.record("re-offering the upgrade already proved", about: mediaId)
             QualityUpgrade.onRaceStart(mediaId)
             racingLossless = true
-            startUpgradeJob(entry: entry, prefs: prefs, shelved: shelved)
+            startUpgradeJob(entry: entry, prefs: prefs, shelved: shelved, floor: floor)
             return
         }
         if !QualityUpgrade.isPending(mediaId) {
             if resolvedOrigin[mediaId] == .cache {
-                let playing = cachedFloor(kbps: kbps)
+                let playing = floor
                 let adopted = QualityUpgrade.adoptUnresolved(
                     mediaId: mediaId,
                     target: QualityUpgrade.Target(
@@ -128,18 +133,28 @@ extension PlaybackController {
         if QualityUpgrade.isPending(mediaId) {
             debugLog.record("looking again for a better copy", about: mediaId)
         }
-        startUpgradeJob(entry: entry, prefs: prefs, shelved: nil)
+        startUpgradeJob(entry: entry, prefs: prefs, shelved: nil, floor: floor)
     }
 
-    private func cachedFloor(kbps: UInt32) -> QualityUpgrade.Format? {
-        let codec = nerd?.codec
+    private func cachedFloor(codec: String?, kbps: UInt32) -> QualityUpgrade.Format? {
         guard kbps > 0 || codec != nil else { return nil }
         return QualityUpgrade.Format(codec: codec, kbps: kbps > 0 ? Int(kbps) : nil,
             lossless: QualityUpgrade.Format.isLosslessCodec(codec))
     }
 
+    private func retryChangedSource(_ entry: QueueEntry, playing: QualityUpgrade.Format?) {
+        let prefs = ResolvePrefs.current()
+        let target = QualityUpgrade.Target(title: entry.title, artist: entry.artist,
+            durationSec: entry.durationSeconds > 0 ? Int(entry.durationSeconds.rounded()) : nil)
+        guard QualityUpgrade.renewLookup(entry.id, target: target, playing: playing,
+                                         canSubstitute: prefs.canSubstitute) else { return }
+        debugLog.record("preferred source changed, checking remaining sources once", about: entry.id)
+        startUpgradeJob(entry: entry, prefs: prefs, shelved: nil, floor: playing, allowRetry: false)
+    }
+
     private func startUpgradeJob(
-        entry: QueueEntry, prefs: ResolvePrefs, shelved: QualityUpgrade.Candidate?
+        entry: QueueEntry, prefs: ResolvePrefs, shelved: QualityUpgrade.Candidate?,
+        floor: QualityUpgrade.Format?, allowRetry: Bool = true
     ) {
         let mediaId = entry.id
         upgradeFor = mediaId
@@ -149,6 +164,12 @@ extension PlaybackController {
         let targetDuration = seconds > 0 ? Int(seconds.rounded()) : nil
         let job = UUID()
         upgradeJobID = job
+        let retry: @MainActor @Sendable (UInt64) -> Void = { [weak self] generation in
+            guard allowRetry, !Task.isCancelled, let self, self.upgradeJobID == job,
+                  self.playGeneration == generation, self.current?.id == mediaId || self.nextEntry?.id == mediaId,
+                  !OriginalVersion.shared.isPinned(videoId: mediaId) else { return }
+            self.retryChangedSource(entry, playing: floor)
+        }
         racingLossless = true
         let eng = engine
         let log = debugLog
@@ -163,9 +184,10 @@ extension PlaybackController {
                 better = await QualityUpgrade.lookAgain(
                     mediaId: mediaId,
                     playingDurationSec: targetDuration,
-                    search: {
+                    search: { pendingFormat in
                         let playing = await MainActor.run { [weak self] () -> QualityUpgrade.Format? in
-                            guard let self, self.current?.id == mediaId else { return nil }
+                            // A queued track has no live decoder stats yet.
+                            guard let self, self.current?.id == mediaId else { return pendingFormat }
                             let kbps = self.nerd?.kbps ?? 0
                             let codec = self.nerd?.codec
                             return QualityUpgrade.Format(codec: codec, kbps: kbps > 0 ? Int(kbps) : nil,
@@ -180,7 +202,7 @@ extension PlaybackController {
                         let format = hit.format
                         let allowsLosslessSources = await MainActor.run { PlaybackCodecCapabilities.shared.allowLosslessSources }
                         if format.lossless && !allowsLosslessSources { return nil }
-                        guard QualityUpgrade.worthSwapping(format, playing: playing) else {
+                        guard QualityUpgrade.worthSwapping(format, playing: playing, configId: hit.sourceConfigId) else {
                             return nil
                         }
                         if let dur, !QualityUpgrade.sameRecordingAs(hit.durationSec, dur),
@@ -198,6 +220,9 @@ extension PlaybackController {
                     if self.upgradeJobID == job {
                         self.upgradeFor = nil
                         self.qualityUpgradeTask = nil
+                    } else if self.upgradeFor == mediaId {
+                        // The replacement search now owns this track's racing flag.
+                        return
                     }
                     QualityUpgrade.onRaceEnd(mediaId)
                     if self.current?.id == mediaId {
@@ -230,16 +255,20 @@ extension PlaybackController {
             }
             let allowsLosslessSources = await MainActor.run { PlaybackCodecCapabilities.shared.allowLosslessSources }
             guard !better.format.lossless || allowsLosslessSources else { return }
+            guard better.stillEligible else {
+                await retry(generation)
+                return
+            }
             switch moment {
             case "current":
                 await self?.performSwap(
                     mediaId: mediaId, stream: better, entry: entry,
-                    generation: generation, engine: eng, log: log
+                    generation: generation, engine: eng, log: log, retry: retry
                 )
             case "next":
                 await self?.installUpgradedIncoming(
                     mediaId: mediaId, stream: better, entry: entry,
-                    generation: generation, engine: eng, log: log
+                    generation: generation, engine: eng, log: log, retry: retry
                 )
             default:
                 QualityUpgrade.shelve(mediaId, stream: better)
@@ -254,7 +283,8 @@ extension PlaybackController {
         entry: QueueEntry,
         generation: UInt64,
         engine: PlayerEngine,
-        log: PlaybackDebugLog
+        log: PlaybackDebugLog,
+        retry: @escaping @MainActor @Sendable (UInt64) -> Void
     ) async {
         let path: String?
         if stream.url.hasPrefix("/") || stream.url.hasPrefix("file:") {
@@ -310,7 +340,7 @@ extension PlaybackController {
                 local.url = path
                 await performSwap(
                     mediaId: mediaId, stream: local, entry: entry,
-                    generation: promotedGeneration, engine: engine, log: log
+                    generation: promotedGeneration, engine: engine, log: log, retry: retry
                 )
             } else {
                 var local = stream
@@ -365,6 +395,10 @@ extension PlaybackController {
         }
         guard let plan, !Task.isCancelled else { return }
         let target = await MainActor.run { () -> (PlaybackLoadSubmissionGate, UInt64)? in
+            guard stream.stillEligible else {
+                retry(generation)
+                return nil
+            }
             guard self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
                   self.playGeneration == generation, self.nextEntry?.id == mediaId,
                   self.loadedSourcePath == outgoing else { return nil }
@@ -403,6 +437,9 @@ extension PlaybackController {
                   self.queueNextRevision == revision, self.loadedSourcePath == outgoing else { return }
             self.adoptAutomixPlan(plan)
             self.resolvedOrigin[mediaId] = .substitute
+            self.resolvedProviderName[mediaId] = stream.sourceConfigId.flatMap {
+                SourceResolverBridge.shared.sourceName(configId: $0)
+            }
         }
         QualityUpgrade.unshelve(mediaId)
         log.record("upgrade joined the blend as \(stream.format.summary)", about: mediaId)
@@ -414,7 +451,8 @@ extension PlaybackController {
         entry: QueueEntry,
         generation: UInt64,
         engine: PlayerEngine,
-        log: PlaybackDebugLog
+        log: PlaybackDebugLog,
+        retry: @escaping @MainActor @Sendable (UInt64) -> Void
     ) async {
         let snapshot = await MainActor.run { () -> (Double, Double, Bool, Double)? in
             guard self.playGeneration == generation, self.current?.id == mediaId,
@@ -538,6 +576,10 @@ extension PlaybackController {
             // where the samples it is about to replace actually are.
             let gate = await MainActor.run { self.loadSubmissionGate }
             try Task.checkCancellation()
+            guard stream.stillEligible else {
+                await retry(generation)
+                return
+            }
             guard let info = try gate.performIfCurrent(generation: generation, {
                 try engine.swapSourceIfCurrent(
                     request: LoadRequest(

@@ -11,16 +11,20 @@ final class SourceSearch: Sendable {
     static let shared = SourceSearch()
 
     func addons(_ query: String) async throws -> [SearchHitDTO] {
-        try await withCheckedThrowingContinuation { continuation in
+        PlaybackDebugLog.shared.record("addon search started")
+        return try await withCheckedThrowingContinuation { continuation in
             SourceBridge.shared.searchAddons(
                 query: query,
-                callback: AddonRowsAdapter { json, message in
+                callback: AddonRowsAdapter { json, message, diagnostic in
+                    PlaybackDebugLog.shared.record("addon search " + diagnostic)
                     if let json {
                         do {
                             let hits = try JSONDecoder()
                                 .decode([SearchHitDTO].self, from: Data(json.utf8))
+                            PlaybackDebugLog.shared.record("addon search decoded rows=\(hits.count)")
                             continuation.resume(returning: hits)
                         } catch {
+                            PlaybackDebugLog.shared.record("addon search decode failed")
                             continuation.resume(throwing: error)
                         }
                     } else {
@@ -58,9 +62,9 @@ final class SourceSearch: Sendable {
 }
 
 private final class AddonRowsAdapter: SourceBridgeRowCallback {
-    private let onResult: (String?, String?) -> Void
-    init(onResult: @escaping (String?, String?) -> Void) { self.onResult = onResult }
-    func onResult(json: String?, message: String?) { onResult(json, message) }
+    private let onResult: (String?, String?, String) -> Void
+    init(onResult: @escaping (String?, String?, String) -> Void) { self.onResult = onResult }
+    func onResult(json: String?, message: String?, diagnostic: String) { onResult(json, message, diagnostic) }
 }
 
 private final class AddonStreamAdapter: SourceResolverBridgeStreamCallback {

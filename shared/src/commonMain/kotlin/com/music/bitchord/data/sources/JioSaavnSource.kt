@@ -3,6 +3,7 @@ package com.music.bitchord.data.sources
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.http.Http
 import com.music.bitchord.data.model.Song
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -70,13 +71,15 @@ class JioSaavnSource internal constructor(
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
         val rows = runCatching { searchRows(trimmed, limit.coerceAtLeast(MIN_FETCH)) }
-            .onFailure { DebugLog.w("JioSaavn search failed: ${it.message}") }
+            .onFailure {
+                if (it is CancellationException) throw it
+                SourceResolutionReport.record("source_error")
+            }
             .getOrNull() ?: return emptyList()
         return rows
-            .sortedWith(
-                compareByDescending<JioSaavnRow> { it.explicit }
-                    .thenByDescending { it.durationSec ?: 0 }
-            )
+            // Preserve catalogue relevance within each group. Sorting by length
+            // could discard the exact match before TrackMatcher saw it.
+            .sortedByDescending { it.explicit }
             .take(limit)
             .map { it.toSong(config.id) }
     }
@@ -139,16 +142,18 @@ class JioSaavnSource internal constructor(
      *
      * Two shapes, because the API answers with one or the other depending on
      * whether a query matched anything: a `{results: [...]}` object, or a bare
-     * array. A shape this has never seen reads as empty rather than throwing — a
-     * catalogue changing its envelope is not a reason for a track to fail to play.
+     * array. Unknown envelopes count as failed lookups so the UI can distinguish
+     * a provider error from a successful search with zero matches.
      */
     private fun parseSongs(root: JsonElement): List<JioSaavnRow> {
         val elements = when (root) {
             is JsonArray -> root
-            is JsonObject -> (root["results"] as? JsonArray) ?: (root["data"] as? JsonArray) ?: emptyList()
-            else -> emptyList()
+            is JsonObject -> (root["results"] as? JsonArray) ?: (root["data"] as? JsonArray) ?: error("Unknown catalogue response")
+            else -> error("Unknown catalogue response")
         }
-        return elements.mapNotNull { (it as? JsonObject)?.toRow() }
+        val rows = elements.mapNotNull { (it as? JsonObject)?.toRow() }
+        check(elements.isEmpty() || rows.isNotEmpty()) { "Invalid catalogue rows" }
+        return rows
     }
 
     private fun JsonObject.toRow(): JioSaavnRow? {
