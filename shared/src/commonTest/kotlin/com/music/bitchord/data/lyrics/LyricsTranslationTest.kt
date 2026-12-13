@@ -16,6 +16,14 @@ import kotlin.test.assertTrue
  */
 class LyricsTranslationTest {
 
+    @Test fun verseKeepsTimeSlotsAndRejectsCollapsedLines() {
+        val source = listOf("Stay", "until dawn")
+        fun split(json: String) = LyricsTranslation.verseParts(Json.parseToJsonElement(json).jsonArray, source)
+        assertEquals(listOf("곁에 있어 줘", "동이 틀 때까지"), split("""[["곁에 있어 줘\n동이 틀 때까지","Stay\nuntil dawn"]]"""))
+        assertEquals(null, split("""[["동이 틀 때까지 곁에 있어 줘","Stay\nuntil dawn"]]"""))
+        assertEquals(null, split("""[["다른\n노래","Other\nwords"]]"""))
+    }
+
     private fun line(text: String, words: Int = 0) = LyricLineDto(
         timeMs = 0,
         text = text,

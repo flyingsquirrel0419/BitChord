@@ -24,8 +24,8 @@ import kotlinx.serialization.json.jsonPrimitive
  * ## What the batching is protecting
  *
  * A lyric is a list of short strings, and sending them one at a time would be
- * forty requests a song. Instead they are packed into one payload with a private
- * -use marker between each, and the markers are what the answers are split on.
+ * forty requests a song. The first pass keeps natural line breaks. The fallback adds a private
+ * use marker between each, and the markers are what the answers are split on.
  *
  * The markers are private-use code points rather than something visible like
  * `[3]` because the payload is translated on the way through, and a visible
@@ -79,7 +79,7 @@ object LyricsTranslation {
      * otherwise a song that once came back untranslated would never take the
      * repaired path after the app is updated.
      */
-    private const val CACHE_VERSION = 4
+    private const val CACHE_VERSION = 5
 
     private const val MAX_BATCH_CHARS = 3_500
     private const val MAX_PARALLEL_REQUESTS = 2
@@ -121,7 +121,9 @@ object LyricsTranslation {
         val target = targetLanguageTag.trim()
         if (target.isBlank() || lines.isEmpty()) return Result.Unavailable
 
-        val slots = flatten(lines)
+        // Keep the lead vocal together. Backing responses and labels between
+        // two halves of a sentence otherwise change the apparent speaker.
+        val slots = flatten(lines).filterNot { it.sectionHeader }.sortedBy { it.background }
         if (slots.isEmpty()) return Result.Unavailable
         val cacheKey = cacheKey(trackId, target, slots)
         val cached = TranslationCache.get(cacheKey)
@@ -137,12 +139,12 @@ object LyricsTranslation {
             }
         }
 
-        val batches = batches(slots)
+        val batches = batches(slots.filterNot { it.background }) + batches(slots.filter { it.background })
         val answers = coroutineScope {
             // Two short requests at a time keeps a long lyric fast without
             // competing with playback for every connection in the pool.
             batches.chunked(MAX_PARALLEL_REQUESTS).flatMap { group ->
-                group.map { batch -> async { requestBatch(batch, target) } }.awaitAll()
+                group.map { batch -> async { requestVerse(batch, target) } }.awaitAll()
             }
         }
         if (answers.any { it == null }) return Result.Unavailable
@@ -332,7 +334,7 @@ object LyricsTranslation {
     }
 
     private val SECTION_HEADER =
-        Regex("""(?i)\s*(?:verse|chorus|intro|outro|bridge|hook|refrain|prechorus|pre-chorus|interlude|instrumental|breakdown|drop|tag)\b.*""")
+        Regex("""(?i)\s*(?:벌스|코러스|후렴|쵸러스|verse|chorus|intro|outro|bridge|hook|refrain|prechorus|pre-chorus|interlude|instrumental|breakdown|drop|tag)\b.*""")
 
     // ---- Batching ----------------------------------------------------------
 
@@ -377,10 +379,36 @@ object LyricsTranslation {
 
     // ---- Requests ----------------------------------------------------------
 
+    // Preserve stanza breaks but never send numbered delimiters on the first pass.
+    // If a translation merges lines, retry the marked batch to protect the timing.
+    private suspend fun requestVerse(batch: Batch, target: String): BatchAnswer? {
+        if (batch.slots.size == 1) return requestBatch(batch, target)
+        val verse = buildString {
+            batch.slots.forEachIndexed { i, slot ->
+                if (i > 0) {
+                    append('\n')
+                    if (slot.lineIndex > batch.slots[i - 1].lineIndex + 1) append('\n')
+                }
+                append(slot.text.trim())
+            }
+        }
+        return requestBatch(batch.copy(payload = verse), target, plain = true)
+            ?: requestBatch(batch, target)
+    }
+
+    internal fun verseParts(segments: List<JsonElement>, lines: List<String>): List<String>? {
+        fun rows(column: Int) = segments.joinToString("") {
+            it.jsonArray.getOrNull(column)?.jsonPrimitive?.contentOrNull.orEmpty()
+        }.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (rows(1) != lines.map { it.trim() }) return null
+        return rows(0).takeIf { it.size == lines.size }
+    }
+
     private suspend fun requestBatch(
         batch: Batch,
         target: String,
         sourceLanguage: String = "auto",
+        plain: Boolean = false,
     ): BatchAnswer? {
         val body = postForm(ENDPOINT, mapOf(
             "client" to "dict-chrome-ex",
@@ -391,7 +419,11 @@ object LyricsTranslation {
         )) ?: return null
         return runCatching {
             val root = json.parseToJsonElement(body).jsonArray
-            val parts = translatedParts(root[0].jsonArray, batch.slots.size) ?: return null
+            val parts = if (plain) {
+                verseParts(root[0].jsonArray, batch.slots.map { it.text })
+            } else {
+                translatedParts(root[0].jsonArray, batch.slots.size)
+            } ?: return null
             val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
             BatchAnswer(parts, source, batch.payload.length)
         }.getOrNull()
@@ -640,7 +672,7 @@ object LyricsTranslation {
      * second question.
      */
     private fun cacheKey(trackId: String, target: String, slots: List<TextSlot>): String {
-        val fingerprint = slots.joinToString("\u0000") { "${it.background}:${it.text}" }
+        val fingerprint = slots.joinToString("\u0000") { "${it.lineIndex}:${it.background}:${it.text}" }
         return "$CACHE_VERSION|$trackId|$target|${fingerprint.length}|${fingerprint.hashCode()}"
     }
 }
