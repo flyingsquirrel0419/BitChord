@@ -19,6 +19,15 @@ import Foundation
 /// window is wider than it is tall, plus a floor below which the columns stop
 /// working.
 enum PlayerLayout {
+    enum ArtworkSwipe { case queue, main, dismiss }
+
+    static func artworkSwipe(_ delta: CGSize, onMain: Bool, phone: Bool) -> ArtworkSwipe? {
+        guard abs(delta.height) > abs(delta.width) else { return nil }
+        if !onMain { return delta.height > 60 ? .main : nil }
+        if delta.height < -60 { return .queue }
+        return phone && delta.height > 100 ? .dismiss : nil
+    }
+
     /// Tall non-Spotify clips fit within the player, aligned at its top.
     static func containedCanvasSize(bounds: CGSize, aspect: CGFloat) -> CGSize {
         guard bounds.width > 0, bounds.height > 0, aspect > 0, aspect.isFinite else { return .zero }
