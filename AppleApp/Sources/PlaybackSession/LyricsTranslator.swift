@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import BitChordShared
 
 /// Translation and romanisation of the lyric on screen.
@@ -63,17 +64,71 @@ final class LyricsTranslator {
     private(set) var outcome: Outcome = .idle
     private(set) var translatedLines: [LyricLineDto]?
 
-    /**
-     * Which side each line of the *original* was sung from, index for index.
-     *
-     * Held here rather than copied onto the translation, because the side is a
-     * property of the song and not of the translation — and because
-     * `LyricAlignment` is a Kotlin enum, which is not `Sendable` and so cannot be
-     * captured by the `@Sendable` completion that the translation arrives on. A
-     * plain `Bool` is, and "is this the second voice" is all the answer needs to
-     * be.
-     */
-    private var originalSides: [Bool] = []
+    private var generation = 0
+    private struct Request: Equatable {
+        let track: String
+        let language: String
+        let text: [String]
+        let backing: [String?]
+    }
+    private var automaticRequest: Request?
+
+    /// The pane can reappear or receive new timings without the words changing.
+    func translateAutomatically(trackId: String, lines: [LyricLineDto], preferred: String, locale: Locale) {
+        guard !trackId.isEmpty, !lines.isEmpty else {
+            reset()
+            return
+        }
+        loadLanguages()
+        let code = preferred.isEmpty ? locale.identifier : preferred
+        guard let target = translationTarget(code) else {
+            reset()
+            outcome = .unavailable
+            return
+        }
+        let request = Request(track: trackId, language: target.code,
+                              text: lines.map(\.text), backing: lines.map { $0.background?.text })
+        guard request != automaticRequest else { return }
+        automaticRequest = request
+        run(mode: .translate, target: target, trackId: trackId, lines: lines) { _ in }
+    }
+
+    func translationTarget(_ identifier: String) -> Language? {
+        let tag = identifier.replacingOccurrences(of: "_", with: "-").lowercased()
+        if let exact = translateLanguages.first(where: { $0.code.lowercased() == tag }) { return exact }
+        let parts = tag.split(separator: "-")
+        guard let base = parts.first else { return nil }
+        let code: String
+        switch base {
+        case "zh":
+            let traditional = parts.contains("hant") ||
+                (!parts.contains("hans") && !Set(parts).isDisjoint(with: ["tw", "hk", "mo"]))
+            code = traditional ? "zh-TW" : "zh-CN"
+        case "he": code = "iw"
+        case "fil": code = "tl"
+        case "nb", "nn": code = "no"
+        case "jv": code = "jw"
+        case "in": code = "id"
+        case "ji": code = "yi"
+        default: code = String(base)
+        }
+        return translateLanguages.first { $0.code == code }
+    }
+
+    /// Both voices stay under their source row. Skip unchanged words and gaps.
+    func subtitle(at index: Int, original: LyricLineDto) -> String? {
+        guard let translatedLines, translatedLines.indices.contains(index) else { return nil }
+        let translated = translatedLines[index]
+        var parts: [String] = []
+        for (source, result) in [(original.text, translated.text),
+                                 (original.background?.text ?? "", translated.background?.text ?? "")] {
+            let text = result.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.isEmpty && text != source.trimmingCharacters(in: .whitespacesAndNewlines) {
+                parts.append(text)
+            }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n")
+    }
 
     private var translateLanguages: [Language] = []
     private var romanizeLanguages: [Language] = []
@@ -116,10 +171,12 @@ final class LyricsTranslator {
         lines: [LyricLineDto],
         then: @escaping ([LyricLineDto]?) -> Void,
     ) {
-        originalSides = lines.map { $0.alignment == .end }
+        generation &+= 1
+        let requestGeneration = generation
+        let count = lines.count
+        translatedLines = nil
         guard !lines.isEmpty else {
             outcome = .unavailable
-            translatedLines = nil
             then(nil)
             return
         }
@@ -131,10 +188,16 @@ final class LyricsTranslator {
         outcome = .working
         let settle: @Sendable (String, String, String, Bool) -> Void = { status, body, language, cached in
             Task { @MainActor in
+                guard self.generation == requestGeneration else { return }
                 switch status {
                 case "translated":
-                    let decoded = self.decode(body)
-                    self.outcome = .done(language: language, fromCache: cached)
+                    guard let decoded = self.decode(body), decoded.count == count else {
+                        self.outcome = .unavailable
+                        then(nil)
+                        return
+                    }
+                    self.translatedLines = decoded
+                    self.outcome = .done(language: target.code, fromCache: cached)
                     then(decoded)
                 case "same":
                     // Nothing to do, and nothing wrong. The original stays.
@@ -170,6 +233,8 @@ final class LyricsTranslator {
 
     /// Back to the lyric as fetched.
     func reset() {
+        generation &+= 1
+        automaticRequest = nil
         translatedLines = nil
         outcome = .idle
     }
@@ -178,10 +243,10 @@ final class LyricsTranslator {
 
     func loadLanguages() {
         guard !loaded else { return }
-        loaded = true
         guard let data = LyricsBridge.shared.languagesJson().data(using: .utf8),
               let listing = try? JSONDecoder().decode(LanguageListing.self, from: data)
         else { return }
+        loaded = true
         translateLanguages = listing.translate
         romanizeLanguages = listing.romanize
     }
@@ -222,7 +287,8 @@ final class LyricsTranslator {
     private final class Line: Codable {
         var timeMs: Int64
         var text: String
-        var words: [Word]
+        // Kotlin omits default empty lists on line-synced lyrics and gaps.
+        var words: [Word]?
         var sungUntilMs: Int64?
         var background: Line?
 
@@ -252,7 +318,7 @@ final class LyricsTranslator {
             LyricLineDto(
                 timeMs: timeMs,
                 text: text,
-                words: words.map {
+                words: (words ?? []).map {
                     LyricWordDto(startMs: $0.startMs, endMs: $0.endMs, text: $0.text)
                 },
                 sungUntilMs: sungUntilMs.map { KotlinLong(value: $0) },

@@ -346,14 +346,8 @@ final class PlaybackController {
     /// Translation and romanisation, and the state the panel's controls read.
     let lyricsTranslator = LyricsTranslator()
 
-    /// The lyric as it should be shown: the translation when there is one.
-    ///
-    /// Kept beside `lyrics` rather than replacing it, so "Show Original" is
-    /// instant and so a track change cannot leave a translation on screen for
-    /// whatever is playing now.
-    var displayedLyrics: [LyricLineDto] {
-        lyricsTranslator.translatedLines ?? lyrics
-    }
+    /// Original rows drive timing and previews. The pane adds translations below them.
+    var displayedLyrics: [LyricLineDto] { lyrics }
 
     /// Whether a lyric was looked for and none was found, as opposed to one still
     /// being looked for.
