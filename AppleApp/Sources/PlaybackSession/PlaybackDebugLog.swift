@@ -52,10 +52,20 @@ final class PlaybackDebugLog: @unchecked Sendable {
         }
         return value
     }
+    static func compactClientReport(_ message: String) -> String {
+        guard let marker = message.range(of: "\n[clients] "), !message[marker.upperBound...].contains("\n") else { return message }
+        let items = message[marker.upperBound...].components(separatedBy: ", ")
+        var seen = Set<String>()
+        let unique = items.filter { seen.insert($0).inserted }
+        guard unique.count < items.count else { return message }
+        return String(message[..<marker.upperBound]) + unique.joined(separator: ", ") + " (\(items.count - unique.count) duplicates omitted)"
+    }
+
     func record(_ message: String, about mediaId: String? = nil) {
         let value = Self.sanitize("\(Date().ISO8601Format()) \(mediaId.map { "media=\($0) " } ?? "")\(message)")
-        lock.lock(); lines.append(value); if lines.count > capacity { lines.removeFirst(lines.count - capacity) }; lock.unlock()
-        writer.async { [self] in append(value + "\n") }
+        let compact = Self.compactClientReport(value)
+        lock.lock(); lines.append(compact); if lines.count > capacity { lines.removeFirst(lines.count - capacity) }; lock.unlock()
+        writer.async { [self] in append(compact + "\n") }
     }
     func dump() -> String { lock.lock(); defer { lock.unlock() }; return lines.joined(separator: "\n") }
     private func runFiles() -> [URL] {
