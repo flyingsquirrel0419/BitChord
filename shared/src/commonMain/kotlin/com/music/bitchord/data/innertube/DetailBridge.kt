@@ -46,8 +46,8 @@ object DetailBridge {
                     type = browseTypeOf(browseId),
                     sections = emptyList(),
                     description = description,
-                    continuation = playlistShelf?.continuation
-                        ?: InnertubeParser.continuationToken(response),
+                    continuation = if (playlistShelf != null) playlistShelf.continuation
+                        else InnertubeParser.continuationToken(response),
                     suggestedSongs = playlistShelf?.suggested.orEmpty(),
                     libraryPlaylistId = library?.playlistId,
                     librarySaved = library?.saved,
@@ -121,8 +121,8 @@ object DetailBridge {
                     subtitle = "",
                     thumbnailUrl = null,
                     songs = songs,
-                    continuation = playlistShelf?.continuation
-                        ?: InnertubeParser.continuationToken(response),
+                    continuation = if (playlistShelf != null) playlistShelf.continuation
+                        else InnertubeParser.continuationToken(response),
                     suggestedSongs = playlistShelf?.suggested.orEmpty(),
                 )
                 Innertube.checkSession(generation)
