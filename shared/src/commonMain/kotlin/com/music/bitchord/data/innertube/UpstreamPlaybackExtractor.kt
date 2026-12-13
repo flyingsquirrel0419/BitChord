@@ -9,6 +9,7 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.ExtractedStream
 import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.YouTubeClient
 import com.music.bitchord.data.DebugLog
@@ -156,8 +157,25 @@ internal object UpstreamPlaybackExtractor {
         }
     }
     suspend fun extract(videoId: String, maxKbps: Int): StreamResolver.ResolvedStream? {
-        cleanFirst(videoId, maxKbps)?.let { return it }
-        val stream = extractStream(videoId, maxKbps) ?: return null
+        val generation = Innertube.sessionGeneration
+        val clean = cleanFirst(videoId, maxKbps)
+        if (clean is CleanVisionClient.Outcome.Served) return clean.stream
+        Innertube.checkSession(generation)
+        val stream = try {
+            extractStream(videoId, maxKbps)
+        } catch (failure: StreamResolveException) {
+            Innertube.checkSession(generation)
+            if (!shouldRetryUpload(
+                    signedIn = Innertube.cookie != null,
+                    decline = (clean as? CleanVisionClient.Outcome.Declined)?.reason,
+                    failure = failure,
+                )
+            ) throw failure
+            currentCoroutineContext().ensureActive()
+            DebugLog.d("Retrying possible upload with the signed-in watch page")
+            extractStream(videoId, maxKbps, uploaded = true)
+        } ?: return null
+        Innertube.checkSession(generation)
         check(stream.sabrBootstrap == null) { "This audio engine requires a progressive stream" }
         remember(stream.audioUrl, Issued(videoId, stream.profileId, Innertube.sessionGeneration))
         DebugLog.d("$videoId: upstream ${stream.profileId} selected ${(stream.bitrate ?: 0) / 1000}kbps")
@@ -171,14 +189,15 @@ internal object UpstreamPlaybackExtractor {
      * [CleanVisionClient] before anything else, unless it already failed this
      * track at the CDN. Null hands the track to the extraction stack.
      */
-    private suspend fun cleanFirst(videoId: String, maxKbps: Int): StreamResolver.ResolvedStream? {
+    private suspend fun cleanFirst(videoId: String, maxKbps: Int): CleanVisionClient.Outcome? {
         val generation = Innertube.sessionGeneration
         if (excludedProfiles(generation, videoId).contains(CleanVisionClient.PROFILE)) return null
-        val served = CleanVisionClient.resolve(videoId, maxKbps) as? CleanVisionClient.Outcome.Served ?: return null
+        val served = CleanVisionClient.resolve(videoId, maxKbps)
+        if (served !is CleanVisionClient.Outcome.Served) return served
         Innertube.checkSession(generation)
         remember(served.stream.url, Issued(videoId, CleanVisionClient.PROFILE, generation))
         DebugLog.d("$videoId: clean visionOS selected ${served.stream.kbps}kbps")
-        return served.stream
+        return served
     }
 
     private fun excludedProfiles(generation: Long, videoId: String): Set<String> =
@@ -292,16 +311,29 @@ internal object UpstreamPlaybackExtractor {
                 url.encodedPath == "/videoplayback"
         }.getOrDefault(false)
 
-    private suspend fun extractStream(videoId: String, maxKbps: Int): ExtractedStream? {
+    private suspend fun extractStream(videoId: String, maxKbps: Int, uploaded: Boolean? = null): ExtractedStream? {
         val session = current()
         val stream = session.extractor.extract(
             videoId = videoId,
-            hints = ContentHints(wantVideo = false)
+            hints = ContentHints(wantVideo = false, isUploaded = uploaded)
                 .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
             excludedClients = excludedProfiles(session.generation, videoId) - CleanVisionClient.PROFILE,
             audioQuality = if (maxKbps <= 64) AudioQuality.LOW else AudioQuality.AUTO,
             clientPlaybackNonce = generateClientPlaybackNonce()) ?: return null
         Innertube.checkSession(session.generation)
         return stream
+    }
+}
+
+// A guest login prompt alone is ambiguous. Retry only the observed Music
+// error when extraction never reached the account's watch page.
+internal fun shouldRetryUpload(signedIn: Boolean, decline: String?, failure: StreamResolveException): Boolean {
+    if (!signedIn || decline != "playability:LOGIN_REQUIRED") return false
+    if (failure.reason != StreamResolveException.Reason.UNAVAILABLE &&
+        failure.reason != StreamResolveException.Reason.NO_PLAYABLE_STREAM
+    ) return false
+    val diagnostics = failure.diagnostics ?: return false
+    return !diagnostics.usedAuthenticatedWatchPage && diagnostics.attempts.any {
+        it.clientName == "WEB_REMIX" && it.outcome == "playability:ERROR"
     }
 }
