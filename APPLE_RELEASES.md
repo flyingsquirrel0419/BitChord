@@ -24,3 +24,16 @@ Build tools and signing setup are covered in [Build from source](docs/BUILD.md).
 The [manifest generator](scripts/prepare-ios-release.py) reads the packaged IPA and checks its identifier, version, build and revision. Check that the release points to the intended commit and contains the unsigned IPA, `release.json`, `SHA256.txt` and `INSTALL.md`. In the download directory, run `shasum -a 256 -c SHA256.txt` before signing.
 
 For a stable release, confirm that the latest release link resolves to the new tag. The [in-app updater](AppleApp/Sources/UI/UpdateChecker.swift) uses this repository’s release metadata. To test an upgrade, follow the [installation instructions](README.md#install) with the same signing identity and check that local data survives.
+
+## Sideloading sources
+
+The `publish` and `draft` modes attach [source.json](https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/source.json) for AltStore-compatible readers and [flarestore.json](https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json) for FlareStore. Both URLs follow GitHub’s latest stable release. Keep previews separate.
+
+When manually promoting a build-only artifact, run the following in a checkout with the verified IPA in `build/release`. Set `VERSION` to the marketing version and `RELEASE_DATE` to the UTC publication date (YYYY-MM-DD). Attach both generated JSON files alongside the other four files.
+
+```sh
+python3 scripts/prepare-ios-release.py --version "$VERSION" --output-dir build/release \
+  --stable-repository flyingsquirrel0419/BitChord --release-date "$RELEASE_DATE"
+```
+
+Verify that each subscription URL returns the new version and that the IPA size and SHA-256 match the version entry.

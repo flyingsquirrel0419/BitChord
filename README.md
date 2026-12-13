@@ -46,6 +46,13 @@ Search, browse, and play YouTube Music. Keep downloads, local files, and WebDAV 
 
 ## Install
 
+For stable updates, open **Sources → Add Source** in your sideloading app and paste one URL from the table. Subscribe once and keep the same signing identity when updating.
+
+| App | Source URL |
+| --- | --- |
+| AltStore Classic · SideStore | `https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/source.json` |
+| FlareStore | `https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json` |
+
 **Requires iOS or iPadOS 18 or later.** GitHub releases contain an unsigned IPA; sign it with your sideloading tool before installing. This repository independently maintains the iPhone and iPad builds.
 
 1. On the [latest release](https://github.com/flyingsquirrel0419/BitChord/releases/latest), open **Assets** and download the file ending in `-ios-unsigned.ipa`.
