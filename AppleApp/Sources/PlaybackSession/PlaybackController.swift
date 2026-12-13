@@ -162,7 +162,10 @@ final class PlaybackController {
     }
     var position: Double = 0
     var duration: Double = 0
-    var lastError: String?
+    var musicRecoveryURL: URL?
+    var lastError: String? {
+        willSet { musicRecoveryURL = nil }
+    }
     var recoveringEntryID: String?
     var recoveryNeedsFreshResolution = false
     var sourceDecisionNotes: [String: String] = [:]

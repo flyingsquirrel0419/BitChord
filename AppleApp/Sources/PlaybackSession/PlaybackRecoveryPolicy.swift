@@ -2,6 +2,20 @@ import Foundation
 
 /// One bounded retry budget per selected track; pauses and seeks reset observation.
 struct PlaybackRecoveryPolicy {
+    static func offersMusic(_ raw: String) -> Bool {
+        raw.components(separatedBy: "\n[clients]").last?.hasPrefix(" authenticatedPage recovery=openMusic ") == true
+            && raw.contains("\n[clients]")
+    }
+
+    static func musicURL(source: String) -> URL? {
+        guard source.hasPrefix("yt:") else { return nil }
+        let id = String(source.dropFirst(3))
+        guard id.utf8.count == 11, id.allSatisfy({
+            $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_")
+        }) else { return nil }
+        return URL(string: "https://music.youtube.com/watch?v=\(id)")
+    }
+
     private var trackID: String?
     private var attempts = 0
     private var lastPosition: Double?

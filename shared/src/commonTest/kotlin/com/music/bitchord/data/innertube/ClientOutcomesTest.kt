@@ -51,6 +51,25 @@ class ClientOutcomesTest {
     }
 
     @Test
+    fun onlyDefinitiveRefusalsOfferMusic() {
+        fun offer(errors: Int = 0, playable: Boolean = false, page: Boolean = true,
+                  detail: PlaybackFailureDetail = PlaybackFailureDetail.UNAVAILABLE,
+                  decline: String? = "playability:LOGIN_REQUIRED"): Boolean {
+            val error = StreamResolveException(StreamResolveException.Reason.UNAVAILABLE, "private",
+                diagnostics = StreamDiagnostics(listOf(attempt("WEB_REMIX", "playability:ERROR")),
+                    page, listOf(PlaybackFailureDetail.UNAVAILABLE, detail), errors, playable))
+            return PlayerBridge.clientOutcomes(error, decline, 10914)
+                .startsWith("\n[clients] authenticatedPage recovery=openMusic ")
+        }
+        assertEquals(true, offer())
+        assertEquals(false, offer(errors = 1))
+        assertEquals(false, offer(playable = true))
+        assertEquals(false, offer(page = false))
+        assertEquals(false, offer(detail = PlaybackFailureDetail.TEMPORARY))
+        assertEquals(false, offer(decline = null))
+    }
+
+    @Test
     fun addsNothingWithoutAttempts() {
         assertEquals("", PlayerBridge.clientOutcomes(failure(emptyList())))
         assertEquals("", PlayerBridge.clientOutcomes(IllegalStateException("network down")))

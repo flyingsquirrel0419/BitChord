@@ -1,6 +1,7 @@
 package com.music.bitchord.data.innertube
 
 import com.music.bitchord.data.DebugLog
+import com.metrolist.innertubex.extraction.PlaybackFailureDetail
 import com.metrolist.innertubex.extraction.StreamResolveException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -139,7 +140,19 @@ object PlayerBridge {
             }
         }
         if (outcomes.isEmpty() && summary.isEmpty()) return ""
-        val page = if (diagnostics?.usedAuthenticatedWatchPage == true) " authenticatedPage" else ""
+        // Keep transient and mixed failures eligible for normal recovery. This
+        // verdict applies only to this request, never to future plays of the ID.
+        val declined = failure?.reason == StreamResolveException.Reason.UNAVAILABLE &&
+            diagnostics?.usedAuthenticatedWatchPage == true &&
+            diagnostics.requestFailureCount == 0 && !diagnostics.sawPlayableResponse &&
+            diagnostics.failureDetails.toSet() == setOf(PlaybackFailureDetail.UNAVAILABLE) &&
+            cleanDeclined == "playability:LOGIN_REQUIRED" &&
+            diagnostics.attempts.any { it.clientName == "WEB_REMIX" && it.outcome == "playability:ERROR" }
+        val page = when {
+            declined -> " authenticatedPage recovery=openMusic"
+            diagnostics?.usedAuthenticatedWatchPage == true -> " authenticatedPage"
+            else -> ""
+        }
         return CLIENTS_MARKER + page + " " + (listOf(summary).filter { it.isNotEmpty() } + outcomes).joinToString()
     }
 

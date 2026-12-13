@@ -177,6 +177,11 @@ extension PlaybackController {
         }
         automaticLoadEntryId = nil
         lastError = "Couldn't play “\(entry.title)” — \(error.localizedDescription)"
+        if state == .buffering, current?.id == entry.id,
+           let failure = error as? InnertubeStreamResolver.StreamError,
+           PlaybackRecoveryPolicy.offersMusic(failure.raw) {
+            musicRecoveryURL = PlaybackRecoveryPolicy.musicURL(source: entry.source)
+        }
         // Somebody (pause, another load, sleep, interruption) owns the
         // transport now; their state stands and only the message is new.
         // Tearing the engine down here would stop whatever they started.

@@ -416,6 +416,11 @@ extension PlaybackController {
             // A bot check is the network's verdict; a new session asks again
             // from the same address and only adds to the suspicion.
             guard !rebuilt, !InnertubeStreamResolver.StreamError.isBotCheck(error) else { throw error }
+            if let streamError = error as? InnertubeStreamResolver.StreamError,
+               PlaybackRecoveryPolicy.offersMusic(streamError.raw) {
+                PlaybackDebugLog.shared.record("stream recovery skipped duplicate unavailable retry", about: videoId)
+                throw error
+            }
             rebuilt = true
             PlaybackDebugLog.shared.record(
                 "no client would serve this track (\(refusedClients.isEmpty ? "extraction failed" : refusedClients.joined(separator: ", "))); rebuilding the session and asking again",

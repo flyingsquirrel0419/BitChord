@@ -15,6 +15,7 @@ struct RootView: View {
     @Environment(PlaybackController.self) private var controller
     @Environment(AppModel.self) private var appModel
     @Environment(AuthController.self) private var auth
+    @Environment(\.openURL) private var openURL
     @Environment(ToastCenter.self) private var toast
     @State private var updateChecker = UpdateChecker.shared
     @State private var whatsNew = WhatsNewCenter.shared
@@ -275,7 +276,13 @@ struct RootView: View {
         // severity for a transient failure.
         .onChange(of: controller.lastError) { _, message in
             guard let message, !message.isEmpty else { return }
-            toast.show(message, kind: .failure)
+            let action = controller.musicRecoveryURL.map { url in
+                ToastCenter.Action(title: "Open YouTube Music") {
+                    guard controller.musicRecoveryURL == url else { return }
+                    openURL(url)
+                }
+            }
+            toast.show(message, kind: .failure, action: action)
         }
     }
 
