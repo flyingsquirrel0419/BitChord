@@ -1251,7 +1251,7 @@ struct SearchView: View {
         .contentShape(.rect)
         .onTapGesture {
             // Play the whole answer list, not one row, so Next has somewhere to
-            // go — the same context the YouTube song rows use.
+            // go — addon-only results may lack a catalogue radio seed.
             controller.play(addonHits.map { $0.asEntry() }, at: index, context: "Search")
         }
         .accessibilityAddTraits(.isButton)
@@ -1339,13 +1339,7 @@ struct SearchView: View {
                     isCurrent: isCurrentlyPlaying(hit),
                     play: {
                         recordTrackEntity(hit)
-                        let tracks = listHits.filter(\.isTrack).map { $0.asEntry() }
-                        let at = tracks.firstIndex(where: { $0.id == hit.videoId }) ?? 0
-                        if scope == .songs {
-                            controller.playRadio(hit.asEntry())
-                        } else {
-                            controller.play(tracks, at: at)
-                        }
+                        controller.playRadio(hit.asEntry())
                     },
                     playNext: { controller.playNext(hit.asEntry()) },
                     addToQueue: { controller.addToQueue(hit.asEntry()) }
