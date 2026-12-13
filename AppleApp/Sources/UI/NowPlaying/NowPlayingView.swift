@@ -221,9 +221,9 @@ struct NowPlayingView: View {
         guard !hideSongStatus else { return nil }
         var parts: [String] = []
         // Put the verified format first so long provider names cannot truncate it.
-        let dolby = controller.dolbyRenderer?.info?.codec
+        let dolby = controller.dolbyRenderer?.info.flatMap { DolbySourceFormat(rawValue: $0.codec) }
         if let dolby {
-            parts.append(dolby == "EAC3-JOC" ? "Dolby Atmos" : "Dolby Audio")
+            parts.append(dolby.caption)
         }
         if let source = controller.playbackSourceName { parts.append(source) }
         if dolby == nil, let nerd = controller.nerd {
