@@ -1451,7 +1451,7 @@ struct SearchView: View {
             // service has nothing for — leaves something to tap rather than an
             // empty "Suggestions" header and no way onward.
             let recent = recentSuggestions
-            if !suggestions.isEmpty || !recent.isEmpty {
+            if !recent.isEmpty {
                 Section("Recent") {
                     ForEach(recent) { entity in
                         suggestionRow(entity.title)
@@ -1800,11 +1800,9 @@ struct SearchView: View {
         // A committed search sets the field to the term it just ran. Fetching
         // completions for that same string puts the suggestion list back on
         // top of the results.
-        guard term.count >= 2, term != searchedTerm else {
-            suggestions = []
-            typeaheadHits = []
-            return
-        }
+        suggestions = []
+        typeaheadHits = []
+        guard !term.isEmpty, term != searchedTerm else { return }
         suggestTask = Task {
             try? await Task.sleep(nanoseconds: 250_000_000)
             guard !Task.isCancelled else { return }
@@ -1814,6 +1812,7 @@ struct SearchView: View {
                 suggestions = list
             }
         }
+        guard term.count >= 2 else { return }
         // The media dropdown debounces a little longer than the text
         // completions so the pricier request doesn't fire per keystroke; a
         // late answer for a term the reader has moved past is dropped, not shown.

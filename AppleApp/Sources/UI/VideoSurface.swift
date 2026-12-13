@@ -269,15 +269,14 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                     try await Task.sleep(for: .milliseconds(100))
                 }
                 try Task.checkCancellation()
-                let side = try await InnertubeStreamResolver.shared.resolveVideo(videoId: id, forceRefresh: forceRefresh)
+                let side = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: id, forceRefresh: forceRefresh)
                 guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
                 self.resolvedId = id
                 // The upload is itself a music video (and not a still image
                 // posted as one): same file, same timeline.
-                let sameFileIsPlayable = side.isAuthoritativeMusicVideo
+                if let side, (side.isAuthoritativeMusicVideo
                     ? side.qualifiesAsCounterpartVideo()
-                    : side.qualifiesAsSearchVideo(isOfficialMusicVideo: false)
-                if sameFileIsPlayable {
+                    : side.qualifiesAsSearchVideo(isOfficialMusicVideo: false)) {
                     PlaybackDebugLog.shared.record("video: attaching the picture", about: id)
                     self.preparing = false
                     self.side = side
@@ -294,7 +293,11 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                 var fallback: VideoVersion?
                 var alignmentUnavailable = false
                 for candidate in candidates.prefix(3) {
-                    let videoSide = try await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId)
+                    try Task.checkCancellation()
+                    guard let videoSide = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId) else {
+                        try Task.checkCancellation()
+                        continue
+                    }
                     guard !Task.isCancelled, self.mountedId == id, self.gate.canRequest else { return }
                     let isCounterpart = candidate.source == "counterpart"
                     let qualifies = isCounterpart
@@ -382,7 +385,13 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
     func videoFailed() {
         PlaybackDebugLog.shared.record("video: the player failed", about: gate.trackId)
         guard gate.canRequest, let id = gate.trackId,
-              mountedId == id, resolvedId == id, retriedId != id else { return }
+              mountedId == id, resolvedId == id else { return }
+        guard retriedId != id else {
+            preparing = false
+            side = nil
+            say("The music video couldn’t be loaded")
+            return
+        }
         retriedId = id
         start(id, forceRefresh: true)
     }
@@ -651,7 +660,11 @@ struct VideoSurface<Fallback: View>: View {
         // Center notices above the hero fade without resizing the artwork.
         .overlay {
             if announcesLoading, showMusicVideos, !VideoPlayback.shared.showsVideo {
-                if VideoPlayback.shared.isLoading {
+                if controller.current?.videoId == nil {
+                    caption("No music video for this song", loading: false)
+                } else if NetworkQuality.shared.metered && !PlatformSettings.shared.getBoolean(key: "video_over_cellular", default: false) {
+                    caption("Music videos are off on metered networks", loading: false)
+                } else if VideoPlayback.shared.isLoading {
                     caption("Loading music video", loading: true)
                         .accessibilityIdentifier("player.musicVideoLoading")
                 } else if let notice = VideoPlayback.shared.notice {
