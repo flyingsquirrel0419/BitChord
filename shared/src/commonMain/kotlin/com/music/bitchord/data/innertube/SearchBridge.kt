@@ -87,13 +87,13 @@ object SearchBridge {
                 // Mixed results sometimes contain only browse cards. Keep
                 // those cards even if the anonymous song lookup fails.
                 val songs = if (mixed.any { it.videoId != null }) emptyList() else try {
-                    fetch(SearchFilter.SONGS.params).filter { it.videoId != null }
+                    fetch(SearchFilter.SONGS.params)
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     emptyList()
                 }
-                val hits = (songs + mixed).distinctBy { it.videoId ?: it.browseId ?: it.title }
+                val hits = mergeTypeaheadResults(mixed, songs)
                 Innertube.checkSession(generation)
                 callback.onResult(json.encodeToString(ListSerializer(SearchHit.serializer()), hits), null, null)
             } catch (e: Throwable) {
