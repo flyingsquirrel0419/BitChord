@@ -60,12 +60,13 @@ object PlayerBridge {
     /** Cancellable replacement; older one-result entry points remain available. */
     fun resolveRequest(videoId: String, maxKbps: Int, callback: ResolveCallback): Long {
         val started = TimeSource.Monotonic.markNow()
+        val trace = StreamResolver.ResolutionTrace()
         val id = ids.addAndFetch(1)
         val generation = Innertube.sessionGeneration
         val job = bridgeScope.launch(start = CoroutineStart.LAZY) {
             try {
                 Innertube.checkSession(generation)
-                val resolved = StreamResolver.resolve(videoId, maxKbps)
+                val resolved = StreamResolver.resolveTracked(videoId, maxKbps, trace)
                     ?: throw IllegalStateException("No playable stream for $videoId")
                 val payload = StreamPayload(
                     url = resolved.url,
@@ -75,6 +76,7 @@ object PlayerBridge {
                     loudnessDb = resolved.loudnessDb,
                     durationSeconds = resolved.durationSeconds,
                     clientName = resolved.clientName,
+                    resolutionPath = trace.path,
                 )
                 Innertube.checkSession(generation)
                 callback.onResult(json.encodeToString(StreamPayload.serializer(), payload), null)
@@ -86,7 +88,8 @@ object PlayerBridge {
             } catch (e: Throwable) {
                 DebugLog.e("resolve failed for $videoId", e)
                 callback.onResult(null, (e.message ?: e.toString()) +
-                    clientOutcomes(e, CleanVisionClient.declinedReason(videoId), started.elapsedNow().inWholeMilliseconds))
+                    clientOutcomes(e, CleanVisionClient.declinedReason(videoId), started.elapsedNow().inWholeMilliseconds) +
+                    " resolutionPath=${trace.path} maxKbps=$maxKbps")
             } finally { updateJobs { it - id } }
         }
         updateJobs { it + (id to job) }
@@ -276,5 +279,6 @@ object PlayerBridge {
         val loudnessDb: Double? = null,
         val durationSeconds: Long? = null,
         val clientName: String = "unknown",
+        val resolutionPath: String = "unknown",
     )
 }

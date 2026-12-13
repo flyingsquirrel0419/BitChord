@@ -1,6 +1,9 @@
 package com.music.bitchord.data.innertube
 
 import kotlinx.coroutines.*
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.StreamAttemptDiagnostic
+import com.metrolist.innertubex.extraction.StreamDiagnostics
 import kotlinx.coroutines.test.runTest
 import com.music.bitchord.data.http.RawHttpBytes
 import kotlin.test.*
@@ -99,8 +102,12 @@ class StreamResolverRecoveryTest {
             StreamResolver.extraction = { id, _ -> requests++; entered.complete(Unit); release.await(); stream(id) }
             val first = async { StreamResolver.resolve("shared") }
             entered.await()
-            val second = async { StreamResolver.resolve("shared") }
-            yield(); release.complete(Unit)
+            val trace = StreamResolver.ResolutionTrace()
+            val second = async(start = CoroutineStart.UNDISPATCHED) {
+                StreamResolver.resolveTracked("shared", Int.MAX_VALUE, trace)
+            }
+            assertEquals("joined", trace.path)
+            release.complete(Unit)
             assertEquals(first.await(), second.await()); assertEquals(1, requests)
         }
     }
@@ -147,6 +154,46 @@ class StreamResolverRecoveryTest {
             assertEquals(3, reads)
         }
     }
+    @Test fun onlyPlayableFormatMissesAreScopedToTheRequestedQuality() = runTest {
+        fixture {
+            var reads = 0
+            StreamResolver.extraction = { id, ceiling ->
+                reads++
+                if (ceiling == 64) throw StreamResolveException(
+                    StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                    "no suitable format",
+                    diagnostics = StreamDiagnostics(
+                        listOf(StreamAttemptDiagnostic(
+                            "test", null, "", "playable_response")), false, sawPlayableResponse = true
+                    )
+                )
+                stream(id)
+            }
+            val trace = StreamResolver.ResolutionTrace()
+            assertFails { StreamResolver.resolveTracked("song", 64, trace) }
+            assertEquals("fresh", trace.path)
+            assertFails { StreamResolver.resolveTracked("song", 64, trace) }
+            assertEquals("cachedFailure", trace.path)
+            assertNotNull(StreamResolver.resolveTracked("song", 256, trace))
+            assertEquals("fresh", trace.path)
+            assertNotNull(StreamResolver.resolveTracked("song", 256, trace))
+            assertEquals("recent", trace.path)
+            assertEquals(2, reads)
+        }
+    }
+
+    @Test fun changingQualityKeepsAProviderRefusalCached() = runTest {
+        fixture {
+            var reads = 0
+            StreamResolver.extraction = { _, _ -> reads++; throw refused("playability:ERROR") }
+            assertFails { StreamResolver.resolve("song", 64) }
+            val trace = StreamResolver.ResolutionTrace()
+            assertFails { StreamResolver.resolveTracked("song", 256, trace) }
+            assertEquals("cachedFailure", trace.path)
+            assertEquals(1, reads)
+        }
+    }
+
     @Test fun bitrateRequestsAreNotCoalescedAcrossDifferentCeilings() = runTest {
         fixture {
             val ceilings = mutableListOf<Int>()
@@ -156,12 +203,12 @@ class StreamResolverRecoveryTest {
         }
     }
 
-    private fun refused(vararg outcomes: String) = com.metrolist.innertubex.extraction.StreamResolveException(
-        reason = com.metrolist.innertubex.extraction.StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+    private fun refused(vararg outcomes: String) = StreamResolveException(
+        reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
         message = "No playable stream found for this track.",
-        diagnostics = com.metrolist.innertubex.extraction.StreamDiagnostics(
+        diagnostics = StreamDiagnostics(
             attempts = outcomes.mapIndexed { i, outcome ->
-                com.metrolist.innertubex.extraction.StreamAttemptDiagnostic("CLIENT$i", null, "ua", outcome)
+                StreamAttemptDiagnostic("CLIENT$i", null, "ua", outcome)
             },
             usedAuthenticatedWatchPage = true,
         ),
@@ -175,7 +222,7 @@ class StreamResolverRecoveryTest {
                 throw refused("selection:po_token", "playability:UNPLAYABLE", "request:IOException")
             }
             val error = assertFails { StreamResolver.resolve("signed-in-miss") }
-            assertIs<com.metrolist.innertubex.extraction.StreamResolveException>(error)
+            assertIs<StreamResolveException>(error)
             // And nothing is held back afterwards: the next track is asked for.
             var asked = false
             StreamResolver.extraction = { id, _ -> asked = true; stream(id) }

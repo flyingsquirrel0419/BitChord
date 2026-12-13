@@ -31,12 +31,29 @@ object StreamResolver {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     internal var extraction: suspend (String, Int) -> ResolvedStream? = { id, ceiling -> UpstreamPlaybackExtractor.extract(id, ceiling) }
     internal var rebuild: suspend (String) -> Unit = { UpstreamPlaybackExtractor.rebuildSession(it) }
-    suspend fun resolve(videoId: String, maxKbps: Int = Int.MAX_VALUE): ResolvedStream? {
+    suspend fun resolve(videoId: String, maxKbps: Int = Int.MAX_VALUE): ResolvedStream? =
+        resolveTracked(videoId, maxKbps, ResolutionTrace())
+
+    internal class ResolutionTrace {
+        var path = "pending"
+    }
+
+    internal suspend fun resolveTracked(videoId: String, maxKbps: Int, trace: ResolutionTrace): ResolvedStream? {
         val generation = Innertube.sessionGeneration
         val key = "$generation|$videoId|$maxKbps"
-        recent.snapshot()[key]?.takeIf { it.at.elapsedNow() < 20.seconds }?.let { return it.stream }
+        recent.snapshot()[key]?.takeIf { it.at.elapsedNow() < 20.seconds }?.let {
+            trace.path = "recent"
+            return it.stream
+        }
         botCheckedUntil.load()?.takeIf { it.hasNotPassedNow() }?.let { throw BotCheckException() }
-        failed.snapshot()[videoId]?.let { if (it.at.elapsedNow() < FAILURE_MEMORY) throw it.cause }
+        val failures = failed.snapshot()
+        for (ceiling in listOf(null, maxKbps)) {
+            val failure = failures[FailureKey(generation, videoId, ceiling)] ?: continue
+            if (failure.at.elapsedNow() < FAILURE_MEMORY) {
+                trace.path = "cachedFailure"
+                throw failure.cause
+            }
+        }
         val candidate = scope.async(start = CoroutineStart.LAZY) {
             Innertube.checkSession(generation)
             val stream = try {
@@ -44,12 +61,16 @@ object StreamResolver {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                currentCoroutineContext().ensureActive()
+                Innertube.checkSession(generation)
                 if (isBotChecked(videoId, e)) throw BotCheckException(signedIn = Innertube.cookie != null)
-                remember(videoId, e)
+                remember(generation, videoId, maxKbps, e)
                 throw e
             } ?: run {
+                currentCoroutineContext().ensureActive()
+                Innertube.checkSession(generation)
                 if (isBotChecked(videoId, null)) throw BotCheckException(signedIn = Innertube.cookie != null)
-                throw IllegalStateException("No playable stream for $videoId").also { remember(videoId, it) }
+                throw IllegalStateException("No playable stream for $videoId").also { remember(generation, videoId, maxKbps, it) }
             }
             Innertube.checkSession(generation)
             // Validate on the first bounded media range, which is also the
@@ -65,6 +86,7 @@ object StreamResolver {
             else { selected = existing.job; map[key] = existing.copy(waiters = existing.waiters + 1) }
         }
         if (selected !== candidate) candidate.cancel()
+        trace.path = if (selected === candidate) "fresh" else "joined"
         selected.start()
         try {
             val stream = selected.await()
@@ -182,15 +204,22 @@ object StreamResolver {
      * rebuilt session, still happens; the rest get the answer already given.
      */
     private class Failed(val cause: Throwable, val at: TimeMark)
-    private val failed = CowMap<String, Failed>()
+    private data class FailureKey(val generation: Long, val videoId: String, val ceiling: Int?)
+    private val failed = CowMap<FailureKey, Failed>()
     private val FAILURE_MEMORY = 30.seconds
     private val REBUILD_SPACING = 60.seconds
     private val rebuiltAt = AtomicReference<TimeMark?>(null)
-    private fun remember(videoId: String, cause: Throwable) {
+    private fun remember(generation: Long, videoId: String, maxKbps: Int, cause: Throwable) {
+        // A playable response with no suitable rendition can depend on quality.
+        // Provider refusals and network failures keep the full track cooldown.
+        val failure = cause as? StreamResolveException
+        val formatMiss = failure?.reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM &&
+            failure.diagnostics?.sawPlayableResponse == true
+        val key = FailureKey(generation, videoId, if (formatMiss) maxKbps else null)
         val entry = Failed(cause, TimeSource.Monotonic.markNow())
         failed.update { map ->
             map.entries.removeAll { it.value.at.elapsedNow() >= FAILURE_MEMORY }
-            map[videoId] = entry
+            map[key] = entry
         }
     }
 
@@ -219,7 +248,7 @@ object StreamResolver {
         }
         rebuiltAt.store(TimeSource.Monotonic.markNow())
         recent.update { map -> map.entries.removeAll { it.key.split("|").getOrNull(1) == videoId } }
-        failed.update { it.remove(videoId) }
+        failed.update { map -> map.entries.removeAll { it.key.videoId == videoId } }
         rebuild(videoId)
         DebugLog.w("$videoId: every client refused; rebuilt the extraction session")
     }
