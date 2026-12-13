@@ -182,11 +182,14 @@ struct DetailView: View {
             guard !Task.isCancelled, request == signatureRequest else { return }
             switch result {
             case .found(let found):
+                PlaybackDebugLog.shared.record("artist signature: match svg=\(found.isSVG)", about: browseId)
                 artistSignature = found
                 return
             case .notFound:
+                PlaybackDebugLog.shared.record("artist signature: no matching file", about: browseId)
                 return
             case .failed:
+                PlaybackDebugLog.shared.record("artist signature: lookup unavailable", about: browseId)
                 continue
             }
         }
@@ -393,6 +396,19 @@ struct DetailView: View {
         }
     }
 
+    @ViewBuilder
+    private func signatureImage(_ image: Image, svg: Bool) -> some View {
+        if svg {
+            image.resizable().renderingMode(.template).scaledToFit().foregroundStyle(.white)
+        } else {
+            // Raster signatures can be opaque black ink on white paper.
+            // Derive alpha from ink density so the paper disappears.
+            image.resizable().renderingMode(.original).scaledToFit()
+                .background(Color.white).compositingGroup()
+                .colorInvert().luminanceToAlpha()
+        }
+    }
+
     /// The artist page's hero: the photo edge to edge, dissolved into the page
     /// wash at its foot, with the name and controls sitting on the join.
     ///
@@ -440,21 +456,28 @@ struct DetailView: View {
 
             VStack(spacing: 6) {
                 if let signature = artistSignature, signature.artistName == title {
-                    VStack(spacing: 3) {
-                        AsyncImage(url: signature.imageURL) { image in
-                            image.resizable()
-                                .renderingMode(.template)
-                                .scaledToFit()
-                                .foregroundStyle(.white)
-                        } placeholder: {
+                    AsyncImage(url: signature.imageURL) { phase in
+                        if let image = phase.image {
+                            VStack(spacing: 3) {
+                                signatureImage(image, svg: signature.isSVG)
+                                    .frame(maxWidth: 320, maxHeight: 84)
+                                    .accessibilityLabel("Artist signature for \(title)")
+                                Text("Signed by \(title)")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .lineLimit(1)
+                            }
+                            .onAppear {
+                                PlaybackDebugLog.shared.record("artist signature: image displayed", about: browseId)
+                            }
+                        } else {
                             Text(title).font(.largeTitle.bold())
+                            if phase.error != nil {
+                                Color.clear.frame(height: 0).onAppear {
+                                    PlaybackDebugLog.shared.record("artist signature: image failed", about: browseId)
+                                }
+                            }
                         }
-                        .frame(maxWidth: 320, maxHeight: 84)
-                        .accessibilityLabel("Artist signature for \(title)")
-                        Text("Signed by \(title)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(1)
                     }
                     .padding(.horizontal, 24)
                 } else {
