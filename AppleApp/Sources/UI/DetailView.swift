@@ -70,6 +70,7 @@ struct DetailView: View {
     /// popping back restores this page's shelf run underneath it.
     @State private var showAllGrid: ShowAllGrid?
     @State private var artistSignature: ArtistSignature?
+    @State private var signatureBitmap: PlatformImage?
 
     /// Whether the window is wide enough for the roomier header controls.
     ///
@@ -172,6 +173,7 @@ struct DetailView: View {
     private func loadArtistSignature(_ request: ArtistSignatureRequest?) async {
         guard !Task.isCancelled else { return }
         artistSignature = nil
+        signatureBitmap = nil
         guard let request else { return }
         for delaySeconds in [0, 5, 15, 30] {
             if delaySeconds > 0 {
@@ -183,6 +185,13 @@ struct DetailView: View {
             switch result {
             case .found(let found):
                 PlaybackDebugLog.shared.record("artist signature: match svg=\(found.isSVG)", about: browseId)
+                guard let data = await ArtistSignatureRepository.shared.imageData(for: found),
+                      let bitmap = PlatformImage(data: data) else {
+                    PlaybackDebugLog.shared.record("artist signature: image unavailable, will retry", about: browseId)
+                    continue
+                }
+                guard !Task.isCancelled, request == signatureRequest else { return }
+                signatureBitmap = bitmap
                 artistSignature = found
                 return
             case .notFound:
@@ -455,31 +464,25 @@ struct DetailView: View {
             }
 
             VStack(spacing: 6) {
-                if let signature = artistSignature, signature.artistName == title {
-                    AsyncImage(url: signature.imageURL) { phase in
-                        if let image = phase.image {
-                            VStack(spacing: 3) {
-                                signatureImage(image, svg: signature.isSVG)
-                                    .frame(maxWidth: 320, maxHeight: 84)
-                                    .accessibilityLabel("Artist signature for \(title)")
-                                Text("Signed by \(title)")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.white.opacity(0.85))
-                                    .lineLimit(1)
-                            }
-                            .onAppear {
-                                PlaybackDebugLog.shared.record("artist signature: image displayed", about: browseId)
-                            }
-                        } else {
-                            Text(title).font(.largeTitle.bold())
-                            if phase.error != nil {
-                                Color.clear.frame(height: 0).onAppear {
-                                    PlaybackDebugLog.shared.record("artist signature: image failed", about: browseId)
-                                }
-                            }
-                        }
+                if let signature = artistSignature, signature.artistName == signatureRequest?.name,
+                   let bitmap = signatureBitmap {
+                    VStack(spacing: 3) {
+                        #if os(iOS)
+                        signatureImage(Image(uiImage: bitmap), svg: signature.isSVG)
+                            .frame(height: 78)
+                        #else
+                        signatureImage(Image(nsImage: bitmap), svg: signature.isSVG)
+                            .frame(height: 78)
+                        #endif
+                        Text("Signed by \(title)")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .lineLimit(1)
                     }
+                    .frame(maxWidth: 320)
+                    .shadow(color: .black.opacity(0.7), radius: 3)
                     .padding(.horizontal, 24)
+                    .onAppear { PlaybackDebugLog.shared.record("artist signature: image displayed", about: browseId) }
                 } else {
                     Text(title)
                         .font(.largeTitle.bold())
@@ -814,14 +817,12 @@ struct DetailView: View {
 
     /// "About the artist" / "About the album". An artist's section also holds
     /// the subscriber and listener counts, so a page with no blurb still gets
-    /// it; the signature goes here only when the header could not show it.
+    /// it.
     @ViewBuilder
     private func aboutSection(_ page: DetailPageModel, isArtist: Bool) -> some View {
         let desc = page.description.flatMap { $0.isEmpty ? nil : $0 }
         let hasStats = isArtist && (page.subscriberCountText != nil || page.monthlyListenerCount != nil)
-        let title = page.title.isEmpty ? initialTitle : page.title
-        let footerSignature = isArtist ? artistSignature.flatMap { $0.artistName == title ? nil : $0 } : nil
-        if kind(of: page) != .playlist, desc != nil || hasStats || footerSignature != nil {
+        if kind(of: page) != .playlist, desc != nil || hasStats {
             VStack(alignment: .leading, spacing: 10) {
                 Text(isArtist ? "About the artist" : "About the album")
                     .font(.title3.bold())
@@ -835,18 +836,7 @@ struct DetailView: View {
                     artistStatsRow(page: page)
                         .padding(.top, 2)
                 }
-                if let signature = footerSignature {
-                    AsyncImage(url: signature.imageURL) { image in
-                        image.resizable()
-                            .renderingMode(.template)
-                            .scaledToFit()
-                            .foregroundStyle(.primary)
-                    } placeholder: {
-                        Color.clear
-                    }
-                    .frame(maxWidth: 260, maxHeight: 100, alignment: .leading)
-                    .accessibilityLabel("Artist signature for \(signature.artistName)")
-                }
+
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 28)
