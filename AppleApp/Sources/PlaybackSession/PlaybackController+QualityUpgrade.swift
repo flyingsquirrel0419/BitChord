@@ -332,9 +332,13 @@ extension PlaybackController {
             let shouldPlan = await MainActor.run {
                 guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
                       self.loadedSourcePath == outgoing, self.current?.id == outgoingId else { return false }
-                let remaining = outgoingDuration - self.position
-                let horizon = max(8, self.pendingAutomixPlan?.fadeSeconds ?? fade) + 6
-                if MusicUnderstandingAnalyzer.isBackgrounded || (outgoingDuration > 0 && remaining <= horizon) {
+                if !PlaybackPreparationPolicy.canReplanUpgrade(
+                    enabled: self.automixEnabled, playing: self.isPlaying,
+                    background: MusicUnderstandingAnalyzer.isBackgrounded,
+                    duration: self.duration > 0 ? self.duration : outgoingDuration,
+                    end: self.pendingAutomixPlan?.transitionEndSeconds ?? 0,
+                    position: self.position, fade: self.pendingAutomixPlan?.fadeSeconds ?? fade
+                ) {
                     var local = stream
                     local.url = path
                     QualityUpgrade.shelve(mediaId, stream: local)
@@ -361,7 +365,8 @@ extension PlaybackController {
         }
         guard let plan, !Task.isCancelled else { return }
         let target = await MainActor.run { () -> (PlaybackLoadSubmissionGate, UInt64)? in
-            guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
+            guard self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+                  self.playGeneration == generation, self.nextEntry?.id == mediaId,
                   self.loadedSourcePath == outgoing else { return nil }
             self.queueNextRevision &+= 1
             self.loadSubmissionGate.setQueueRevision(self.queueNextRevision)
@@ -393,7 +398,9 @@ extension PlaybackController {
         }
         await StreamFileCache.shared.markRecordingVerified(mediaID: mediaId, cacheKey: "\(mediaId)#\(QualityUpgrade.upgraded)", sourcePath: path)
         await MainActor.run { [weak self] in
-            guard let self, self.playGeneration == generation, self.nextEntry?.id == mediaId else { return }
+            guard let self, self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+                  self.playGeneration == generation, self.nextEntry?.id == mediaId,
+                  self.queueNextRevision == revision, self.loadedSourcePath == outgoing else { return }
             self.adoptAutomixPlan(plan)
             self.resolvedOrigin[mediaId] = .substitute
         }

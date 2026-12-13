@@ -325,9 +325,7 @@ extension PlaybackController {
         // to `Tier::Plain`. The incoming side still analysed fine, so the only
         // symptom was a plausible-looking cue sitting on top of a plain 12 s
         // crossfade — which was every transition on normal streaming playback.
-        let currentSource = loadedSourcePath ?? ""
-        let outgoingDuration = duration > 0 ? duration : (current?.durationSeconds ?? 0)
-        let currentSourceHeaders = loadedSourceHeaders
+        let initialDuration = duration > 0 ? duration : (current?.durationSeconds ?? 0)
         let repeatedSource = selfMix ? repeatableCurrentSource() : nil
         let currentText = current?.itemText ?? ""
         let nextText = next.itemText
@@ -342,7 +340,7 @@ extension PlaybackController {
         let fadeSeconds = automix ? max(pendingAutomixPlan?.fadeSeconds ?? 8, 8)
             : Double(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
         let preparationBudget = PlaybackPreparationPolicy.lookupBudget(
-            remainingSeconds: outgoingDuration - position, transitionSeconds: fadeSeconds
+            remainingSeconds: initialDuration - position, transitionSeconds: fadeSeconds
         )
         nextPreparationSignature = signature
         nextPreparationTask = Task.detached(priority: .userInitiated) {
@@ -361,7 +359,7 @@ extension PlaybackController {
                 // artwork all compete too. Let the opening settle first; a
                 // short track or a late queue change skips the wait.
                 try await Self.waitForOpeningToSettle(
-                    engine: engine, outgoingDuration: outgoingDuration,
+                    engine: engine, outgoingDuration: initialDuration,
                     transitionSeconds: fadeSeconds
                 )
                 let selection: ResolveOutcome
@@ -397,14 +395,16 @@ extension PlaybackController {
                         )
                     }
                 }
-                let stillQueueTarget = await MainActor.run { [weak self] in
-                    guard let self else { return false }
-                    return self.playGeneration == generation
-                        && self.nextEntry?.id == nextId
-                        && self.current?.id == outgoingId
-                        && self.queueNextRevision == revision
+                // The opening wait can outlast a lossless swap. Bind both queue
+                // submissions to the source now playing, keeping the generation gate.
+                let active = await MainActor.run { [weak self] () -> (String, [String: String], Double)? in
+                    guard let self, self.playGeneration == generation,
+                          self.nextEntry?.id == nextId, self.current?.id == outgoingId,
+                          self.queueNextRevision == revision else { return nil }
+                    return (self.loadedSourcePath ?? "", self.loadedSourceHeaders,
+                            self.duration > 0 ? self.duration : initialDuration)
                 }
-                guard stillQueueTarget else { return }
+                guard let (currentSource, currentSourceHeaders, outgoingDuration) = active else { return }
                 let resolved = outcome.source
                 guard !PlaybackCodecCapabilities.shared.canRenderDolby(codec: resolved.codec, headers: resolved.headers) else { return }
                 let incomingDuration = next.durationSeconds > 0
@@ -435,7 +435,7 @@ extension PlaybackController {
                     startSeconds: 0, plan: safetyPlan, headers: resolved.headers,
                     claimedKbps: Swift.UInt32(resolved.kbps),
                     loudnessDb: resolved.loudnessDb, durationSeconds: declaredDuration
-                ), expectedSource: expectedSource)
+                ), expectedSource: currentSource)
                 }) != nil else { return }
                 if let safetyPlan {
                     await MainActor.run { [weak self] in
@@ -612,7 +612,7 @@ extension PlaybackController {
                             // the incoming is then never armed and the queue advances by
                             // a cut. We already know the length.
                             durationSeconds: declaredDuration
-                        ), expectedSource: expectedSource)
+                        ), expectedSource: currentSource)
                     }) != nil
                     guard queued else { return }
                     // This synchronous query is ordered after QueueNext on the

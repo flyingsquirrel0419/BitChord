@@ -17,6 +17,12 @@ private actor SwapResultProbe {
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 15, transitionSeconds: 8) == 5)
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 10, transitionSeconds: 30) == 0.8)
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 0, transitionSeconds: 0) == 0.8)
+        let canReplan = PlaybackPreparationPolicy.canReplanUpgrade
+        precondition(canReplan(true, true, false, 200, 0, 10, 8))
+        precondition(!canReplan(false, true, false, 200, 0, 10, 8))
+        precondition(!canReplan(true, false, false, 200, 0, 10, 8))
+        precondition(!canReplan(true, true, true, 200, 0, 10, 8))
+        precondition(!canReplan(true, true, false, 200, 180, 166, 8))
         let analysis = PlaybackPreparationPolicy.analysis
         precondition(analysis(true, true, true, false) == .run)
         precondition(analysis(true, true, false, true) == .wait)
