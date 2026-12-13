@@ -185,5 +185,19 @@ for (w, h) in [(CGFloat(1), CGFloat(1)), (100, 50), (3000, 2000), (5000, 10)] {
     check("no negative artwork for \(Int(w))×\(Int(h))", side > 0, "\(Int(side))")
 }
 
+let down = CGSize(width: 10, height: 110)
+check("phone artwork dismisses in either orientation",
+      PlayerLayout.artworkSwipe(down, onMain: true, phone: true) == .dismiss)
+check("split-view tablet keeps top-edge dismissal",
+      PlayerLayout.artworkSwipe(down, onMain: true, phone: false) == nil)
+check("down from queue or lyrics returns to main",
+      PlayerLayout.artworkSwipe(down, onMain: false, phone: true) == .main)
+check("swipe up opens queue",
+      PlayerLayout.artworkSwipe(CGSize(width: 0, height: -70), onMain: true, phone: true) == .queue)
+check("diagonal swipe stays in player",
+      PlayerLayout.artworkSwipe(CGSize(width: 120, height: 110), onMain: true, phone: true) == nil)
+check("short swipe stays in player",
+      PlayerLayout.artworkSwipe(CGSize(width: 0, height: 100), onMain: true, phone: true) == nil)
+
 print(failures == 0 ? "\nall \(checks) checks passed" : "\n\(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

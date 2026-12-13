@@ -466,11 +466,12 @@ object Innertube {
      * debounced keystroke to the account's server-side search history. Upstream
      * `Innertube.kt:658` `searchTypeahead`.
      */
-    suspend fun searchTypeahead(query: String): JsonObject = postMusic(
+    suspend fun searchTypeahead(query: String, params: String? = null): JsonObject = postMusic(
         endpoint = "search",
         anonymous = true,
     ) {
         put("query", query)
+        params?.let { put("params", it) }
     }
 
     /**

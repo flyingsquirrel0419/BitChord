@@ -13,6 +13,37 @@ enum PlaybackQueuePolicy {
     /// Rows after the committed queue that can be reconsidered by AutoMix.
     static let sequencingWindowRows = 10
 
+    enum ModeAction { case cycleRepeat, toggleAutoplay, restore, off, one, all, infinity }
+
+    static func modes(_ action: ModeAction, repeatMode: PlaybackController.RepeatMode, autoplay: Bool)
+        -> (repeatMode: PlaybackController.RepeatMode, autoplay: Bool) {
+        switch action {
+        case .off: return (.off, false)
+        case .one: return (.one, false)
+        case .all: return (.all, false)
+        case .infinity: return (.off, true)
+        case .toggleAutoplay: return (.off, !autoplay)
+        case .cycleRepeat:
+            switch repeatMode {
+            case .off: return (.all, false)
+            case .all: return (.one, false)
+            case .one: return (.off, false)
+            }
+        case .restore: return (repeatMode, repeatMode == .off && autoplay)
+        }
+    }
+
+    static func removingSuggestions(_ queue: [QueueEntry], after index: Int) -> [QueueEntry] {
+        queue.enumerated().compactMap { i, entry in
+            i > index && entry.fromAutoplay ? nil : entry
+        }
+    }
+
+    static func urlLookahead(repeatOne: Bool, metered: Bool) -> Int {
+        if repeatOne { return metered ? 0 : 1 }
+        return metered ? 1 : 3
+    }
+
     static func shouldRefillAutoplay(upcomingCount: Int) -> Bool {
         upcomingCount < autoplayRefillThreshold
     }
@@ -119,6 +150,8 @@ struct AutoplayRefreshState {
         latest = request
         return request
     }
+
+    func isLatest(_ request: Request) -> Bool { latest == request }
 
     func accepts(_ request: Request, current: Context) -> Bool {
         latest == request && request.context == current

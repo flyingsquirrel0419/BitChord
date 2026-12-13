@@ -17,7 +17,7 @@ struct SongActionButtons: View {
 
     var body: some View {
         let _ = LikeStore.shared.epoch
-        Button("Play") { controller.play([entry], at: 0) }
+        Button("Play") { controller.playRadio(entry) }
         Button("Play Next") {
             controller.playNext(entry)
             toast.queueNotice("Playing next: \(entry.title)")

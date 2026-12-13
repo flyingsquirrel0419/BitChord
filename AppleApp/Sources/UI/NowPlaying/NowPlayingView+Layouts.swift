@@ -80,12 +80,12 @@ extension NowPlayingView {
             // Full-screen covers have no swipe-to-dismiss of their own, so the
             // iPad cover gets Music's treatment: a grabber pill top-center
             // plus a top-edge downward drag. The iPhone sheet keeps its
-            // system drag indicator and needs no chrome here. The drag is
+            // system drag indicator and a close button. The drag is
             // gated to starts in the top chrome band with a deliberate
             // downward travel, so queue/lyrics scrolling underneath never
             // trips it (child scroll gestures win ties by default anyway).
             .overlay(alignment: .top) {
-                if isIPad {
+                if NowPlayingTakeover.usesTabletCover {
                     Capsule()
                         .fill(.white.opacity(0.35))
                         .frame(width: 42, height: 5)
@@ -94,10 +94,27 @@ extension NowPlayingView {
                         .accessibilityAction { dismiss() }
                 }
             }
+            .ignoresSafeArea(.container, edges: (NowPlayingTakeover.usesTabletCover || videoShowing) ? [] : .top)
+            .overlay(alignment: .topLeading) {
+                if !NowPlayingTakeover.usesTabletCover {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(.black.opacity(0.48), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close player")
+                    .padding(.leading, 8)
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 24)
                     .onEnded { value in
-                        guard isIPad,
+                        guard NowPlayingTakeover.usesTabletCover,
                               value.translation.height > 140,
                               abs(value.translation.width) < 80,
                               value.startLocation.y < 120
@@ -107,9 +124,6 @@ extension NowPlayingView {
             )
             .toolbar(.hidden, for: .navigationBar)
             .toolbarTitleDisplayMode(.inline)
-            // Only artwork can extend under the phone status bar. Keep the
-            // video and its theater and PiP buttons inside the safe area.
-            .ignoresSafeArea(.container, edges: (isIPad || videoShowing) ? [] : .top)
         }
     }
     #endif
@@ -197,6 +211,9 @@ extension NowPlayingView {
                         collapsed: false
                     )
                 }
+                #if os(iOS)
+                .gesture(artworkSwipe)
+                #endif
                 playerActionRow
             }
             .frame(maxWidth: .infinity)
@@ -247,6 +264,9 @@ extension NowPlayingView {
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
                 }
                 .frame(maxHeight: min(size.height * artworkHeightFraction, artworkMaximum))
+                #if os(iOS)
+                .gesture(artworkSwipe)
+                #endif
 
                 VStack(spacing: 12) {
                     creditsRow

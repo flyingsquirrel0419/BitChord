@@ -197,16 +197,8 @@ struct PlaybackPill: View {
                 }
                 .disabled(!controller.canPlayNext)
 
-                Button {
-                    controller.cycleRepeat()
-                } label: {
-                    RepeatGlyph(mode: controller.repeatMode, size: 15)
-                        .frame(width: 32, height: 32)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(controller.repeatMode == .off ? .primary : Color.accentColor)
-                .help(controller.repeatMode == .one ? "Repeat one" : controller.repeatMode == .all ? "Repeat all" : "Repeat off")
+                QueueModeMenu(controller: controller)
+                    .frame(width: 32, height: 32)
 
                 partyButton
             }

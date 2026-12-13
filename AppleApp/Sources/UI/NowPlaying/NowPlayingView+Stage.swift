@@ -99,23 +99,34 @@ extension NowPlayingView {
             // The pane buttons stay the primary control; this never replaces
             // them. A plain `gesture` so an open panel's own scroll wins the
             // touch first.
-            .gesture(
-                DragGesture(minimumDistance: 30)
-                    .onEnded { value in
-                        let dy = value.translation.height
-                        let dx = value.translation.width
-                        // Clearly vertical before it counts.
-                        guard abs(dy) > abs(dx) else { return }
-                        if dy < -60 && pane == .main {
-                            Haptics.play(.expand)
-                            pane = .queue
-                        } else if dy > 60 && pane != .main {
-                            Haptics.play(.tap)
-                            pane = .main
-                        }
-                    }
-            )
+            .gesture(artworkSwipe)
             .accessibilityHint("Swipe up for Up Next, swipe down to return to the player.")
+        }
+    }
+
+    var artworkSwipe: some Gesture {
+        DragGesture(minimumDistance: 30).onEnded { value in
+            #if os(iOS)
+            let phone = !NowPlayingTakeover.usesTabletCover
+            #else
+            let phone = false
+            #endif
+            switch PlayerLayout.artworkSwipe(value.translation, onMain: pane == .main, phone: phone) {
+            case .queue:
+                Haptics.play(.expand)
+                pane = .queue
+            case .main:
+                Haptics.play(.tap)
+                pane = .main
+            case .dismiss:
+                #if os(iOS)
+                dismiss()
+                #else
+                break
+                #endif
+            case nil:
+                break
+            }
         }
     }
 

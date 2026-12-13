@@ -57,3 +57,24 @@ struct VideoSurfaceState: Equatable {
         // closing Now Playing while the pill still shows must not stop it.
     }
 }
+
+/// Only a completed search with no failed lookups can confirm absence.
+struct VideoLookupFailures {
+    var lookupFailed = false
+    var timingUnavailable = false
+
+    var notice: String {
+        if timingUnavailable { return "Couldn’t check music video timing" }
+        if lookupFailed { return "The music video couldn’t be loaded" }
+        return "No music video for this song"
+    }
+}
+
+// Only for muted picture sync. Audio replacement still requires native verification.
+enum VideoPictureAlignment {
+    static func strongSingleOffset(segments: Int, similarity: Double, minimum: Double,
+                                   baseline: Double, coverage: Double) -> Bool {
+        segments == 1 && coverage >= 0.99 && similarity >= 0.995 && minimum >= 0.99
+            && similarity - baseline >= 0.06 && minimum - baseline >= 0.05
+    }
+}

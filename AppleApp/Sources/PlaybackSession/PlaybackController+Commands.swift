@@ -97,18 +97,44 @@ extension PlaybackController {
         syncEngineQueueNext()
     }
 
+    func cancelRecommendationFill() {
+        autoplayRefresh.invalidate()
+        autoplayRetryTask?.cancel()
+        autoplayRetryTask = nil
+        autoplayFetch?.cancel()
+        autoplayFetch = nil
+    }
+
     func toggleAutoplay() {
-        autoplayEnabled.toggle()
-        AppSettings.shared.setAutoplay(value: autoplayEnabled)
-        if !autoplayEnabled {
-            autoplayRefresh.invalidate()
-            // Upstream clears the stash when AutoPlay is switched off mid-loop
-            // so ending ALL later does not resurrect dropped suggestions.
-            repeatAllStash = []
-            repeatAllStashSeed = nil
-        } else if repeatMode != .all {
-            maybeAutoplay(force: true)
+        applyMode(.toggleAutoplay)
+    }
+
+    func applyMode(_ action: PlaybackQueuePolicy.ModeAction) {
+        let next = PlaybackQueuePolicy.modes(action, repeatMode: repeatMode, autoplay: autoplayEnabled)
+        debugLog.record("queue mode: action=\(action) repeat=\(next.repeatMode) autoplay=\(next.autoplay)", about: current?.id)
+        if autoplayEndTask != nil && !next.autoplay { stopAtQueueEnd() }
+        cancelRecommendationFill()
+        if autoplayEnabled && !next.autoplay {
+            autoplayEnabled = false
+            AppSettings.shared.setAutoplay(value: false)
         }
+        if repeatMode != next.repeatMode { repeatMode = next.repeatMode }
+        if next.autoplay && !autoplayEnabled {
+            autoplayEnabled = true
+            AppSettings.shared.setAutoplay(value: true)
+        }
+        if !next.autoplay {
+            let kept = PlaybackQueuePolicy.removingSuggestions(queue, after: playingIndex)
+            if kept.count != queue.count {
+                sequencingTask?.cancel()
+                queueEditRevision &+= 1
+                queue = kept
+            }
+        }
+        if action == .restore { return }
+        persistSession()
+        syncEngineQueueNext()
+        if next.autoplay { maybeAutoplay(force: true) }
     }
 
     func toggleAutomix() {
@@ -118,6 +144,7 @@ extension PlaybackController {
     func setAutomixEnabled(_ enabled: Bool) {
         guard automixEnabled != enabled else { return }
         automixEnabled = enabled
+        debugLog.record("automix: enabled=\(enabled)", about: current?.id)
         AppSettings.shared.setSmartFadeEnabled(value: enabled)
         Task { [weak self] in
             guard let self else { return }

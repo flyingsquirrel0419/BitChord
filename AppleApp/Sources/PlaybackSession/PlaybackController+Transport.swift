@@ -186,6 +186,8 @@ extension PlaybackController {
     }
 
     func pausePlayback(releaseAudioSession: Bool = false) {
+        autoplayEndTask?.cancel()
+        autoplayEndTask = nil
         deferredNetworkRecovery = nil
         resumeGeneration &+= 1
         wasInterrupted = false
@@ -351,27 +353,7 @@ extension PlaybackController {
     }
 
     func cycleRepeat() {
-        let previous = repeatMode
-        let next: RepeatMode
-        switch previous {
-        case .off: next = .all
-        case .all: next = .one
-        case .one: next = .off
-        }
-        // Repeat-all loops the queue as it stands; AutoPlay's endless supply of
-        // new tracks is the opposite, so they come out first (upstream
-        // onRepeatModeChanged / stashAutoplayTracks). Leaving ALL — including
-        // the step ALL→ONE — puts them back when the seed track is still current.
-        if next == .all {
-            stashAutoplayTracks()
-        } else if previous == .all {
-            restoreAutoplayTracks()
-        }
-        repeatMode = next
-        autoplayRefresh.invalidate()
-        persistSession()
-        syncEngineQueueNext()
-        maybeAutoplay(force: true)
+        applyMode(.cycleRepeat)
     }
 
     func toggleShuffle() {

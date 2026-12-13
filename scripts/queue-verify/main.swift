@@ -14,6 +14,27 @@ func track(_ id: String, order: Int? = nil, autoplay: Bool = false) -> QueueEntr
     entry.contextOrder = order
     return entry
 }
+check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: true) == 0, "no speculative loop traffic on cellular")
+check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: false) == 1, "warm manual Next during a loop")
+check(PlaybackQueuePolicy.urlLookahead(repeatOne: false, metered: false) == 3, "regular queue prefetch")
+for mode in [PlaybackController.RepeatMode.off, .all, .one] {
+    for enabled in [true, false] {
+        for action in [PlaybackQueuePolicy.ModeAction.off, .one, .all, .infinity] {
+            let chosen = PlaybackQueuePolicy.modes(action, repeatMode: mode, autoplay: enabled)
+            check(chosen == (action == .one ? .one : action == .all ? .all : .off, action == .infinity), "explicit mode wins")
+        }
+        let restored = PlaybackQueuePolicy.modes(.restore, repeatMode: mode, autoplay: enabled)
+        check(restored == (mode, enabled && mode == .off), "legacy repeat wins on restore")
+        let toggled = PlaybackQueuePolicy.modes(.toggleAutoplay, repeatMode: mode, autoplay: enabled)
+        check(toggled == (.off, !enabled), "infinity clears repeat")
+        let cycled = PlaybackQueuePolicy.modes(.cycleRepeat, repeatMode: mode, autoplay: enabled)
+        check(cycled == (mode == .off ? .all : mode == .all ? .one : .off, false), "repeat cycle keeps autoplay off")
+    }
+}
+let modeQueue = [track("previous", autoplay: true), track("current", autoplay: true),
+             track("auto", autoplay: true), track("manual"), track("list", order: 1)]
+check(PlaybackQueuePolicy.removingSuggestions(modeQueue, after: 1).map(\.id) ==
+      ["previous", "current", "manual", "list"], "only future suggestions are dropped")
 let queue = [track("played", order: 0), track("selected", order: 1),
              track("manual"), track("low", order: 2), track("high", order: 3),
              track("suggestion", autoplay: true)]
@@ -65,6 +86,7 @@ for changed in [context("yt:next", index: 1), context(index: 1), context(generat
     check(!refresh.accepts(request, current: changed), "Selection, skip/back, queue or account changes reject stale replies")
 }
 let rated = refresh.begin(initial, force: true)!
+check(!refresh.isLatest(request) && refresh.isLatest(rated), "Superseded delayed retries stay cancelled")
 check(!refresh.accepts(request, current: initial) && refresh.accepts(rated, current: initial), "A successful rating supersedes the old request even with the same seed")
 check(!refresh.shouldRetry(request), "A superseded reply is never retried")
 check((1...AutoplayRefreshState.maxRetries).allSatisfy { _ in refresh.shouldRetry(rated) }, "A reply that landed mid-load is retried while it is the newest request")

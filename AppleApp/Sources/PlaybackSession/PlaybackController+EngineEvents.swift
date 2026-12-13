@@ -89,7 +89,7 @@ extension PlaybackController {
         }
         let outgoingPosition = position
         let sameSong = current?.id == queue[playingIndex].id
-        autoplayRefresh.invalidate()
+        cancelRecommendationFill()
         current = queue[playingIndex]
         if let current { streamRecovery.select(current.id, resetAttempts: true) }
         historyVideoID = current.flatMap(youtubeVideoID)
@@ -182,12 +182,50 @@ extension PlaybackController {
                 loadCurrent(next, refreshAutoplay: false)
                 return
             }
-            state = .stopped
-            position = 0
-            nowPlaying.updateRate(0.0, position: 0)
-            nowPlaying.stop()
-            deactivateAudioSessionIfIdle()
+            // A short track or a late mode change can reach EOF before the
+            // first radio reply. Keep a bounded window for that reply.
+            if autoplayEnabled, NetworkQuality.shared.connected, let current,
+               youtubeVideoID(for: current) != nil, state != .paused {
+                state = .buffering
+                let generation = playGeneration
+                autoplayEndTask?.cancel()
+                debugLog.record("autoplay: queue ended, waiting up to 12s", about: current.id)
+                autoplayEndTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(12))
+                    guard !Task.isCancelled, let self, self.playGeneration == generation,
+                          self.state == .buffering else { return }
+                    if !self.resumeAutoplayAfterEnd() {
+                        self.debugLog.record("autoplay: timed out waiting for next track", about: self.current?.id)
+                        self.stopAtQueueEnd()
+                    }
+                }
+                if autoplayFetch == nil { maybeAutoplay(force: true) }
+                return
+            }
+            stopAtQueueEnd()
         }
+    }
+
+    func resumeAutoplayAfterEnd() -> Bool {
+        guard autoplayEndTask != nil, state == .buffering, autoplayEnabled, repeatMode == .off,
+              let next = nextPlayableIndex(after: playingIndex) else { return false }
+        autoplayEndTask?.cancel()
+        autoplayEndTask = nil
+        debugLog.record("autoplay: resumed after queue end", about: queue[next].id)
+        automaticLoadEntryId = queue[next].id
+        loadCurrent(next, refreshAutoplay: false)
+        return true
+    }
+
+    func stopAtQueueEnd() {
+        cancelRecommendationFill()
+        autoplayEndTask?.cancel()
+        autoplayEndTask = nil
+        state = .stopped
+        position = 0
+        nowPlaying.updateRate(0.0, position: 0)
+        nowPlaying.stop()
+        deactivateAudioSessionIfIdle()
     }
 
     /// A "natural end" that is really a download that gave up part-way (the

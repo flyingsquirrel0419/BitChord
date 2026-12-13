@@ -54,9 +54,10 @@ extension PlaybackController {
             entries = PlaybackQueuePolicy.startingWith(entries, seed: Int.random(in: entries.indices))
             index = 0
         }
+        let rank = automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true)
         let ordered = PlaybackQueuePolicy.orderList(
-            entries, after: index, automix: automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true),
-            shuffle: useShuffle, scores: useShuffle ? [] : tasteScores(entries)
+            entries, after: index, automix: rank, shuffle: useShuffle,
+            scores: rank && entries.count - index > 2 ? tasteScores(entries) : []
         )
         contextContinuationTask?.cancel()
         contextContinuationTask = nil
@@ -88,10 +89,8 @@ extension PlaybackController {
         playbackContextID = contextID
         shuffleEnabled = useShuffle
         queueEditRevision &+= 1
-        autoplayRefresh.invalidate()
+        cancelRecommendationFill()
         restoredStart = nil
-        repeatAllStash = []
-        repeatAllStashSeed = nil
         playingIndex = materializedIndex
         contextWindowInstalling = false
         playbackContextRevision &+= 1
@@ -421,14 +420,13 @@ extension PlaybackController {
         position = snap.position
         duration = current?.durationSeconds ?? 0
         repeatMode = snap.repeatMode
+        applyMode(.restore)
         shuffleEnabled = snap.shuffleEnabled
         #if os(iOS)
         volume = 1.0
         #else
         volume = snap.volume
         #endif
-        repeatAllStash = []
-        repeatAllStashSeed = nil
         rememberRestoredStart(snap.position, of: current?.id)
         maintainContextWindow()
         dolbyRenderer?.stop()
@@ -493,7 +491,7 @@ extension PlaybackController {
         syncEngineQueueNext()
     }
 
-    /// Upstream `playRadio`: seed plus related mix via `next` + QueueBuilder.
+    /// A radio request from search, Home or a context menu starts a new queue.
     func playRadio(_ entry: QueueEntry, context: String? = nil) {
         play([entry], at: 0, context: context)
     }

@@ -105,5 +105,22 @@ check("a previous request cannot be reused", !gate.mayReplaceAudio(for: "B", has
 gate.setTrack("")
 check("an empty video id is not a request", !gate.canRequest)
 
+var lookup = VideoLookupFailures()
+check("completed empty search", lookup.notice == "No music video for this song")
+lookup.lookupFailed = true
+check("failed candidate prevents a false absence", lookup.notice == "The music video couldn’t be loaded")
+lookup.timingUnavailable = true
+check("a found video with unavailable timing is distinct", lookup.notice == "Couldn’t check music video timing")
+
+func strongPicture(_ count: Int, _ minimum: Double, _ baseline: Double, _ coverage: Double) -> Bool {
+    VideoPictureAlignment.strongSingleOffset(segments: count, similarity: 0.998,
+        minimum: minimum, baseline: baseline, coverage: coverage)
+}
+check("high baseline with one stable offset", strongPicture(1, 0.991, 0.934, 1))
+check("reject edits", !strongPicture(2, 0.991, 0.934, 1))
+check("reject a weak window", !strongPicture(1, 0.98, 0.934, 1))
+check("reject ambiguous matches", !strongPicture(1, 0.991, 0.96, 1))
+check("reject incomplete maps", !strongPicture(1, 0.991, 0.934, 0.8))
+
 print(failures == 0 ? "\nall \(checks) checks passed" : "\n\(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

@@ -325,13 +325,10 @@ final class PlaybackController {
         didSet { syncSkipMixEnabled() }
     }
     var shuffleEnabled = false
-    /// AutoPlay tail removed while repeat-all is on, put back when it ends —
-    /// upstream `repeatAllStash`. Taken once per stretch of ALL so OFF→ALL→ONE
-    /// does not overwrite a full stash with the empty tail the first step left.
-    var repeatAllStash: [QueueEntry] = []
-    /// `id` of the track that was current when [repeatAllStash] was taken.
-    var repeatAllStashSeed: String?
     @ObservationIgnored var autoplayRefresh = AutoplayRefreshState()
+    @ObservationIgnored var autoplayEndTask: Task<Void, Never>?
+    @ObservationIgnored var autoplayRetryTask: Task<Void, Never>?
+    @ObservationIgnored var autoplayFetch: AutoplayFetch?
     @ObservationIgnored var queueEditRevision: UInt64 = 0
     @ObservationIgnored var sequencingTask: Task<Void, Never>?
     @ObservationIgnored var sequencingGeneration: UInt64 = 0

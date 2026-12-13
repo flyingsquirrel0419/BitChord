@@ -78,9 +78,22 @@ object SearchBridge {
         bridgeScope.launch {
             try {
                 Innertube.checkSession(generation)
-                val response = Innertube.searchTypeahead(query)
-                val hits = InnertubeParser.parseSearchPage(response, includeVideos = false)
-                    .map { result -> hitOf(result) }
+                suspend fun fetch(params: String?): List<SearchHit> {
+                    val response = Innertube.searchTypeahead(query, params)
+                    return InnertubeParser.parseSearchPage(response, includeVideos = false).map(::hitOf)
+                }
+                val mixed = fetch(null)
+                Innertube.checkSession(generation)
+                // Mixed results sometimes contain only browse cards. Keep
+                // those cards even if the anonymous song lookup fails.
+                val songs = if (mixed.any { it.videoId != null }) emptyList() else try {
+                    fetch(SearchFilter.SONGS.params)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    emptyList()
+                }
+                val hits = mergeTypeaheadResults(mixed, songs)
                 Innertube.checkSession(generation)
                 callback.onResult(json.encodeToString(ListSerializer(SearchHit.serializer()), hits), null, null)
             } catch (e: Throwable) {
