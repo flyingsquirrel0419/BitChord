@@ -89,7 +89,7 @@ extension PlaybackController {
         let prefs = ResolvePrefs.current()
         // A selected lossless source remains useful on Bluetooth; the output
         // encoding is reported separately from the source format.
-        if let shelved = QualityUpgrade.shelvedFor(mediaId) {
+        if let shelved = QualityUpgrade.shelvedFor(mediaId), shelved.stillEligible {
             debugLog.record("re-offering the upgrade already proved", about: mediaId)
             QualityUpgrade.onRaceStart(mediaId)
             racingLossless = true
@@ -365,7 +365,7 @@ extension PlaybackController {
         }
         guard let plan, !Task.isCancelled else { return }
         let target = await MainActor.run { () -> (PlaybackLoadSubmissionGate, UInt64)? in
-            guard self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+            guard stream.stillEligible, self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
                   self.playGeneration == generation, self.nextEntry?.id == mediaId,
                   self.loadedSourcePath == outgoing else { return nil }
             self.queueNextRevision &+= 1
@@ -541,6 +541,7 @@ extension PlaybackController {
             // where the samples it is about to replace actually are.
             let gate = await MainActor.run { self.loadSubmissionGate }
             try Task.checkCancellation()
+            guard stream.stillEligible else { return }
             guard let info = try gate.performIfCurrent(generation: generation, {
                 try engine.swapSourceIfCurrent(
                     request: LoadRequest(

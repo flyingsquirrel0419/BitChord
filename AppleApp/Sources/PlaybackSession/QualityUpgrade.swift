@@ -45,6 +45,11 @@ enum QualityUpgrade {
         var format: Format
         var durationSec: Int?
         var sourceConfigId: String? = nil
+
+        var stillEligible: Bool {
+            guard let sourceConfigId else { return true }
+            return SourceResolverBridge.shared.isPreferredSource(configId: sourceConfigId)
+        }
     }
 
     struct Target: Sendable {
