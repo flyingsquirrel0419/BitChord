@@ -345,6 +345,10 @@ struct LyricsPane: View {
         // describe something else — and it would still be sitting in the share
         // preview under the new song's name. The armed pick ends with them:
         // an armed bar that follows you into the next song is a trap.
+        .onChange(of: translator?.outcome) { _, outcome in
+            guard let outcome, outcome != .idle else { return }
+            PlaybackDebugLog.shared.record("lyrics translation: engine=\(translationEngine.rawValue) status=\(outcome)", about: trackId)
+        }
         .onChange(of: trackId) { _, _ in
             clearShareSelection()
             onSharePicking?(false)

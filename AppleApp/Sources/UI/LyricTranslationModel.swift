@@ -106,6 +106,10 @@ struct LyricModelSession: View {
                 }
             }
         }
+        .onChange(of: phase) { _, state in
+            guard state != .checking else { return }
+            PlaybackDebugLog.shared.record("lyrics model: engine=\(engine.rawValue) pair=\(detected)->\(target) phase=\(state)")
+        }
         .onChange(of: installedRevision) { _, _ in
             if batch != nil && phase == .missing { attempt &+= 1 }
         }
