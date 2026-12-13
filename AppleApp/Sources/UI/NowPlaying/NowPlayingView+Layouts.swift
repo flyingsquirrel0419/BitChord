@@ -94,6 +94,23 @@ extension NowPlayingView {
                         .accessibilityAction { dismiss() }
                 }
             }
+            .ignoresSafeArea(.container, edges: (isIPad || videoShowing) ? [] : .top)
+            .overlay(alignment: .topLeading) {
+                if !isIPad {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(width: 32, height: 32)
+                            .background(.black.opacity(0.48), in: Circle())
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close player")
+                    .padding(.leading, 8)
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 24)
                     .onEnded { value in
@@ -107,9 +124,6 @@ extension NowPlayingView {
             )
             .toolbar(.hidden, for: .navigationBar)
             .toolbarTitleDisplayMode(.inline)
-            // Only artwork can extend under the phone status bar. Keep the
-            // video and its theater and PiP buttons inside the safe area.
-            .ignoresSafeArea(.container, edges: (isIPad || videoShowing) ? [] : .top)
         }
     }
     #endif

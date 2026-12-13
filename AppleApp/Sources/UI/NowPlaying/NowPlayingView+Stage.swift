@@ -112,6 +112,11 @@ extension NowPlayingView {
                         } else if dy > 60 && pane != .main {
                             Haptics.play(.tap)
                             pane = .main
+                        } else if pane == .main && dy > 100 {
+                            #if os(iOS)
+                            guard !isIPad else { return }
+                            dismiss()
+                            #endif
                         }
                     }
             )
