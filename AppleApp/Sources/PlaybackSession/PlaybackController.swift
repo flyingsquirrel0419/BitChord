@@ -489,7 +489,7 @@ final class PlaybackController {
 
     /// Last resolve/upgrade/source decisions, for a UI "Debug log" action.
     var debugLogText: String { debugLog.dump() }
-    var diagnosticSnapshot: String { "engine=\(String(describing: engine.nerdStats()))\nroute=\(String(describing: engine.outputDevice()))\ntrim_edges=\(PlatformSettings.shared.getBoolean(key: "trim_edge_silence", default: false)) skip_non_music=\(PlatformSettings.shared.getBoolean(key: "skip_non_music", default: false))\noutput=\(String(describing: engine.outputHealth()))\nstate=\(state) automix=\(automixEnabled) volume=\(volume)" }
+    var diagnosticSnapshot: String { "engine=\(String(describing: engine.nerdStats()))\nroute=\(String(describing: engine.outputDevice()))\ntrim_edges=\(PlatformSettings.shared.getBoolean(key: "trim_edge_silence", default: false)) skip_non_music=\(PlatformSettings.shared.getBoolean(key: "skip_non_music", default: false))\noutput=\(String(describing: engine.outputHealth()))\nstate=\(state) repeatMode=\(repeatMode) autoplay=\(autoplayEnabled) automix=\(automixEnabled) volume=\(volume)" }
 
     let debugLog = PlaybackDebugLog.shared
     var pendingAutomixPlan: TransitionPlanRec?
