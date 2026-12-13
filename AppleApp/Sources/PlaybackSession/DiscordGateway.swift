@@ -29,6 +29,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private var awaitingAck = false
     /// The latest presence, re-sent after every READY.
     private var lastPresence: String?
+    private var lastThumbnail: String?
     private var artworkTask: URLSessionDataTask?
     private var artworkPaths: [String: String] = [:]
     private var retryArtworkAfter = Date.distantPast
@@ -69,6 +70,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         blockedToken = nil
         token = nil
         lastPresence = nil
+        lastThumbnail = nil
+        artworkPaths.removeAll()
         tearDown()
         setConnectionStatus("Disconnected")
     }
@@ -80,6 +83,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
             positionMs: positionMs, durationMs: durationMs, speed: speed, videoId: videoId,
             thumbnailUrl: thumbnailUrl
         )
+        lastThumbnail = thumbnailUrl
         lastPresence = payload
         if ready { sendPresence(payload) }
     }
@@ -242,6 +246,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         blockedToken = token
         token = nil
         lastPresence = nil
+        lastThumbnail = nil
+        artworkPaths.removeAll()
         tearDown()
         setConnectionStatus("Stopped · reconnect manually")
     }
@@ -262,7 +268,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private func sendPresence(_ payload: String) {
         artworkTask?.cancel()
         artworkTask = nil
-        guard let cover = DiscordArtwork(payload), let token, let session,
+        guard let cover = DiscordArtwork(payload, thumbnail: lastThumbnail), let token, let session,
               let endpoint = URL(string: "https://discord.com/api/v10/applications/\(cover.application)/external-assets") else {
             send(payload)
             PlaybackDebugLog.shared.record("Discord presence sent without proxy-eligible artwork")
@@ -279,7 +285,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         request.httpShouldHandleCookies = false
         request.setValue(token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try? JSONSerialization.data(withJSONObject: ["urls": [cover.url]])
+        request.httpBody = try? JSONSerialization.data(withJSONObject: ["urls": cover.urls])
         let connection = generation
         artworkTask = session.dataTask(with: request) { [weak self] data, response, error in
             guard let self, self.ready, self.generation == connection,

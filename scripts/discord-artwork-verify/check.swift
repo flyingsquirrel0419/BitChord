@@ -14,6 +14,15 @@ import Foundation
         precondition(cover.path(from: Data("[]".utf8)) == nil)
         precondition(DiscordArtwork(payload.replacingOccurrences(of:url,with:"https://private.example/cover")) == nil)
         precondition(DiscordArtwork(payload.replacingOccurrences(of:url,with:url+"?other"))!.path(from:data) == nil)
+        let sleeve = "https://lh3.googleusercontent.com/album=w600-h600"
+        let album = DiscordArtwork(payload, thumbnail: "https://lh3.googleusercontent.com/album=w88-h88")!
+        precondition(album.urls == [sleeve, url])
+        precondition(album.path(from: data) == path)
+        let both = try JSONSerialization.data(withJSONObject: [
+            ["url":url, "external_asset_path":path], ["url":sleeve, "external_asset_path":"mp:external/sleeve"]
+        ])
+        precondition(album.path(from: both) == "external/sleeve")
+        precondition(DiscordArtwork(payload, thumbnail: sleeve + "?signed=1")!.urls == [url])
         print("Discord artwork checks passed")
     }
 }
