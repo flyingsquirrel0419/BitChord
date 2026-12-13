@@ -13,10 +13,10 @@ private final class ArtworkFetchCount: @unchecked Sendable {
 }
 
 enum ArtworkChecks {
-    private static func fixture() -> Data {
-        let context = CGContext(data: nil, width: 300, height: 300, bitsPerComponent: 8, bytesPerRow: 0,
+    private static func fixture(side: Int = 300) -> Data {
+        let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
-        context.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.8, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+        context.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.8, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: CGFloat(side), height: CGFloat(side)))
         let data = NSMutableData()
         let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
         CGImageDestinationAddImage(destination, context.makeImage()!, nil)
@@ -34,11 +34,29 @@ enum ArtworkChecks {
         let large = "https://offline-artwork.invalid/cover=w1200-h1200-l90-rj"
         let image = fixture(), store = OfflineArtworkStore(audioDirectories: [audio], imageDirectory: images)
         let calls = ArtworkFetchCount()
-        let requests = ArtworkRequests(store: store) { _, _ in calls.increment(); return image }
+        let full = fixture(side: 1200)
+        let requests = ArtworkRequests(store: store) { url, _ in
+            calls.increment()
+            return url == large ? full : image
+        }
+        check(PlaybackArtwork.url(small) == large, "Now Playing requests the cache's full resolution")
+        check(PlaybackArtwork.url("https://lh3.googleusercontent.com/a=s88-c") == "https://lh3.googleusercontent.com/a=s1200-c", "square album URL upgrades")
+        let still = "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"
+        check(PlaybackArtwork.url(still).hasSuffix("/maxresdefault.jpg"), "video still requests maximum resolution")
+        let video = ArtworkRequests(store: store) { url, _ in url == still ? image : nil }
+        let fallback = await video.cover(original: still, headers: [:])
+        check(fallback != nil, "missing max-resolution still retries the original URL")
         let first = await requests.data(url: small, headers: [:])
+        check(PlaybackArtwork.needsFetch(first, url: small), "a list thumbnail still needs an upgrade")
         let second = await requests.data(url: large, headers: [:])
-        check(first != nil && first == second && calls.value == 1, "all cover sizes reuse one downloaded artwork image")
-        await store.retain(data: first!, url: small, headers: [:], audioPath: owner.path)
+        let reused = await requests.data(url: small, headers: [:])
+        check(second.flatMap(OfflineArtworkStore.pixels) == 1200 && reused == second && calls.value == 2,
+              "a full cover replaces the thumbnail and serves later list requests")
+        check(PlaybackArtwork.best(second, first) == second && PlaybackArtwork.best(first, nil) == first,
+              "late thumbnails and failed upgrades preserve the best available cover")
+        check(PlaybackArtwork.movieSize(source: CGSize(width: 1080, height: 1920), square: false)
+              == CGSize(width: 1080, height: 1440), "large animated covers retain detail at 3:4")
+        await store.retain(data: second!, url: small, headers: [:], audioPath: owner.path)
         DiskCache.clearFolder(images)
         let coldStore = OfflineArtworkStore(audioDirectories: [audio], imageDirectory: images)
         let coldCalls = ArtworkFetchCount()
@@ -58,10 +76,10 @@ enum ArtworkChecks {
 
         let privateOwner = audio.appendingPathComponent("private.wav"); try Data("private audio".utf8).write(to: privateOwner)
         await coldStore.retain(data: image, url: small, headers: ["Authorization": "fixture-A"], audioPath: privateOwner.path)
-        let otherAccount = await coldStore.cachedData(url: large, headers: ["Authorization": "fixture-B"])
+        let otherAccount = await coldStore.cachedData(url: small, headers: ["Authorization": "fixture-B"])
         check(otherAccount == nil, "offline artwork remains isolated by request credentials")
         await coldStore.retain(data: image, url: small, headers: ["Authorization": "fixture-B"], audioPath: privateOwner.path)
-        let staleAccount = await coldStore.cachedData(url: large, headers: ["Authorization": "fixture-A"])
+        let staleAccount = await coldStore.cachedData(url: small, headers: ["Authorization": "fixture-A"])
         check(staleAccount == nil, "replacing a protected cover cannot reuse a stale credential alias")
         let invalidOwner = audio.appendingPathComponent("invalid.wav"); try Data("audio".utf8).write(to: invalidOwner)
         let bad = await coldStore.retain(data: Data("not an image".utf8), url: small, headers: [:], audioPath: invalidOwner.path)
@@ -75,7 +93,7 @@ enum ArtworkChecks {
         let legacyURL = "https://legacy-artwork.invalid/cover=w256-h256-l90-rj"
         let legacyKey = SHA256.hash(data: Data(legacyURL.utf8)).map { String(format: "%02x", $0) }.joined()
         try image.write(to: images.appendingPathComponent(legacyKey))
-        let migrated = await coldStore.cachedData(url: legacyURL.replacingOccurrences(of: "256", with: "1200"), headers: [:])
+        let migrated = await coldStore.cachedData(url: legacyURL.replacingOccurrences(of: "256", with: "1200"), headers: [:], acceptSmaller: true)
         check(migrated != nil, "older cached thumbnails supply a larger offline display without another request")
 
         let cacheRoot = root.appendingPathComponent("artwork-stream-cache")

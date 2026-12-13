@@ -28,7 +28,7 @@ enum CanvasPlaylist {
                 else { continue }
                 variants.append((width, try resolve(lines[i+1])))
             }
-            if let best = variants.min(by: { abs($0.0 - 720) < abs($1.0 - 720) }) {
+            if let best = variants.min(by: { abs($0.0 - 1080) < abs($1.0 - 1080) }) {
                 next = best.1
                 continue
             }

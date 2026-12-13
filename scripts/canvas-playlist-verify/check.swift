@@ -9,6 +9,8 @@ struct Verify {
         #EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=360x480
         skip.m3u8
         #EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=720x960
+        skip720.m3u8
+        #EXT-X-STREAM-INF:BANDWIDTH=1800000,RESOLUTION=1080x1440
         clip.m3u8
         """
         let movie = try await CanvasPlaylist.movie(root) { url, bytes, _ in

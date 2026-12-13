@@ -116,13 +116,17 @@ extension PlaybackController {
     func refreshArtwork(_ entry: QueueEntry, source: String?) {
         let local = source.flatMap { $0.hasPrefix("/") ? LocalArtwork.reference(path: $0) : nil }
         guard let raw = entry.thumbnailUrl ?? local, !raw.isEmpty else { return }
-        let sized = SharedArtwork.sized(raw, 544) ?? raw
+        let sized = PlaybackArtwork.url(raw)
         let headers = WebDavBridge.shared.playbackHeaders(fileUrl: sized)
         let sourcePath = source
         Task {
-            var saved: Data?
-            if let sourcePath { saved = await OfflineArtworkStore.shared.data(audioPath: sourcePath) }
-            if saved == nil { saved = await ArtworkRequests.shared.data(url: sized, headers: headers) }
+            var saved = entry.artworkData
+            if let sourcePath {
+                saved = PlaybackArtwork.best(saved, await OfflineArtworkStore.shared.data(audioPath: sourcePath))
+            }
+            if PlaybackArtwork.needsFetch(saved, url: raw) {
+                saved = PlaybackArtwork.best(saved, await ArtworkRequests.shared.cover(original: raw, headers: headers))
+            }
             guard let data = saved, !data.isEmpty else { return }
             var covered = entry; covered.artworkData = data
             if !entry.isLocal { await StreamFileCache.shared.remember(covered) }
@@ -130,7 +134,7 @@ extension PlaybackController {
                 await OfflineArtwork.preserve(covered, audioPath: asset.path)
             }
             await MainActor.run { [weak self] in
-                guard let self, self.current?.id == entry.id else { return }
+                guard let self, self.current?.id == entry.id, self.current?.thumbnailUrl == entry.thumbnailUrl else { return }
                 self.current?.artworkData = data
                 if !LocalArtwork.isReference(raw), let i = self.queue.firstIndex(where: { $0.id == entry.id }) {
                     self.queue[i].artworkData = data

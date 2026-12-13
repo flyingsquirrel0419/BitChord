@@ -12,7 +12,7 @@ actor AnimatedArtworkAssets {
 
     func preparedVideo(for source: URL, square: Bool = false) async -> URL? {
         let shape = square ? "square" : "tall"
-        if source.isFileURL && source.lastPathComponent.hasSuffix("-now-playing-\(shape).mp4") {
+        if source.isFileURL && source.lastPathComponent.hasSuffix("-now-playing-v3-\(shape).mp4") {
             return source
         }
         let key = "\(source.absoluteString)|\(shape)"
@@ -27,7 +27,7 @@ actor AnimatedArtworkAssets {
     private func makeVideo(for source: URL, square: Bool) async -> URL? {
         let shape = square ? "square" : "tall"
         let output = DiskCache.cachesSubfolder("canvas-now-playing").appendingPathComponent(
-            "\(DiskCache.hashName(source.absoluteString))-now-playing-\(shape).mp4"
+            "\(DiskCache.hashName(source.absoluteString))-now-playing-v3-\(shape).mp4"
         )
         if FileManager.default.fileExists(atPath: output.path) {
             DiskCache.allowLockedPlayback(output)
@@ -49,7 +49,7 @@ actor AnimatedArtworkAssets {
         }
         let bounds = CGRect(origin: .zero, size: size).applying(preferred)
         guard bounds.width > 0, bounds.height > 0 else { return nil }
-        let target = square ? CGSize(width: 720, height: 720) : CGSize(width: 720, height: 960)
+        let target = PlaybackArtwork.movieSize(source: bounds.standardized.size, square: square)
         let scale = max(target.width / bounds.width, target.height / bounds.height)
         let transform = preferred
             .concatenating(CGAffineTransform(translationX: -bounds.minX, y: -bounds.minY))
@@ -92,7 +92,7 @@ actor AnimatedArtworkAssets {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: video))
         generator.appliesPreferredTrackTransform = true
         guard let image = try? generator.copyCGImage(at: .zero, actualTime: nil) else { return nil }
-        return UIImage(cgImage: image).jpegData(compressionQuality: 0.86)
+        return UIImage(cgImage: image).jpegData(compressionQuality: 0.94)
     }
 }
 #endif
