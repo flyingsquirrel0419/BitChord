@@ -1098,3 +1098,29 @@ fn retiring_the_stretch_drains_rather_than_drops() {
         "the stage should be gone after the drain"
     );
 }
+
+#[test]
+fn producer_can_rest_when_below_target_but_unable_to_write() {
+    use super::super::render::render_available;
+    let path = std::env::temp_dir().join(format!("bitchord-rest-{}.wav", std::process::id()));
+    test_wav(&path, 2.0, 440.0);
+    let mut state = armed_test_state(&path, &path, Phase::Arming);
+    state.transition = None;
+    state.incoming = None;
+    let (mut producer, _consumer) = rtrb::RingBuffer::new(1024);
+    assert!(render_available(&mut state, &mut producer));
+    assert!(!render_available(&mut state, &mut producer));
+    // The final samples are still audible. No new samples can be produced
+    // until the device drains them or a new track arrives.
+    state.current = None;
+    let (mut empty, _sink) = rtrb::RingBuffer::new(4096);
+    while state.pipeline_tail_frames > 0 {
+        assert!(render_available(&mut state, &mut empty));
+    }
+    for direct in [false, true] {
+        state.bit_perfect = direct;
+        assert!(!render_available(&mut state, &mut empty));
+        assert!(state.playing);
+    }
+    let _ = std::fs::remove_file(path);
+}

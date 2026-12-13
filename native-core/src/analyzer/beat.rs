@@ -216,7 +216,7 @@ fn infer(values: &[f32], frames: usize) -> Option<Inference> {
     if let Some(inference) = try_accelerated(values, frames, accelerator.as_deref()) {
         return Some(inference);
     }
-    // The rten pass keeps its model lock for the whole track, as before: a
+    // The rten pass holds the same model for the whole track: a
     // reconfiguration mid-pass must not hand one analysis two different graphs.
     models::with_beat(|model| infer_chunks(model, values, frames))
         .flatten()
@@ -404,6 +404,7 @@ fn infer_rten_chunks(
     let mut downbeat_logits = vec![0.0f32; frames];
     for chunk in rten_chunk_plan(frames) {
         let (beat, downbeat) = run(chunk.start, chunk.length)?;
+        crate::pace::tick();
         for index in chunk.keep_from..chunk.keep_to {
             let target = chunk.start + index;
             if target >= frames {

@@ -88,10 +88,10 @@ pub(super) fn plan_automix_impl_with_tier_and_phrase_bars(
 ) -> TransitionPlanRec {
     let _inference_budget = crate::analyzer::InferenceBudget::new(tier.inference_threads());
     let _paced = crate::pace::Paced::arm(tier.analysis_duty());
-    let skip_vocals = !tier.runs_vocal_model();
+    let skip_vocals = !tier.runs_vocal_model() || crate::pace::backgrounded();
     let empty_headers = std::collections::HashMap::new();
     if skip_vocals {
-        log::info!("automix: EFFICIENT tier — beat grid + energy, vocal model skipped");
+        log::info!("automix: beat grid + energy, vocal model skipped");
     }
     let plan = crate::analyzer::plan_pair_with_phrase_bars(
         outgoing,
@@ -145,6 +145,12 @@ pub(super) fn plan_automix_impl_with_tier_and_phrase_bars(
         },
     );
     TransitionPlanRec::from(plan)
+}
+
+/// Scene changes also apply to analysis that started before screen lock.
+#[uniffi::export]
+pub fn set_analysis_backgrounded(backgrounded: bool) {
+    crate::pace::set_backgrounded(backgrounded);
 }
 
 /// lofty-backed metadata read for the local library scanner (spec §4).
@@ -252,6 +258,9 @@ pub fn rank_automix_candidates(
     crossfade_seconds: f64,
     skip_vocals: bool,
 ) -> Vec<u32> {
+    // Queue ranking can outlive a scene change just like a transition plan.
+    let _paced = crate::pace::Paced::arm(None);
+    let skip_vocals = skip_vocals || crate::pace::backgrounded();
     crate::analyzer::rank_candidate_indices(
         &current_path,
         &candidate_paths,

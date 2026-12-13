@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 
 use super::BeatAccelerator;
 
-static BEAT: Mutex<Option<Model>> = Mutex::new(None);
+static BEAT: Mutex<Option<Arc<Model>>> = Mutex::new(None);
 static VOCAL: Mutex<Option<Model>> = Mutex::new(None);
 /// A digest of the two graphs this process actually loaded. The analysis cache
 /// keys on it, so a model change cannot reuse an Analysis made by the old one.
@@ -52,7 +52,11 @@ pub(super) fn run_options() -> rten::RunOptions {
     static ONE: OnceLock<Arc<rten::ThreadPool>> = OnceLock::new();
     static TWO: OnceLock<Arc<rten::ThreadPool>> = OnceLock::new();
     static FOUR: OnceLock<Arc<rten::ThreadPool>> = OnceLock::new();
-    let requested = INFERENCE_THREADS.with(|value| value.get());
+    let requested = if crate::pace::backgrounded() {
+        1
+    } else {
+        INFERENCE_THREADS.with(|value| value.get())
+    };
     let (slot, threads) = match requested { 1 => (&ONE, 1), 4 => (&FOUR, 4), _ => (&TWO, 2) };
     let pool = slot.get_or_init(|| {
         let available = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -82,7 +86,7 @@ pub fn configure(beat_path: &str, vocal_path: &str) -> (bool, bool) {
                 match Model::load_file(beat_path) {
                     Ok(model) => {
                         log::info!("automix: loaded beat model from {beat_path}");
-                        Some(model)
+                        Some(Arc::new(model))
                     }
                     Err(err) => {
                         log::warn!("automix: beat model failed to load ({err}); energy fallback");
@@ -214,8 +218,11 @@ pub fn vocal_ready() -> bool {
 }
 
 pub fn with_beat<T>(f: impl FnOnce(&Model) -> T) -> Option<T> {
-    let slot = BEAT.lock().unwrap();
-    slot.as_ref().map(f)
+    // Keep a consistent graph without locking model configuration during rests.
+    static RUN: Mutex<()> = Mutex::new(());
+    let _serial = RUN.lock().unwrap();
+    let model = BEAT.lock().unwrap().clone()?;
+    Some(f(&model))
 }
 
 pub fn with_vocal<T>(f: impl FnOnce(&Model) -> T) -> Option<T> {
