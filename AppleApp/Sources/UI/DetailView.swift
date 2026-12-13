@@ -180,7 +180,9 @@ struct DetailView: View {
                 try? await Task.sleep(nanoseconds: UInt64(delaySeconds) * 1_000_000_000)
             }
             guard !Task.isCancelled else { return }
-            let result = await ArtistSignatureRepository.shared.signature(for: request.name, endpointOverride: request.endpoint)
+            let result = await ArtistSignatureRepository.shared.signature(for: request.name, endpointOverride: request.endpoint) { [id = request.browseID] reason in
+                PlaybackDebugLog.shared.record("artist signature: \(reason)", about: id)
+            }
             guard !Task.isCancelled, request == signatureRequest else { return }
             let attempt = "delaySeconds=\(delaySeconds)"
             switch result {
@@ -195,7 +197,7 @@ struct DetailView: View {
                     PlaybackDebugLog.shared.record("artist signature: decode failed bytes=\(data.count) \(attempt)", about: browseId)
                     continue
                 }
-                PlaybackDebugLog.shared.record("artist signature: decoded svg=\(found.isSVG) bytes=\(data.count) \(attempt)", about: browseId)
+                PlaybackDebugLog.shared.record("artist signature: decoded logo=\(found.isLogo) svg=\(found.isSVG) bytes=\(data.count) \(attempt)", about: browseId)
                 signatureBitmap = bitmap
                 artistSignature = found
                 return
@@ -480,7 +482,7 @@ struct DetailView: View {
                         signatureImage(Image(nsImage: bitmap), svg: signature.isSVG)
                             .frame(height: 78)
                         #endif
-                        Text("Signed by \(title)")
+                        Text(signature.isLogo ? title : "Signed by \(title)")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(.white.opacity(0.9))
                             .lineLimit(1)

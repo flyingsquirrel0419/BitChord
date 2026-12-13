@@ -75,7 +75,7 @@ extension SettingsView {
                 SettingsToggleLine(
                     glyph: .theme,
                     title: "Artist Signatures (Experimental)",
-                    subtitle: "Show Wikimedia artist signatures on artist pages",
+                    subtitle: "Show a Wikimedia signature or a matching artist logo when available",
                     isOn: Binding(
                         get: { artistSignatures },
                         set: { value in
