@@ -12,7 +12,7 @@ import zipfile
 parser = argparse.ArgumentParser()
 parser.add_argument('--version', required=True)
 parser.add_argument('--output-dir', required=True, type=Path)
-parser.add_argument('--stable-repository', help='GitHub owner/repo for the stable FlareStore feed')
+parser.add_argument('--stable-repository', help='GitHub owner/repo for stable sideloading feeds')
 parser.add_argument('--release-date', type=date.fromisoformat, default=datetime.now(timezone.utc).date())
 args = parser.parse_args()
 files = list(args.output_dir.glob(f'BitChord-{args.version}-build*-ios-unsigned.ipa'))
@@ -63,7 +63,9 @@ if args.stable_repository:
         # Older readers look for the latest version directly on the app.
         version=version, versionDate=published, downloadURL=download, size=size,
     )
-    feed = dict(name='BitChord', identifier=app['bundleIdentifier'] + '.source',
-                sourceURL=f'{home}/releases/latest/download/flarestore.json',
-                website=home, iconURL=icon, apps=[app], news=[])
-    (args.output_dir / 'flarestore.json').write_text(json.dumps(feed, indent=2) + '\n')
+    # One app identity and one release, even when a reader imports both aliases.
+    for filename in ('source.json', 'flarestore.json'):
+        feed = dict(name='BitChord', identifier=app['bundleIdentifier'] + '.source',
+                    sourceURL=f'{home}/releases/latest/download/{filename}',
+                    website=home, iconURL=icon, apps=[app], news=[])
+        (args.output_dir / filename).write_text(json.dumps(feed, indent=2) + '\n')

@@ -47,9 +47,12 @@ YouTube Music을 검색하고 둘러보고 재생하세요. 다운로드한 곡,
 
 ## 설치
 
-**FlareStore**에서 아래 주소를 저장소로 추가하면 정식 업데이트를 확인할 수 있어요. 업데이트할 때는 기존 서명 ID를 유지하세요.
+사이드로더에서 **소스 → 소스 추가**를 열고 아래 주소 중 하나만 등록하세요. 두 주소 모두 정식 버전을 제공해요. 업데이트할 때는 기존 서명 ID를 유지하세요.
 
-`https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json`
+| 앱 | 소스 주소 |
+| --- | --- |
+| AltStore Classic · SideStore | `https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/source.json` |
+| FlareStore | `https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json` |
 
 1. [최신 릴리스](https://github.com/flyingsquirrel0419/BitChord/releases/latest)의 **Assets**에서 이름이 `-ios-unsigned.ipa`로 끝나는 파일을 받으세요. iOS 또는 iPadOS 18 이상이 필요합니다.
 2. [AltStore](https://altstore.io), [SideStore](https://sidestore.io), [Sideloadly](https://sideloadly.io) 중 하나로 IPA에 서명하고 설치하세요. 기기에서 요청하면 개발자 프로필을 신뢰하도록 설정하세요.

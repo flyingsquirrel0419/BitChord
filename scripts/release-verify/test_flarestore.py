@@ -15,6 +15,7 @@ class FlareStoreTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.ipa = self.root / 'BitChord-1.2.3-build51-ios-unsigned.ipa'
+        self.source = self.root / 'source.json'
         self.feed = self.root / 'flarestore.json'
         with zipfile.ZipFile(self.ipa, 'w') as archive:
             archive.writestr('Payload/BitChord.app/Info.plist', plistlib.dumps({
@@ -45,15 +46,25 @@ class FlareStoreTest(unittest.TestCase):
         for key in ['downloadURL', 'size', 'version']:
             self.assertEqual(app[key], version[key])
 
+    def test_sideloading_source_tracks_the_same_release(self):
+        subprocess.run(self.cmd + ['--stable-repository', 'example/BitChord'], check=True)
+        source = json.loads(self.source.read_text())
+        flarestore = json.loads(self.feed.read_text())
+        self.assertEqual(source.pop('sourceURL'), 'https://github.com/example/BitChord/releases/latest/download/source.json')
+        flarestore.pop('sourceURL')
+        self.assertEqual(source, flarestore)
+
     def test_no_feed_by_default(self):
         subprocess.run(self.cmd, check=True)
         self.assertFalse(self.feed.exists())
+        self.assertFalse(self.source.exists())
 
     def test_rejects_mismatched_build(self):
         self.ipa.rename(self.root / self.ipa.name.replace('build51', 'build52'))
         result = subprocess.run(self.cmd + ['--stable-repository', 'example/BitChord'], capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(self.feed.exists())
+        self.assertFalse(self.source.exists())
 
 
 if __name__ == '__main__':
