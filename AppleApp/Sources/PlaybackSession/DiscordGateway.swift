@@ -34,6 +34,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
     private var artworkPaths: [String: String] = [:]
     private var retryArtworkAfter = Date.distantPast
     private var failures = 0
+    private var retryExponent = 0
     /// Bumped on every connect, so callbacks from a socket already replaced are ignored.
     private var generation = 0
     private var receivedHello = false
@@ -60,6 +61,7 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         disconnect()
         self.token = token
         failures = 0
+        retryExponent = 0
         oversizedReceiveFailures = 0
         setConnectionStatus("Connecting")
         PlaybackDebugLog.shared.record("Discord gateway connecting")
@@ -141,7 +143,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         tearDown()
         failures += 1
         setConnectionStatus("Retrying")
-        let delay = min(60, pow(2, Double(min(failures, 6))))
+        retryExponent = min(6, retryExponent + 1)
+        let delay = min(60, pow(2, Double(retryExponent)))
         PlaybackDebugLog.shared.record("Discord gateway reconnect scheduled closeStatus=\(closeCode.map(String.init) ?? "unknown") delay=\(Int(delay))s")
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             self?.reconnectTimer = nil
@@ -219,6 +222,8 @@ final class DiscordGateway: NSObject, URLSessionWebSocketDelegate {
         case 1:
             beat()
         case 11:
+            // READY alone is common on short-lived connections. Wait for a live heartbeat.
+            if ready && awaitingAck { retryExponent = 0 }
             awaitingAck = false
         case 7, 9:
             // Reconnect (7) or invalid session (9). This client never resumes, so
