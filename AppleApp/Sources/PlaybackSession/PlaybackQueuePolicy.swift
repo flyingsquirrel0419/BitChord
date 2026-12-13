@@ -13,8 +13,13 @@ enum PlaybackQueuePolicy {
     /// Rows after the committed queue that can be reconsidered by AutoMix.
     static let sequencingWindowRows = 10
 
-    static func shouldLeaveRepeatAll(searchRadio: Bool, autoplay: Bool, repeatAll: Bool, hasSeed: Bool) -> Bool {
-        searchRadio && autoplay && repeatAll && hasSeed
+    static func shouldLeaveRepeatAll(radioSeed: Bool, autoplay: Bool, repeatAll: Bool, hasSeed: Bool) -> Bool {
+        radioSeed && autoplay && repeatAll && hasSeed
+    }
+
+    static func urlLookahead(repeatOne: Bool, metered: Bool) -> Int {
+        if repeatOne { return metered ? 0 : 1 }
+        return metered ? 1 : 3
     }
 
     static func shouldRefillAutoplay(upcomingCount: Int) -> Bool {
@@ -123,6 +128,8 @@ struct AutoplayRefreshState {
         latest = request
         return request
     }
+
+    func isLatest(_ request: Request) -> Bool { latest == request }
 
     func accepts(_ request: Request, current: Context) -> Bool {
         latest == request && request.context == current

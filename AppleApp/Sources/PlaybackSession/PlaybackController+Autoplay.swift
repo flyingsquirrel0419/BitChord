@@ -57,7 +57,8 @@ extension PlaybackController {
                     if retry {
                         Task { @MainActor [weak self] in
                             try? await Task.sleep(for: .seconds(2))
-                            self?.maybeAutoplay(force: true)
+                            guard let self, !Task.isCancelled, self.autoplayRefresh.isLatest(request) else { return }
+                            self.maybeAutoplay(force: true)
                         }
                     }
                     return
@@ -94,15 +95,22 @@ extension PlaybackController {
                     )
                 }
                 // Ordered by taste once, as a batch, before anyone has seen it.
-                let scores = self.tasteScores(extras)
+                let scores = extras.count > 1 ? self.tasteScores(extras) : []
                 let ordered = PlaybackQueuePolicy.ranked(Array(extras.indices), scores: scores).prefix(room).map { extras[$0] }
                 PlaybackDebugLog.shared.record("autoplay: \(songs.count) candidates, \(ordered.count) appended (room=\(room))", about: videoId)
                 guard !ordered.isEmpty else { return }
                 self.autoplayRefresh.noteFilled()
                 self.queue = PlaybackQueuePolicy.appendingFill(kept, extras: ordered)
                 self.persistSession()
-                self.syncEngineQueueNext()
-                self.scheduleSequencing()
+                // An appended tail never replaces the active repeat-one reader.
+                if self.repeatMode == .one {
+                    self.nowPlaying.updateCommands(canNext: true, canPrevious: self.current != nil,
+                        canSeek: self.engineLoadedId != nil && self.duration > 0)
+                    self.warmUpcoming(around: self.playingIndex, generation: self.playGeneration)
+                } else {
+                    self.syncEngineQueueNext()
+                    self.scheduleSequencing()
+                }
             }
         }
     }
