@@ -1,5 +1,7 @@
 package com.music.bitchord.data.lyrics
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,6 +16,14 @@ import kotlin.test.assertTrue
  */
 class LyricsTranslationTest {
 
+    @Test fun verseKeepsTimeSlotsAndRejectsCollapsedLines() {
+        val source = listOf("Stay", "until dawn")
+        fun split(json: String) = LyricsTranslation.verseParts(Json.parseToJsonElement(json).jsonArray, source)
+        assertEquals(listOf("곁에 있어 줘", "동이 틀 때까지"), split("""[["곁에 있어 줘\n동이 틀 때까지","Stay\nuntil dawn"]]"""))
+        assertEquals(null, split("""[["동이 틀 때까지 곁에 있어 줘","Stay\nuntil dawn"]]"""))
+        assertEquals(null, split("""[["다른\n노래","Other\nwords"]]"""))
+    }
+
     private fun line(text: String, words: Int = 0) = LyricLineDto(
         timeMs = 0,
         text = text,
@@ -21,6 +31,18 @@ class LyricsTranslationTest {
             LyricWordDto(it * 100L, it * 100L + 100L, "w$it")
         },
     )
+
+    @Test
+    fun translationKeepsRowsWhenSeparatorsChange() {
+        fun split(json: String) = LyricsTranslation.translatedParts(Json.parseToJsonElement(json).jsonArray, 2)
+        val separate = """[["مرحبا","Hello"],["0001","\uE0000001\uE001"],["اليوم","Today"]]"""
+        assertEquals(listOf("مرحبا", "اليوم"), split(separate))
+        val combined = """[["你好\n\uE0000001\uE000\n今天","Hello and today"]]"""
+        assertEquals(listOf("你好", "今天"), split(combined))
+        assertEquals(listOf("1999", "2026"), split("""[["1999\n0001\n2026"]]"""))
+        assertEquals(null, split("""[["one\n0002\ntwo"]]"""))
+        assertEquals(null, split("""[["one\ntwo"]]"""))
+    }
 
     // ---- Same language -----------------------------------------------------
 

@@ -1,5 +1,6 @@
 package com.music.bitchord.data.lyrics
 
+import com.music.bitchord.data.settings.PlatformSettings
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -24,14 +25,24 @@ internal object TranslationCache {
 
     private val memory = BoundedLru<String, String>(MEMORY_ENTRIES)
 
-    fun get(key: String): CachedTranslation? {
-        memory[key]?.let { document ->
-            return runCatching {
-                json.decodeFromString(CachedTranslation.serializer(), document)
-            }.getOrNull()
-        }
+    private val enabled get() = PlatformSettings.getBoolean("lyrics_cache_enabled", true)
+
+    fun document(key: String): String? {
+        if (!enabled) return null
+        memory[key]?.let { return it }
         val stored = read(key) ?: return null
         memory[key] = stored
+        return stored
+    }
+
+    fun store(key: String, document: String) {
+        if (!enabled) return
+        memory[key] = document
+        write(key, document)
+    }
+
+    fun get(key: String): CachedTranslation? {
+        val stored = document(key) ?: return null
         return runCatching {
             json.decodeFromString(CachedTranslation.serializer(), stored)
         }.getOrNull()
@@ -41,8 +52,7 @@ internal object TranslationCache {
         val document = runCatching {
             json.encodeToString(CachedTranslation.serializer(), entry)
         }.getOrNull() ?: return
-        memory[key] = document
-        write(key, document)
+        store(key, document)
     }
 
     fun clear() {

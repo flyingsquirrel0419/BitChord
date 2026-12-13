@@ -179,10 +179,34 @@ struct LyricsSourceOption: Identifiable, Decodable {
 
 struct TranslationPreferenceView: View {
     @Binding var selection: String
+    @Environment(\.locale) private var locale
+    @AppStorage("lyrics_translation_engine") private var engine: LyricsTranslator.Engine = .device
+    @AppStorage("lyrics_auto_translate") private var autoTranslate = true
     let translator: LyricsTranslator
     @State private var search = ""
     var body: some View {
         List {
+            Section {
+                Toggle("Automatically Translate Lyrics", isOn: $autoTranslate)
+                Picker("Translation Engine", selection: $engine) {
+                    Text("On Device · Fast (Experimental)").tag(LyricsTranslator.Engine.device)
+                    if #available(iOS 26.4, macOS 26.4, *) {
+                        Text("On Device · High Quality (Experimental)").tag(LyricsTranslator.Engine.fluent)
+                    }
+                    Text("Google Translate · Online").tag(LyricsTranslator.Engine.google)
+                }
+            } footer: {
+                if engine == .google {
+                    Text("BitChord sends lyrics to Google Translate when you open them.")
+                } else if engine == .fluent {
+                    Text("Uses Apple Intelligence when available for more natural translations. Otherwise uses standard offline models.")
+                } else {
+                    Text("Uses Apple’s low-power translation models. Lyrics stay on this device for translation.")
+                }
+            }
+            if engine != .google, let target = translator.translationTarget(selection.isEmpty ? locale.identifier : selection) {
+                LyricModelSettings(target: LyricBatch.languageID(target.code), engine: engine)
+            }
             Button { selection = "" } label: {
                 HStack { Text("Follow the App Language"); Spacer(); if selection.isEmpty { Image(systemName: "checkmark") } }
             }

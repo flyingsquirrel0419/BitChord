@@ -14,9 +14,7 @@ import AppKit
 
 struct LyricsPane: View {
     var lines: [LyricLineDto]
-    /// The lyric before translation, when the caller has it. The pane shows
-    /// the translation in place; the share card needs both, original above and
-    /// translation underneath.
+    /// Original lines for the share card.
     var originalLines: [LyricLineDto]? = nil
     var loading: Bool
     /// The transport clock. Only the ticker and the line being sung read it,
@@ -72,6 +70,10 @@ struct LyricsPane: View {
     @State private var reading = false
     @State private var focus = LyricFocusState()
     @State private var cache = LyricsDocumentCache()
+    @Environment(\.locale) private var locale
+    @AppStorage("translation_language") private var translationLanguage = ""
+    @AppStorage("lyrics_translation_engine") private var translationEngine: LyricsTranslator.Engine = .device
+    @AppStorage("lyrics_auto_translate") private var autoTranslate = true
     @AppStorage("lyrics_blur") private var lyricsBlur = true
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -167,6 +169,7 @@ struct LyricsPane: View {
             let mode = tapMode
             LyricRowView(
                 row: row,
+                subtitle: autoTranslate ? translator?.subtitle(at: row.id, original: lines[row.id]) : nil,
                 document: ObjectIdentifier(document),
                 active: active,
                 look: look(for: row, document: document, focus: focus, active: active),
@@ -227,10 +230,6 @@ struct LyricsPane: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    if let translator {
-                        LyricsTranslationNote(outcome: translator.outcome)
-                            .padding(.horizontal, 12)
-                    }
                     ScrollViewReader { proxy in
                         let document = cache.document(for: lines)
                         let focus = currentFocus(document)
@@ -261,6 +260,12 @@ struct LyricsPane: View {
                         .onChange(of: trackId) { _, _ in
                             reading = false
                             proxy.scrollTo(focus.lead, anchor: scrollAnchor)
+                        }
+                        .onChange(of: translationIdentity) { _, _ in
+                            // Adding subtitles changes every row above the current line.
+                            if document.synced && !reading {
+                                proxy.scrollTo(focus.lead, anchor: scrollAnchor)
+                            }
                         }
                         .onChange(of: focus.lead) { _, index in
                             // Not while the listener is reading. A list that
@@ -301,12 +306,17 @@ struct LyricsPane: View {
                         shareBar
                             .padding(.horizontal, 12)
                     }
-                    if sourceVisible, let credit = attribution {
+                    if (sourceVisible && (attribution != nil || (autoTranslate && translator?.outcome == .unavailable))) ||
+                        (autoTranslate && translator?.outcome == .working) {
                         HStack(spacing: 8) {
-                            Text(credit)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.72))
-                            if let onChangeSource {
+                            if let credit = attribution, sourceVisible {
+                                Text(credit)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.white.opacity(0.72))
+                                    .lineLimit(2)
+                            }
+                            translationStatus
+                            if sourceVisible, let onChangeSource {
                                 Button("Change", action: onChangeSource)
                                     .buttonStyle(.plain)
                                     .font(.subheadline.weight(.semibold))
@@ -324,11 +334,21 @@ struct LyricsPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .task(id: TranslationKey(track: trackId, signature: lyricsSignature,
+                                 language: translationLanguage, locale: locale.identifier,
+                                 enabled: autoTranslate, engine: translationEngine, loading: loading)) {
+            guard !Task.isCancelled else { return }
+            updateTranslation()
+        }
         // A share card belongs to the song and the lyric it quoted. A new track,
         // or a different lyric source for the same one, makes the old card
         // describe something else — and it would still be sitting in the share
         // preview under the new song's name. The armed pick ends with them:
         // an armed bar that follows you into the next song is a trap.
+        .onChange(of: translator?.outcome) { _, outcome in
+            guard let outcome, outcome != .idle else { return }
+            PlaybackDebugLog.shared.record("lyrics translation: engine=\(translationEngine.rawValue) status=\(outcome)", about: trackId)
+        }
         .onChange(of: trackId) { _, _ in
             clearShareSelection()
             onSharePicking?(false)
@@ -348,6 +368,31 @@ struct LyricsPane: View {
         } message: {
             Text(photoSaveMessage)
         }
+    }
+
+    private struct TranslationKey: Equatable {
+        let track: String
+        let signature: Int
+        let language: String
+        let locale: String
+        let enabled: Bool
+        let engine: LyricsTranslator.Engine
+        let loading: Bool
+    }
+
+    private func updateTranslation() {
+        guard let translator else { return }
+        guard autoTranslate, !loading, hasTrack else {
+            translator.reset()
+            return
+        }
+        translator.translateAutomatically(trackId: trackId, lines: lines,
+                                          preferred: translationLanguage, locale: locale, engine: translationEngine)
+    }
+
+    private var translationIdentity: ObjectIdentifier? {
+        guard autoTranslate, let first = translator?.translatedLines?.first else { return nil }
+        return ObjectIdentifier(first)
     }
 
     /// What makes one lyric document different from another: the line objects
@@ -436,7 +481,7 @@ struct LyricsPane: View {
     private var shareCardKey: ShareCardKey {
         ShareCardKey(
             selection: selection,
-            translated: translator?.translatedLines != nil,
+            translated: translationIdentity,
             storyFormat: storyCardFormat
         )
     }
@@ -450,7 +495,7 @@ struct LyricsPane: View {
 
     private struct ShareCardKey: Equatable {
         var selection: Set<Int>
-        var translated: Bool
+        var translated: ObjectIdentifier?
         var storyFormat: Bool
     }
 
@@ -470,10 +515,9 @@ struct LyricsPane: View {
     /// becomes the omission mark, so the picture says the verse was cut rather
     /// than letting two distant halves read as if they ran on (upstream
     /// LyricsShare.kt:249). The line quoted is the original and the translation
-    /// travels as its sub-line — the pane shows the translation in place, but a
-    /// card that never says what was actually sung is not a quote.
+    /// travels as its sub-line.
     private var pickedCardLines: [LyricShareCard.Line] {
-        let subLines = translator?.translatedLines
+        let subLines = autoTranslate ? translator?.translatedLines : nil
         let subbed = subLines?.count == lines.count
         var out: [LyricShareCard.Line] = []
         var previous = -1
@@ -566,9 +610,36 @@ struct LyricsPane: View {
     }
     #endif
 
+    @ViewBuilder
+    private var translationStatus: some View {
+        if autoTranslate, let translator, let job = translator.deviceJob, job.engine == translationEngine {
+            LyricModelSession(engine: job.engine, target: LyricBatch.languageID(job.target),
+                              batch: job.batch, progress: job.engine == .fluent ? { slot, text in
+                translator.publishSlot(slot, text: text, job: job, lines: lines)
+            } : nil) { results, same, cached in
+                translator.finishDevice(job, lines: lines, results: results, same: same, cached: cached)
+            }
+            .id(job.id)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.white.opacity(0.72))
+            .tint(.white)
+        } else if autoTranslate, let translator, translator.outcome == .unavailable {
+            HStack {
+                LyricsTranslationNote(outcome: translator.outcome)
+                Button("Retry") {
+                    translator.reset()
+                    updateTranslation()
+                }
+            }
+        } else if autoTranslate, translator?.outcome == .working {
+            Text("Translating…").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.72))
+        }
+    }
+
     private var attribution: String? {
         guard let sourceLabel, !sourceLabel.isEmpty else { return nil }
         if alignmentInProgress { return "Lyrics by \(sourceLabel) · syncing words…" }
+        if autoTranslate, translator?.outcome == .working { return "Lyrics by \(sourceLabel)" }
         // Claim only what the audio actually timed. "Synced by BitChord" used
         // to appear when a single line matched; a part-timed lyric now says
         // how much, and a pass that matched nothing claims nothing.
