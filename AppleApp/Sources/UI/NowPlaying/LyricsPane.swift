@@ -72,6 +72,7 @@ struct LyricsPane: View {
     @State private var cache = LyricsDocumentCache()
     @Environment(\.locale) private var locale
     @AppStorage("translation_language") private var translationLanguage = ""
+    @AppStorage("lyrics_translation_engine") private var translationEngine: LyricsTranslator.Engine = .device
     @AppStorage("lyrics_auto_translate") private var autoTranslate = true
     @AppStorage("lyrics_blur") private var lyricsBlur = true
     #if os(iOS)
@@ -229,7 +230,17 @@ struct LyricsPane: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    if autoTranslate, let translator, translator.outcome == .unavailable {
+                    if autoTranslate, let translator, let job = translator.deviceJob, job.engine == translationEngine {
+                        LyricModelSession(engine: job.engine, target: LyricBatch.languageID(job.target),
+                                          batch: job.batch) { results, same in
+                            translator.finishDevice(job, lines: lines, results: results, same: same)
+                        }
+                        .id(job.id)
+                        .font(.callout)
+                        .foregroundStyle(.white)
+                        .tint(.white)
+                        .padding(.horizontal, 12)
+                    } else if autoTranslate, let translator, translator.outcome == .unavailable {
                         HStack {
                             LyricsTranslationNote(outcome: translator.outcome)
                             Button("Retry") {
@@ -340,7 +351,7 @@ struct LyricsPane: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: TranslationKey(track: trackId, signature: lyricsSignature,
                                  language: translationLanguage, locale: locale.identifier,
-                                 enabled: autoTranslate, loading: loading)) {
+                                 enabled: autoTranslate, engine: translationEngine, loading: loading)) {
             guard !Task.isCancelled else { return }
             updateTranslation()
         }
@@ -376,6 +387,7 @@ struct LyricsPane: View {
         let language: String
         let locale: String
         let enabled: Bool
+        let engine: LyricsTranslator.Engine
         let loading: Bool
     }
 
@@ -386,7 +398,7 @@ struct LyricsPane: View {
             return
         }
         translator.translateAutomatically(trackId: trackId, lines: lines,
-                                          preferred: translationLanguage, locale: locale)
+                                          preferred: translationLanguage, locale: locale, engine: translationEngine)
     }
 
     private var translationIdentity: ObjectIdentifier? {

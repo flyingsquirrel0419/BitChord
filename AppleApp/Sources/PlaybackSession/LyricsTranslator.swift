@@ -64,8 +64,20 @@ final class LyricsTranslator {
     private(set) var outcome: Outcome = .idle
     private(set) var translatedLines: [LyricLineDto]?
 
+    enum Engine: String, Sendable {
+        case device, fluent, google
+    }
+
+    struct DeviceJob: Sendable {
+        let id: Int
+        let target: String
+        let engine: Engine
+        let batch: LyricBatch
+    }
+    private(set) var deviceJob: DeviceJob?
     private var generation = 0
     private struct Request: Equatable {
+        let engine: Engine
         let track: String
         let language: String
         let text: [String]
@@ -74,7 +86,7 @@ final class LyricsTranslator {
     private var automaticRequest: Request?
 
     /// The pane can reappear or receive new timings without the words changing.
-    func translateAutomatically(trackId: String, lines: [LyricLineDto], preferred: String, locale: Locale) {
+    func translateAutomatically(trackId: String, lines: [LyricLineDto], preferred: String, locale: Locale, engine: Engine) {
         guard !trackId.isEmpty, !lines.isEmpty else {
             reset()
             return
@@ -86,11 +98,39 @@ final class LyricsTranslator {
             outcome = .unavailable
             return
         }
-        let request = Request(track: trackId, language: target.code,
+        let request = Request(engine: engine, track: trackId, language: target.code,
                               text: lines.map(\.text), backing: lines.map { $0.background?.text })
         guard request != automaticRequest else { return }
         automaticRequest = request
-        run(mode: .translate, target: target, trackId: trackId, lines: lines) { _ in }
+        if engine == .google {
+            run(mode: .translate, target: target, trackId: trackId, lines: lines) { _ in }
+            return
+        }
+        generation &+= 1
+        translatedLines = nil
+        let batch = LyricBatch(front: request.text, backing: request.backing)
+        guard !batch.groups.isEmpty else {
+            deviceJob = nil
+            outcome = .idle
+            return
+        }
+        outcome = .working
+        deviceJob = DeviceJob(id: generation, target: target.code, engine: engine, batch: batch)
+    }
+
+    func finishDevice(_ job: DeviceJob, lines: [LyricLineDto], results: [Int: String]?, same: Bool = false) {
+        guard job.id == deviceJob?.id, job.id == generation, let request = automaticRequest,
+              request.text == lines.map(\.text), request.backing == lines.map({ $0.background?.text }) else { return }
+        deviceJob = nil
+        if same { outcome = .alreadyInLanguage(language: job.target); return }
+        guard let results, job.batch.complete(results) else { outcome = .unavailable; return }
+        translatedLines = lines.enumerated().map { i, line in
+            let copy = Line(from: line)
+            copy.text = results[2 * i] ?? line.text
+            if let backing = results[2 * i + 1] { copy.background?.text = backing }
+            return copy.toModel()
+        }
+        outcome = .done(language: job.target, fromCache: false)
     }
 
     func translationTarget(_ identifier: String) -> Language? {
@@ -172,6 +212,7 @@ final class LyricsTranslator {
         then: @escaping ([LyricLineDto]?) -> Void,
     ) {
         generation &+= 1
+        deviceJob = nil
         let requestGeneration = generation
         let count = lines.count
         translatedLines = nil
@@ -234,6 +275,7 @@ final class LyricsTranslator {
     /// Back to the lyric as fetched.
     func reset() {
         generation &+= 1
+        deviceJob = nil
         automaticRequest = nil
         translatedLines = nil
         outcome = .idle
@@ -353,5 +395,100 @@ private final class TranslationAdapter: TranslationCallback {
         fromCache: Bool
     ) {
         handler(status, document, sourceLanguage, fromCache)
+    }
+}
+
+/// Keep a short verse together for context. Each row owns an even slot for
+/// its lead vocal and an odd slot for backing vocals, including across gaps.
+struct LyricBatch: Sendable {
+    struct Group: Sendable {
+        let slots: [Int]
+        let text: String
+
+        func aligned(_ translation: String) -> [Int: String]? {
+            let parts = translation.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+                .map { String($0).trimmingCharacters(in: .whitespaces) }
+            guard parts.count == slots.count, !parts.contains("") else { return nil }
+            return Dictionary(uniqueKeysWithValues: zip(slots, parts))
+        }
+    }
+
+    private(set) var groups: [Group] = []
+    private(set) var words: [Int: String] = [:]
+
+    init(front: [String], backing: [String?]) {
+        for voice in 0...1 {
+            var slots: [Int] = []
+            var length = 0
+            func flush() {
+                if !slots.isEmpty {
+                    groups.append(Group(slots: slots, text: slots.compactMap { words[$0] }.joined(separator: "\n")))
+                    slots.removeAll()
+                    length = 0
+                }
+            }
+            for i in front.indices {
+                let raw = voice == 0 ? front[i] : (backing[i] ?? "")
+                let text = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                guard text.contains(where: \.isLetter),
+                      !(text.hasPrefix("[") && text.hasSuffix("]")) else { flush(); continue }
+                if slots.count == 4 || length + text.count > 320 { flush() }
+                let slot = 2 * i + voice
+                words[slot] = text
+                slots.append(slot)
+                length += text.count
+            }
+            flush()
+        }
+    }
+
+    func complete(_ results: [Int: String]) -> Bool {
+        words.keys.allSatisfy { results[$0]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false }
+    }
+
+    static func languageID(_ tag: String) -> String {
+        switch tag.lowercased() {
+        case "zh-cn", "zh-sg": return "zh-Hans"
+        case "zh-tw", "zh-hk", "zh-mo": return "zh-Hant"
+        case "iw": return "he"
+        case "tl": return "fil"
+        case "jw": return "jv"
+        case "no": return "nb"
+        default: return tag
+        }
+    }
+
+    // Keep inference serial and bounded. A translated verse may have fewer
+    // lines, in which case only its constituent lines are requested again.
+    @MainActor
+    func translate(using perform: ([String]) async throws -> [Int: String]) async throws -> [Int: String] {
+        var cache: [String: String] = [:]
+        func fetch(_ texts: [String]) async throws {
+            var seen = Set<String>()
+            let inputs = texts.filter { cache[$0] == nil && seen.insert($0).inserted }
+            for offset in stride(from: 0, to: inputs.count, by: 12) {
+                try Task.checkCancellation()
+                let end = min(offset + 12, inputs.count)
+                let slice = Array(inputs[offset..<end])
+                let responses = try await perform(slice)
+                try Task.checkCancellation()
+                for (index, text) in responses where slice.indices.contains(index) {
+                    cache[slice[index]] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+        }
+        try await fetch(groups.map(\.text))
+        var result: [Int: String] = [:]
+        for group in groups {
+            if let value = cache[group.text], let aligned = group.aligned(value) {
+                result.merge(aligned) { _, latest in latest }
+            }
+        }
+        let pending = words.keys.filter { result[$0] == nil }.sorted()
+        try await fetch(pending.compactMap { words[$0] })
+        for slot in pending {
+            if let text = words[slot] { result[slot] = cache[text] }
+        }
+        return result
     }
 }
