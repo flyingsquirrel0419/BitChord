@@ -40,6 +40,12 @@ enum ArtworkChecks {
             return url == large ? full : image
         }
         check(PlaybackArtwork.url(small) == large, "Now Playing requests the cache's full resolution")
+        check(PlaybackArtwork.url("https://lh3.googleusercontent.com/a=s88-c") == "https://lh3.googleusercontent.com/a=s1200-c", "square album URL upgrades")
+        let still = "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"
+        check(PlaybackArtwork.url(still).hasSuffix("/maxresdefault.jpg"), "video still requests maximum resolution")
+        let video = ArtworkRequests(store: store) { url, _ in url == still ? image : nil }
+        let fallback = await video.cover(original: still, headers: [:])
+        check(fallback != nil, "missing max-resolution still retries the original URL")
         let first = await requests.data(url: small, headers: [:])
         check(PlaybackArtwork.needsFetch(first, url: small), "a list thumbnail still needs an upgrade")
         let second = await requests.data(url: large, headers: [:])
