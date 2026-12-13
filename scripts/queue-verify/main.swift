@@ -19,6 +19,10 @@ check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: false) == 1, "w
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: false, metered: false) == 3, "regular queue prefetch")
 for mode in [PlaybackController.RepeatMode.off, .all, .one] {
     for enabled in [true, false] {
+        for action in [PlaybackQueuePolicy.ModeAction.off, .one, .all, .infinity] {
+            let chosen = PlaybackQueuePolicy.modes(action, repeatMode: mode, autoplay: enabled)
+            check(chosen == (action == .one ? .one : action == .all ? .all : .off, action == .infinity), "explicit mode wins")
+        }
         let restored = PlaybackQueuePolicy.modes(.restore, repeatMode: mode, autoplay: enabled)
         check(restored == (mode, enabled && mode == .off), "legacy repeat wins on restore")
         let toggled = PlaybackQueuePolicy.modes(.toggleAutoplay, repeatMode: mode, autoplay: enabled)

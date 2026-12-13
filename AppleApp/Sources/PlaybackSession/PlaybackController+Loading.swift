@@ -83,6 +83,8 @@ extension PlaybackController {
         analysisConfidence = nil
         analysisSources = nil
         automixCueSeconds = nil
+        autoplayEndTask?.cancel()
+        autoplayEndTask = nil
         let wasAudible = state == .playing || (state == .paused && engineLoadedId != nil)
         playingIndex = index
         current = entry

@@ -103,6 +103,7 @@ extension PlaybackController {
 
     func applyMode(_ action: PlaybackQueuePolicy.ModeAction) {
         let next = PlaybackQueuePolicy.modes(action, repeatMode: repeatMode, autoplay: autoplayEnabled)
+        if autoplayEndTask != nil && !next.autoplay { stopAtQueueEnd() }
         autoplayRefresh.invalidate()
         autoplayRetryTask?.cancel()
         autoplayRetryTask = nil
