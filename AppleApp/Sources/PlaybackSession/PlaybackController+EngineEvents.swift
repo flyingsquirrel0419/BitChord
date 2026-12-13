@@ -89,7 +89,7 @@ extension PlaybackController {
         }
         let outgoingPosition = position
         let sameSong = current?.id == queue[playingIndex].id
-        autoplayRefresh.invalidate()
+        cancelRecommendationFill()
         current = queue[playingIndex]
         if let current { streamRecovery.select(current.id, resetAttempts: true) }
         historyVideoID = current.flatMap(youtubeVideoID)
@@ -213,6 +213,7 @@ extension PlaybackController {
     }
 
     func stopAtQueueEnd() {
+        cancelRecommendationFill()
         autoplayEndTask?.cancel()
         autoplayEndTask = nil
         state = .stopped

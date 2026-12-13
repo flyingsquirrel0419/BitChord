@@ -97,6 +97,14 @@ extension PlaybackController {
         syncEngineQueueNext()
     }
 
+    func cancelRecommendationFill() {
+        autoplayRefresh.invalidate()
+        autoplayRetryTask?.cancel()
+        autoplayRetryTask = nil
+        autoplayFetch?.cancel()
+        autoplayFetch = nil
+    }
+
     func toggleAutoplay() {
         applyMode(.toggleAutoplay)
     }
@@ -104,11 +112,7 @@ extension PlaybackController {
     func applyMode(_ action: PlaybackQueuePolicy.ModeAction) {
         let next = PlaybackQueuePolicy.modes(action, repeatMode: repeatMode, autoplay: autoplayEnabled)
         if autoplayEndTask != nil && !next.autoplay { stopAtQueueEnd() }
-        autoplayRefresh.invalidate()
-        autoplayRetryTask?.cancel()
-        autoplayRetryTask = nil
-        autoplayFetch?.cancel()
-        autoplayFetch = nil
+        cancelRecommendationFill()
         if autoplayEnabled && !next.autoplay {
             autoplayEnabled = false
             AppSettings.shared.setAutoplay(value: false)

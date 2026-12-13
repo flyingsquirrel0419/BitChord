@@ -89,7 +89,7 @@ extension PlaybackController {
         playbackContextID = contextID
         shuffleEnabled = useShuffle
         queueEditRevision &+= 1
-        autoplayRefresh.invalidate()
+        cancelRecommendationFill()
         restoredStart = nil
         playingIndex = materializedIndex
         contextWindowInstalling = false
