@@ -23,6 +23,11 @@ enum ArtistSignatureRepositoryTests {
         }
         try expect(ArtistSignatureRepository.parseResponse(Data(#"{"batchcomplete":""}"#.utf8), requestedArtist: "Jin") == .notFound, "empty Commons search")
         try expect(ArtistSignatureRepository.parseResponse(Data(#"{"batchcomplete":"","error":{}}"#.utf8), requestedArtist: "Jin") == .failed, "API errors remain retryable")
+        let scan = #"{"query":{"pages":{"1":{"title":"File:Signature of Beyonce 2020.png","imageinfo":[{"url":"https://example.org/original.png"}]}}}}"#
+        guard case .found = ArtistSignatureRepository.parseResponse(Data(scan.utf8), requestedArtist: "Beyoncé") else {
+            throw CheckFailure.failed("dated raster without thumbnail")
+        }
+        try expect(ArtistSignatureRequest(browseID: "UC2", loadedArtistTitle: " Jin - Topic ", initialTitle: "", enabled: true, endpoint: "")?.name == "Jin", "topic suffix")
         try testParseSelectsMatchingSvgThumbnail()
         try testParseRejectsUnrelatedOrMalformedResults()
         try testMissingThumbnailIsNotFound()

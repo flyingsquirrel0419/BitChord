@@ -12,7 +12,8 @@ struct ArtistSignatureRequest: Equatable, Sendable {
         guard enabled, let loadedArtistTitle else { return nil }
         let title = loadedArtistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         self.browseID = browseID
-        self.name = title.isEmpty ? initialTitle : loadedArtistTitle
+        let name = (title.isEmpty ? initialTitle : title).trimmingCharacters(in: .whitespacesAndNewlines)
+        self.name = name.hasSuffix(" - Topic") ? String(name.dropLast(8)) : name
         self.endpoint = endpoint
     }
 }
@@ -62,6 +63,20 @@ actor ArtistSignatureRepository {
             cache.removeValue(forKey: recency.removeFirst())
         }
         return result
+    }
+
+    func imageData(for signature: ArtistSignature) async -> Data? {
+        let url = signature.imageURL
+        guard let host = url.host, (retryAfter[host] ?? .distantPast) <= Date() else { return nil }
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        request.setValue("BitChord/1.0 (https://github.com/flyingsquirrel0419/BitChord)", forHTTPHeaderField: "User-Agent")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse else { return nil }
+        if http.statusCode == 429 {
+            retryAfter[host] = Date().addingTimeInterval(max(1, Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 30))
+        }
+        guard http.statusCode == 200, !data.isEmpty, data.count <= 8_000_000 else { return nil }
+        return data
     }
 
     private var retryAfter: [String: Date] = [:]
@@ -128,7 +143,8 @@ actor ArtistSignatureRepository {
             guard let title = page["title"] as? String,
                   title.lowercased().hasSuffix(".svg") || title.lowercased().hasSuffix(".png") || title.lowercased().hasSuffix(".jpg") || title.lowercased().hasSuffix(".jpeg"),
                   let imageInfo = (page["imageinfo"] as? [[String: Any]])?.first,
-                  let rawURL = imageInfo["thumburl"] as? String,
+                  let rawURL = (imageInfo["thumburl"] as? String) ??
+                    (title.lowercased().hasSuffix(".svg") ? nil : imageInfo["url"] as? String),
                   let imageURL = URL(string: rawURL),
                   ["http", "https"].contains(imageURL.scheme?.lowercased() ?? "") else { return nil }
             let filename = String(title.split(separator: ":", maxSplits: 1).last ?? "")
@@ -136,8 +152,13 @@ actor ArtistSignatureRepository {
             let words = searchableTitle.split(separator: " ")
             guard words.contains("signature") || words.contains("autograph") else { return nil }
             // A short name such as Jin must not match Park Jinyoung or Choi Jin-sil.
-            let owner = words.filter { !["signature", "autograph", "transparent"].contains(String($0)) }
-            guard owner.joined() == artist.replacingOccurrences(of: " ", with: "") else { return nil }
+            let owner = words.filter {
+                !["signature", "autograph", "transparent", "of", "vector", "cropped"].contains(String($0))
+                    && !(Int($0).map { (1800...2100).contains($0) } ?? false)
+            }
+            let exact = words.filter { !["signature", "autograph"].contains(String($0)) }.joined()
+            let key = artist.replacingOccurrences(of: " ", with: "")
+            guard exact == key || owner.joined() == key else { return nil }
             let mime = (imageInfo["mime"] as? String)?.lowercased() ?? ""
             let svg = mime == "image/svg+xml" || title.lowercased().hasSuffix(".svg")
             let score = (svg ? 100 : 0) + (searchableTitle.contains("signature") ? 10 : 0)
@@ -148,7 +169,7 @@ actor ArtistSignatureRepository {
     }
 
     private static func normalize(_ value: String) -> String {
-        value.lowercased()
+        value.folding(options: .diacriticInsensitive, locale: Locale(identifier: "en_US_POSIX")).lowercased()
             .replacingOccurrences(of: "_", with: " ")
             .replacingOccurrences(of: "-", with: " ")
             .filter { $0.isLetter || $0.isNumber || $0.isWhitespace }
