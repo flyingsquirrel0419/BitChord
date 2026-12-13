@@ -182,15 +182,20 @@ struct DetailView: View {
             guard !Task.isCancelled else { return }
             let result = await ArtistSignatureRepository.shared.signature(for: request.name, endpointOverride: request.endpoint)
             guard !Task.isCancelled, request == signatureRequest else { return }
+            let attempt = "delaySeconds=\(delaySeconds)"
             switch result {
             case .found(let found):
-                PlaybackDebugLog.shared.record("artist signature: match svg=\(found.isSVG)", about: browseId)
-                guard let data = await ArtistSignatureRepository.shared.imageData(for: found),
-                      let bitmap = PlatformImage(data: data) else {
-                    PlaybackDebugLog.shared.record("artist signature: image unavailable, will retry", about: browseId)
+                let data = await ArtistSignatureRepository.shared.imageData(for: found)
+                guard !Task.isCancelled, request == signatureRequest else { return }
+                guard let data else {
+                    PlaybackDebugLog.shared.record("artist signature: image download unavailable \(attempt)", about: browseId)
                     continue
                 }
-                guard !Task.isCancelled, request == signatureRequest else { return }
+                guard let bitmap = PlatformImage(data: data) else {
+                    PlaybackDebugLog.shared.record("artist signature: decode failed bytes=\(data.count) \(attempt)", about: browseId)
+                    continue
+                }
+                PlaybackDebugLog.shared.record("artist signature: decoded svg=\(found.isSVG) bytes=\(data.count) \(attempt)", about: browseId)
                 signatureBitmap = bitmap
                 artistSignature = found
                 return
@@ -198,10 +203,11 @@ struct DetailView: View {
                 PlaybackDebugLog.shared.record("artist signature: no matching file", about: browseId)
                 return
             case .failed:
-                PlaybackDebugLog.shared.record("artist signature: lookup unavailable", about: browseId)
+                PlaybackDebugLog.shared.record("artist signature: lookup unavailable \(attempt)", about: browseId)
                 continue
             }
         }
+        PlaybackDebugLog.shared.record("artist signature: retries exhausted", about: browseId)
     }
 
     private func loadedPage(_ page: DetailPageModel) -> some View {
