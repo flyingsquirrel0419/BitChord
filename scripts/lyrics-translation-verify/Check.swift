@@ -77,7 +77,24 @@ import Foundation
         local(.fluent)
         translator.finishDevice(job, lines: rows, results: result)
         precondition(translator.outcome == .working && translator.translatedLines == nil)
-        translator.finishDevice(translator.deviceJob!, lines: rows, results: result)
+        let active = translator.deviceJob!
+        var seenSlots: [Int] = []
+        let streamed = try await active.batch.translate(progress: { slot, text in
+            seenSlots.append(slot)
+            translator.publishSlot(slot, text: text, job: active, lines: rows)
+            if seenSlots.count == 1 {
+                precondition(translator.outcome == .working && translator.subtitle(at: 1, original: line) == "안녕")
+                precondition(translator.subtitle(at: 2, original: duet) == nil)
+            }
+        }) { texts in
+            let fake = ["Hello\nStay": "안녕\n있어 줘", "Hello": "안녕", "Please": "제발"]
+            return Dictionary(uniqueKeysWithValues: texts.enumerated().map { ($0.offset, fake[$0.element]!) })
+        }
+        precondition(seenSlots == [2, 4, 8, 5] && streamed == result)
+        translator.publishSlot(2, text: "old", job: job, lines: rows)
+        precondition(translator.subtitle(at: 1, original: line) == "안녕")
+        translator.finishDevice(active, lines: rows, results: result, cached: true)
+        precondition(translator.outcome == .done(language: "ko", fromCache: true))
         precondition(translator.subtitle(at: 2, original: duet) == "있어 줘\n제발")
         precondition(translator.subtitle(at: 0, original: heading) == nil)
         precondition(translator.subtitle(at: 3, original: gap) == nil)

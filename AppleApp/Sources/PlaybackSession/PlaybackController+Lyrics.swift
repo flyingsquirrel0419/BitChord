@@ -12,7 +12,7 @@ import AppKit
 
 // Lyrics: fetching, providers, per-track choice and alignment.
 extension PlaybackController {
-    func fetchLyrics(for entry: QueueEntry) {
+    func fetchLyrics(for entry: QueueEntry, refresh: Bool = false) {
         lyricsAlignmentTask?.cancel()
         lyricsAlignmentTask = nil
         lyricsAligning = false
@@ -63,6 +63,7 @@ extension PlaybackController {
             album: entry.albumName,
             videoId: entry.videoId,
             localPath: localPath,
+            refresh: refresh,
             callback: AttributedLyricsAdapter { [weak self] _, label, lines in
                 Task { @MainActor in
                     guard let self,

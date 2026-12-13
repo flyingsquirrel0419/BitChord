@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /**
  * Races every enabled lyrics source in the user's order.
@@ -60,6 +61,7 @@ object LyricsBridge {
         album: String?,
         videoId: String?,
         localPath: String?,
+        refresh: Boolean,
         callback: AttributedLyricsCallback,
         onSourceState: SourceStateCallback,
     ) {
@@ -69,8 +71,31 @@ object LyricsBridge {
             // per source sits behind a mutex. A retry can update an earlier miss.
             val lock = Mutex()
             val states = mutableMapOf<String, LyricsProviderState>()
+            val found = mutableMapOf<String, List<LyricLineDto>>()
+            // Embedded tags may change independently. Cache only identified catalogue tracks.
+            val key = if (localPath == null && !videoId.isNullOrBlank() && AppSettings.syncedLyrics.value && durationMs > 0)
+                listOf("original-v1", videoId, durationMs / 1000, AppSettings.lyricsSourcesSet(),
+                    AppSettings.lyricsSourceOrderList(), AppSettings.prioritizeSyllableSync.value).joinToString("|")
+            else null
+            if (!refresh && key != null) {
+                val cached = TranslationCache.document(key)?.let {
+                    runCatching { Json.decodeFromString(CachedLyric.serializer(), it) }.getOrNull()
+                }
+                if (cached != null && cached.providers[cached.winner]?.isNotEmpty() == true) {
+                    for ((name, rows) in cached.providers) {
+                        val provider = LyricsSource.entries.firstOrNull { it.name == name } ?: continue
+                        onSourceState.onSourceState(name, provider.label, LyricsProviderState.FOUND, rows)
+                    }
+                    val winner = LyricsSource.entries.firstOrNull { it.name == cached.winner }
+                    if (winner != null) {
+                        callback.onResult(winner.name, winner.label, cached.providers.getValue(winner.name))
+                        return@launch
+                    }
+                }
+            }
             suspend fun report(source: LyricsSource, state: LyricsProviderState, lines: List<LyricLineDto> = emptyList()) {
                 val fresh = lock.withLock {
+                    if (key != null && !lines.isNullOrEmpty()) found[source.name] = lines
                     if (states[source.name] == state) false
                     else { states[source.name] = state; true }
                 }
@@ -89,6 +114,12 @@ object LyricsBridge {
                 )
             }.getOrElse { null to emptyList() }
             callback.onResult(source?.name.orEmpty(), source?.label.orEmpty(), lines)
+            if (key != null && source != null && lines.isNotEmpty()) {
+                val snapshot = lock.withLock { found.toMap() + (source.name to lines) }
+                runCatching {
+                    TranslationCache.store(key, Json.encodeToString(CachedLyric.serializer(), CachedLyric(source.name, snapshot)))
+                }
+            }
         }
     }
 
@@ -325,6 +356,12 @@ object LyricsBridge {
         }
         return """{"translate":$translate,"romanize":$romanize}"""
     }
+
+    @Serializable
+    private data class CachedLyric(val winner: String, val providers: Map<String, List<LyricLineDto>>)
+
+    fun cachedDeviceLyrics(key: String): String? = TranslationCache.document("device-v1|$key")
+    fun storeDeviceLyrics(key: String, document: String) = TranslationCache.store("device-v1|$key", document)
 
     fun clearTranslationCache() = TranslationCache.clear()
 
