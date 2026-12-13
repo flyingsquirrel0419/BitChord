@@ -14,6 +14,7 @@ import AppKit
 extension PlaybackController {
     private func retryAutoplay(_ request: AutoplayRefreshState.Request) {
         guard autoplayRefresh.shouldRetry(request) else { return }
+        debugLog.record("autoplay: scheduling retry in 2s", about: current?.id)
         autoplayRetryTask?.cancel()
         autoplayRetryTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(2))
