@@ -335,7 +335,21 @@ final class PlaybackController {
     #if DEBUG
     @ObservationIgnored var recommendationFetchOverride: ((String, @escaping (String?, String?) -> Void) -> Void)?
     #endif
-    var lyrics: [LyricLineDto] = []
+    var lyrics: [LyricLineDto] = [] {
+        didSet {
+            lyricPreview = LyricFocus.shared.isSynced(lines: lyrics)
+                ? LyricPreview(starts: LyricTimeline.startTimes(lyrics), texts: lyrics.map(\.text))
+                : LyricPreview()
+        }
+    }
+    private var lyricPreview = LyricPreview()
+
+    func previewLyric(at position: Double, offsetMs: Int32) -> String? {
+        guard let index = lyricPreview.row(at: position, offsetMs: offsetMs) else { return nil }
+        let lines = displayedLyrics
+        return lines.indices.contains(index) ? lines[index].text : nil
+    }
+
     /// Empty when lyrics came from the file itself (EmbeddedLyrics).
     var lyricsSourceLabel: String?
     var lyricsLoading = false

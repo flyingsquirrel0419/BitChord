@@ -46,8 +46,7 @@ struct MiniPlayerView: View {
                 // and did not get. On the lyrics pane's clock, so the offset moves
                 // this line with everything else.
                 TimelineView(.animation(minimumInterval: 0.25, paused: !controller.isPlaying)) { timeline in
-                    if let line = CurrentLyricLine.line(
-                        in: controller.displayedLyrics,
+                    if let line = controller.previewLyric(
                         at: controller.livePosition(at: timeline.date),
                         offsetMs: LyricsOffsetBridge.offsetMs()
                     ) {

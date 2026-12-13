@@ -88,7 +88,8 @@ extension NowPlayingView {
     }
 
     private var lyricStripButton: some View {
-        Button {
+        let hasLyrics = !controller.displayedLyrics.isEmpty
+        return Button {
             Haptics.play(.expand)
             pane = pane == .lyrics ? .main : .lyrics
         } label: {
@@ -115,6 +116,9 @@ extension NowPlayingView {
                         \.layoutDirection,
                         currentLyricIsRightToLeft ? .rightToLeft : .leftToRight
                     )
+                } else if hasLyrics {
+                    Text("Lyrics")
+                        .foregroundStyle(.white.opacity(0.5))
                 } else if controller.lyricsLoading {
                     Text("Looking for lyrics…")
                         .foregroundStyle(.white.opacity(0.5))
@@ -139,10 +143,10 @@ extension NowPlayingView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(currentLyric == nil)
+        .disabled(!hasLyrics)
         .accessibilityLabel(
             currentLyric.map { "Now singing: \($0)" }
-                ?? (controller.lyricsLoading ? "Looking for lyrics" : "No lyrics")
+                ?? (hasLyrics ? "Lyrics" : (controller.lyricsLoading ? "Looking for lyrics" : "No lyrics"))
         )
         .accessibilityHint("Opens the lyrics")
     }
@@ -151,8 +155,7 @@ extension NowPlayingView {
     /// the same adjusted clock — the offset applies to both, since they are
     /// showing the same thing in two sizes.
     private var currentLyric: String? {
-        CurrentLyricLine.line(
-            in: controller.displayedLyrics,
+        controller.previewLyric(
             at: controller.position,
             offsetMs: lyricsOffsetMs
         )
