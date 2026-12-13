@@ -186,6 +186,8 @@ extension PlaybackController {
     }
 
     func pausePlayback(releaseAudioSession: Bool = false) {
+        autoplayEndTask?.cancel()
+        autoplayEndTask = nil
         deferredNetworkRecovery = nil
         resumeGeneration &+= 1
         wasInterrupted = false

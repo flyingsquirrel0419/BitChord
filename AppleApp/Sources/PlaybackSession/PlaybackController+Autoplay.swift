@@ -12,11 +12,16 @@ import AppKit
 
 // Autoplay: recommendations, taste scores, Smart Sequencing and presence.
 extension PlaybackController {
-    /// While AutoPlay is enabled, each recommendation stays where
-    /// it is until the listener plays, skips, moves or removes it. What the
-    /// listener does — a skip, a like, a new pick — steers the *next* fill,
-    /// because the next fill is seeded from whatever is playing then. It never
-    /// rewrites the fill already shown.
+    private func retryAutoplay(_ request: AutoplayRefreshState.Request) {
+        guard autoplayRefresh.shouldRetry(request) else { return }
+        autoplayRetryTask?.cancel()
+        autoplayRetryTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard let self, !Task.isCancelled, self.autoplayRefresh.isLatest(request) else { return }
+            self.maybeAutoplay(force: true)
+        }
+    }
+
     func maybeAutoplay(force: Bool = false, lowWaterRefill: Bool = false) {
         guard NetworkQuality.shared.connected else { return }
         if force {
@@ -47,24 +52,13 @@ extension PlaybackController {
                 guard let self, self.autoplayRefresh.isLatest(request) else { return }
                 self.autoplayFetch = nil
                 guard let json else {
+                    self.retryAutoplay(request)
                     PlaybackDebugLog.shared.record("autoplay: recommendations fetch returned nothing", about: videoId)
                     return
                 }
                 guard let currentContext = self.recommendationContext,
                       self.autoplayRefresh.accepts(request, current: currentContext) else {
-                    let now = self.recommendationContext
-                    let retry = self.autoplayRefresh.shouldRetry(request)
-                    PlaybackDebugLog.shared.record(
-                        "autoplay: fill discarded (state=\(self.state) context=\(now != nil) source=\(now?.source == context.source) index=\(now?.index == context.index) playGen=\(now?.playbackGeneration == context.playbackGeneration) queueRev=\(now?.queueEditRevision == context.queueEditRevision) session=\(now?.sessionGeneration == context.sessionGeneration)) retry=\(retry)",
-                        about: videoId
-                    )
-                    if retry {
-                        self.autoplayRetryTask = Task { @MainActor [weak self] in
-                            try? await Task.sleep(for: .seconds(2))
-                            guard let self, !Task.isCancelled, self.autoplayRefresh.isLatest(request) else { return }
-                            self.maybeAutoplay(force: true)
-                        }
-                    }
+                    self.retryAutoplay(request)
                     return
                 }
                 // Fills only ever append. Anything already queued — list rows,
@@ -86,6 +80,7 @@ extension PlaybackController {
                 )
                 guard let data = extraJson.data(using: .utf8),
                       let songs = try? JSONDecoder().decode([SongDTO].self, from: data) else {
+                    self.retryAutoplay(request)
                     PlaybackDebugLog.shared.record("autoplay: queue builder returned unreadable JSON", about: videoId)
                     return
                 }
@@ -102,10 +97,11 @@ extension PlaybackController {
                 let scores = extras.count > 1 ? self.tasteScores(extras) : []
                 let ordered = PlaybackQueuePolicy.ranked(Array(extras.indices), scores: scores).prefix(room).map { extras[$0] }
                 PlaybackDebugLog.shared.record("autoplay: \(songs.count) candidates, \(ordered.count) appended (room=\(room))", about: videoId)
-                guard !ordered.isEmpty else { return }
+                guard !ordered.isEmpty else { self.retryAutoplay(request); return }
                 self.autoplayRefresh.noteFilled()
                 self.queue = PlaybackQueuePolicy.appendingFill(kept, extras: ordered)
                 self.persistSession()
+                if self.resumeAutoplayAfterEnd() { return }
                 self.syncEngineQueueNext()
                 self.scheduleSequencing()
             }

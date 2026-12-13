@@ -13,11 +13,15 @@ enum PlaybackQueuePolicy {
     /// Rows after the committed queue that can be reconsidered by AutoMix.
     static let sequencingWindowRows = 10
 
-    enum ModeAction { case cycleRepeat, toggleAutoplay, restore }
+    enum ModeAction { case cycleRepeat, toggleAutoplay, restore, off, one, all, infinity }
 
     static func modes(_ action: ModeAction, repeatMode: PlaybackController.RepeatMode, autoplay: Bool)
         -> (repeatMode: PlaybackController.RepeatMode, autoplay: Bool) {
         switch action {
+        case .off: return (.off, false)
+        case .one: return (.one, false)
+        case .all: return (.all, false)
+        case .infinity: return (.off, true)
         case .toggleAutoplay: return (.off, !autoplay)
         case .cycleRepeat:
             switch repeatMode {

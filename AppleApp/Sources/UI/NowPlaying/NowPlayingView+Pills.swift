@@ -289,43 +289,13 @@ extension NowPlayingView {
 
             pillDivider
 
-            Button {
-                Haptics.play(.select)
-                controller.cycleRepeat()
-            } label: {
-                Group {
-                    if controller.repeatMode == .one {
-                        Text("1").scaledFont(size: 19, weight: .bold)
-                    } else {
-                        Image(.bchRepeat).resizable().scaledToFit().frame(width: 22, height: 22)
-                    }
-                }
-                .foregroundStyle(.white.opacity(controller.repeatMode == .off ? 0.75 : 1))
+            QueueModeMenu(controller: controller)
                 .frame(width: 52, height: 44)
-                .background(.white.opacity(controller.repeatMode == .off ? 0 : 0.14))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(repeatLabel)
+                .background(.white.opacity(controller.repeatMode != .off || controller.autoplayEnabled ? 0.14 : 0))
 
             pillDivider
 
-            Button {
-                Haptics.play(controller.autoplayEnabled ? .toggleOff : .toggleOn)
-                controller.toggleAutoplay()
-            } label: {
-                Image(.bchInfinity)
-                    .resizable().scaledToFit()
-                    .frame(width: 22, height: 22)
-                    .foregroundStyle(.white.opacity(controller.autoplayEnabled ? 1 : 0.75))
-                    .frame(width: 52, height: 44)
-                    .background(.white.opacity(controller.autoplayEnabled ? 0.14 : 0))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(controller.autoplayEnabled ? "AutoPlay on" : "AutoPlay off")
-
-            pillDivider
-
-            // AutoMix is the fourth and last slot, at the right end of the pill.
+            // AutoMix is the third and last slot, at the right end of the pill.
             Button {
                 Haptics.play(controller.automixEnabled ? .toggleOff : .toggleOn)
                 controller.toggleAutomix()

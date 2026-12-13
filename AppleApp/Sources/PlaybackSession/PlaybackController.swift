@@ -326,6 +326,7 @@ final class PlaybackController {
     }
     var shuffleEnabled = false
     @ObservationIgnored var autoplayRefresh = AutoplayRefreshState()
+    @ObservationIgnored var autoplayEndTask: Task<Void, Never>?
     @ObservationIgnored var autoplayRetryTask: Task<Void, Never>?
     @ObservationIgnored var autoplayFetch: AutoplayFetch?
     @ObservationIgnored var queueEditRevision: UInt64 = 0
