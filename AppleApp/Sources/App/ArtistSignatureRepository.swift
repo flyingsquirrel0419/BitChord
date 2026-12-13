@@ -1,4 +1,21 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+struct ArtistSignatureRequest: Equatable, Sendable {
+    let browseID: String
+    let name: String
+    let endpoint: String
+
+    init?(browseID: String, loadedArtistTitle: String?, initialTitle: String, enabled: Bool, endpoint: String) {
+        guard enabled, let loadedArtistTitle else { return nil }
+        let title = loadedArtistTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.browseID = browseID
+        self.name = title.isEmpty ? initialTitle : loadedArtistTitle
+        self.endpoint = endpoint
+    }
+}
 
 struct ArtistSignature: Equatable, Sendable {
     let artistName: String
@@ -32,12 +49,13 @@ actor ArtistSignatureRepository {
             return cached
         }
 
-        var request = URLRequest(url: url)
-        request.setValue("BitChord/1.0 (artist signature lookup)", forHTTPHeaderField: "User-Agent")
-        guard case let (data, response)? = try? await URLSession.shared.data(for: request),
-              (response as? HTTPURLResponse)?.statusCode == 200 else { return .failed }
-        let result = Self.parseResponse(data, requestedArtist: name)
-        guard result != .failed else { return .failed }
+        var result = await fetch(url, name: name)
+        if result == .notFound, !Task.isCancelled,
+           let alternate = Self.requestURL(artistName: name, endpointOverride: endpointOverride, autograph: true) {
+            result = await fetch(alternate, name: name)
+        }
+        guard result != .failed, !Task.isCancelled else { return .failed }
+        recency.removeAll { $0 == key }
         cache[key] = result
         recency.append(key)
         if recency.count > Self.cacheLimit {
@@ -46,16 +64,35 @@ actor ArtistSignatureRepository {
         return result
     }
 
-    static func requestURL(artistName: String, endpointOverride: String) -> URL? {
+    private var retryAfter: [String: Date] = [:]
+
+    private func fetch(_ url: URL, name: String) async -> ArtistSignatureLookupResult {
+        let host = url.host ?? ""
+        guard !Task.isCancelled, (retryAfter[host] ?? .distantPast) <= Date() else { return .failed }
+        var request = URLRequest(url: url, timeoutInterval: 12)
+        request.setValue("BitChord/1.0 (https://github.com/flyingsquirrel0419/BitChord)", forHTTPHeaderField: "User-Agent")
+        guard case let (data, response)? = try? await URLSession.shared.data(for: request),
+              let http = response as? HTTPURLResponse else { return .failed }
+        if http.statusCode == 429 {
+            let delay = Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 30
+            retryAfter[host] = Date().addingTimeInterval(max(1, delay))
+        }
+        guard http.statusCode == 200 else { return .failed }
+        return Self.parseResponse(data, requestedArtist: name)
+    }
+
+    static func requestURL(artistName: String, endpointOverride: String, autograph: Bool = false) -> URL? {
         let raw = endpointOverride.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var components = URLComponents(string: raw.isEmpty ? defaultEndpoint : raw),
               let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
               components.host != nil else { return nil }
         var query = components.queryItems ?? []
+        let phrase = artistName.replacingOccurrences(of: "\"", with: " ")
+        let keyword = autograph ? "autograph" : "signature"
         let values = [
             "action": "query",
             "generator": "search",
-            "gsrsearch": "\(artistName) signature OR autograph",
+            "gsrsearch": "intitle:\"\(phrase)\" intitle:\(keyword)",
             "gsrnamespace": "6",
             "gsrlimit": "10",
             "prop": "imageinfo",
@@ -80,9 +117,13 @@ actor ArtistSignatureRepository {
 
     static func parseResponse(_ data: Data, requestedArtist: String) -> ArtistSignatureLookupResult {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let query = root["query"] as? [String: Any] else { return .failed }
+              root["error"] == nil else { return .failed }
+        guard let query = root["query"] as? [String: Any] else {
+            return root["batchcomplete"] != nil ? .notFound : .failed
+        }
         guard let pages = query["pages"] as? [String: [String: Any]] else { return .notFound }
         let artist = normalize(requestedArtist)
+        guard !artist.isEmpty else { return .notFound }
         let candidates: [(score: Int, signature: ArtistSignature)] = pages.values.compactMap { page in
             guard let title = page["title"] as? String,
                   title.lowercased().hasSuffix(".svg") || title.lowercased().hasSuffix(".png") || title.lowercased().hasSuffix(".jpg") || title.lowercased().hasSuffix(".jpeg"),
@@ -90,8 +131,13 @@ actor ArtistSignatureRepository {
                   let rawURL = imageInfo["thumburl"] as? String,
                   let imageURL = URL(string: rawURL),
                   ["http", "https"].contains(imageURL.scheme?.lowercased() ?? "") else { return nil }
-            let searchableTitle = normalize(title)
-            guard searchableTitle.contains(artist), searchableTitle.contains("signature") || searchableTitle.contains("autograph") else { return nil }
+            let filename = String(title.split(separator: ":", maxSplits: 1).last ?? "")
+            let searchableTitle = normalize((filename as NSString).deletingPathExtension)
+            let words = searchableTitle.split(separator: " ")
+            guard words.contains("signature") || words.contains("autograph") else { return nil }
+            // A short name such as Jin must not match Park Jinyoung or Choi Jin-sil.
+            let owner = words.filter { !["signature", "autograph", "transparent"].contains(String($0)) }
+            guard owner.joined() == artist.replacingOccurrences(of: " ", with: "") else { return nil }
             let mime = (imageInfo["mime"] as? String)?.lowercased() ?? ""
             let svg = mime == "image/svg+xml" || title.lowercased().hasSuffix(".svg")
             let score = (svg ? 100 : 0) + (searchableTitle.contains("signature") ? 10 : 0)
