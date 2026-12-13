@@ -79,6 +79,10 @@ jobs:
           (cd AppleApp && xcodegen generate --spec project.yml)
           BITCHORD_BUILD_REVISION="$(git rev-parse --short=12 HEAD)" scripts/package-ios-ipa.sh "$VERSION" --output-dir build/release
           python3 scripts/prepare-ios-release.py --version "$VERSION" --output-dir build/release
+      - name: Verify Dolby playback on macOS for Preview 9
+        if: github.ref_name == 'preview/1.0.18-rc.9'
+        timeout-minutes: 3
+        run: bash scripts/check-dolby.sh
       - uses: actions/upload-artifact@v4
         with:
           name: BitChord-iOS-${{ inputs.version }}
