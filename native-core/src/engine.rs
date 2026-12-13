@@ -391,7 +391,12 @@ impl PlayerEngine {
     /// Opts in to the macOS exclusive integer-output path. It becomes active
     /// only after `prepare_track_output` verifies the actual track and route.
     pub fn set_bit_perfect_enabled(&self, enabled: bool) -> Result<(), EngineError> {
-        self.bit_perfect_enabled.store(enabled, Ordering::Relaxed);
+        // The controller reapplies this preference after every load and skip.
+        // Only a change can require relinquishing exclusive output. Rebuilding
+        // here on every false would discard the freshly primed audio ring.
+        if self.bit_perfect_enabled.swap(enabled, Ordering::AcqRel) == enabled {
+            return Ok(());
+        }
         if enabled {
             *self.bit_perfect_reason.lock().unwrap() =
                 "Waiting for a supported lossless stereo track".into();
@@ -1136,6 +1141,22 @@ impl Drop for PlayerEngine {
 #[cfg(test)]
 mod tests {
     use super::PlayerEngine;
+
+    #[test]
+    fn repeated_bit_perfect_preferences_do_not_reset_the_output() {
+        let engine = PlayerEngine::new();
+        let rx = engine.command_rx.lock().unwrap().take().unwrap();
+        engine.set_bit_perfect_enabled(false).unwrap();
+        assert!(rx.is_empty());
+        engine.set_bit_perfect_enabled(true).unwrap();
+        *engine.bit_perfect_reason.lock().unwrap() = "route verified".into();
+        engine.set_bit_perfect_enabled(true).unwrap();
+        assert_eq!(*engine.bit_perfect_reason.lock().unwrap(), "route verified");
+        engine.set_bit_perfect_enabled(false).unwrap();
+        assert!(matches!(rx.try_recv(), Ok(super::Command::SetBitPerfect(false))));
+        engine.set_bit_perfect_enabled(false).unwrap();
+        assert!(rx.is_empty());
+    }
 
     #[test]
     fn releasing_engine_stops_idle_mixer_and_releases_its_events() {
