@@ -351,36 +351,7 @@ extension PlaybackController {
     }
 
     func cycleRepeat() {
-        let previous = repeatMode
-        let next: RepeatMode
-        switch previous {
-        case .off: next = .all
-        case .all: next = .one
-        case .one: next = .off
-        }
-        // Repeat-all loops the queue as it stands; AutoPlay's endless supply of
-        // new tracks is the opposite, so they come out first (upstream
-        // onRepeatModeChanged / stashAutoplayTracks). Leaving ALL — including
-        // the step ALL→ONE — puts them back when the seed track is still current.
-        if next == .all {
-            stashAutoplayTracks()
-        } else if previous == .all {
-            restoreAutoplayTracks()
-        }
-        repeatMode = next
-        autoplayRefresh.invalidate()
-        persistSession()
-        syncEngineQueueNext()
-        // The repeat control cycles through three states. Apply the loop
-        // immediately but let rapid taps settle before starting network work.
-        repeatFillTask?.cancel()
-        guard let context = recommendationContext else { return }
-        repeatFillTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(350))
-            guard !Task.isCancelled, let self, self.recommendationContext == context,
-                  self.repeatMode == next else { return }
-            self.maybeAutoplay(force: true)
-        }
+        applyMode(.cycleRepeat)
     }
 
     func toggleShuffle() {

@@ -566,6 +566,20 @@ extension PlaybackController {
         pending.1(songs(["disabled001"]), nil)
         await settle()
         checks["disabled_autoplay_rejects_reply"] = !queue.contains { $0.id == "disabled001" }
+        let shuffleBeforeModes = shuffleEnabled
+        toggleAutoplay()
+        let beforeRepeat = replies.last!
+        cycleRepeat()
+        checks["repeat_all_stops_autoplay"] = repeatMode == .all && !autoplayEnabled
+        cycleRepeat()
+        beforeRepeat.1(songs(["late-auto01"]), nil)
+        await settle()
+        checks["repeat_one_rejects_pending_fill"] = repeatMode == .one && !autoplayEnabled
+            && !queue.dropFirst(playingIndex + 1).contains { $0.fromAutoplay }
+        toggleAutoplay()
+        checks["autoplay_cancels_loop"] = repeatMode == .off && autoplayEnabled
+        toggleAutoplay()
+        checks["both_off_preserves_shuffle"] = repeatMode == .off && !autoplayEnabled && shuffleEnabled == shuffleBeforeModes
         recommendationFetchOverride = nil
         // Exercise actual mixer handoffs: repeat stays in the output lane,
         // without tearing down/reloading the engine at the end of each lap.

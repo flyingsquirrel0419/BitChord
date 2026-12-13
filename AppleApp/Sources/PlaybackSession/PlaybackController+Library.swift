@@ -114,7 +114,7 @@ extension PlaybackController {
     }
 
     var recommendationContext: AutoplayRefreshState.Context? {
-        guard autoplayEnabled, repeatMode != .all, let current,
+        guard autoplayEnabled, repeatMode == .off, let current,
               let id = youtubeVideoID(for: current), state != .stopped else { return nil }
         return .init(
             source: "yt:\(id)", index: playingIndex, playbackGeneration: playGeneration,

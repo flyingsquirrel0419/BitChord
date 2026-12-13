@@ -17,13 +17,20 @@ func track(_ id: String, order: Int? = nil, autoplay: Bool = false) -> QueueEntr
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: true) == 0, "no speculative loop traffic on cellular")
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: false) == 1, "warm manual Next during a loop")
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: false, metered: false) == 3, "regular queue prefetch")
-for mask in 0..<16 {
-    let leaves = PlaybackQueuePolicy.shouldLeaveRepeatAll(
-        radioSeed: mask & 1 != 0, autoplay: mask & 2 != 0,
-        repeatAll: mask & 4 != 0, hasSeed: mask & 8 != 0
-    )
-    check(leaves == (mask == 15), "Only seeded autoplay radio should exit repeat-all")
+for mode in [PlaybackController.RepeatMode.off, .all, .one] {
+    for enabled in [true, false] {
+        let restored = PlaybackQueuePolicy.modes(.restore, repeatMode: mode, autoplay: enabled)
+        check(restored == (mode, enabled && mode == .off), "legacy repeat wins on restore")
+        let toggled = PlaybackQueuePolicy.modes(.toggleAutoplay, repeatMode: mode, autoplay: enabled)
+        check(toggled == (.off, !enabled), "infinity clears repeat")
+        let cycled = PlaybackQueuePolicy.modes(.cycleRepeat, repeatMode: mode, autoplay: enabled)
+        check(cycled == (mode == .off ? .all : mode == .all ? .one : .off, false), "repeat cycle keeps autoplay off")
+    }
 }
+let modeQueue = [track("previous", autoplay: true), track("current", autoplay: true),
+             track("auto", autoplay: true), track("manual"), track("list", order: 1)]
+check(PlaybackQueuePolicy.removingSuggestions(modeQueue, after: 1).map(\.id) ==
+      ["previous", "current", "manual", "list"], "only future suggestions are dropped")
 let queue = [track("played", order: 0), track("selected", order: 1),
              track("manual"), track("low", order: 2), track("high", order: 3),
              track("suggestion", autoplay: true)]

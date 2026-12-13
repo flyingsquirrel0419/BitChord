@@ -3,10 +3,16 @@ package com.music.bitchord.data.innertube
 import com.music.bitchord.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+
+class AutoplayFetch internal constructor(private val job: Job) {
+    fun cancel() = job.cancel()
+}
 
 /**
  * Swift-facing bridge for the AutoPlay radio — the `next` endpoint that
@@ -22,9 +28,9 @@ object AutoPlayBridge {
         fun onResult(json: String?, message: String?)
     }
 
-    fun related(videoId: String, callback: AutoPlayCallback) {
+    fun related(videoId: String, callback: AutoPlayCallback): AutoplayFetch {
         val generation = Innertube.sessionGeneration
-        bridgeScope.launch {
+        val job = bridgeScope.launch {
             try {
                 Innertube.checkSession(generation)
                 val response = Innertube.next(videoId)
@@ -35,9 +41,12 @@ object AutoPlayBridge {
                     json.encodeToString(songListSerializer, songs),
                     null,
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 callback.onResult(null, e.message ?: e.toString())
             }
         }
+        return AutoplayFetch(job)
     }
 }
