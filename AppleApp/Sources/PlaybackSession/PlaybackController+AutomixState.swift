@@ -125,7 +125,7 @@ extension PlaybackController {
                 saved = PlaybackArtwork.best(saved, await OfflineArtworkStore.shared.data(audioPath: sourcePath))
             }
             if PlaybackArtwork.needsFetch(saved, url: raw) {
-                saved = PlaybackArtwork.best(saved, await ArtworkRequests.shared.data(url: sized, headers: headers))
+                saved = PlaybackArtwork.best(saved, await ArtworkRequests.shared.cover(original: raw, headers: headers))
             }
             guard let data = saved, !data.isEmpty else { return }
             var covered = entry; covered.artworkData = data

@@ -234,7 +234,7 @@ enum OfflineArtwork {
             return PlaybackArtwork.best(fallback, saved)
         }
         guard allowNetwork, !Task.isCancelled else { return fallback }
-        return PlaybackArtwork.best(fallback, await ArtworkRequests.shared.data(url: sized, headers: headers))
+        return PlaybackArtwork.best(fallback, await ArtworkRequests.shared.cover(original: url, headers: headers))
     }
     static func preserve(_ entry: QueueEntry, audioPath: String, store: OfflineArtworkStore = .shared, allowNetwork: Bool = true) async {
         if let url = entry.thumbnailUrl, LocalArtwork.isReference(url), let path = URL(string: url)?.path,

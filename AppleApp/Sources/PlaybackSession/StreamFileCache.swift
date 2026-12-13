@@ -461,7 +461,7 @@ actor CanvasFileCache {
 
     private func localPlaylistVideo(for remote: URL) async -> URL? {
         guard remote.scheme == "https" else { return nil }
-        let dest = folder.appendingPathComponent("\(DiskCache.hashName(remote.absoluteString))-hls.mp4")
+        let dest = folder.appendingPathComponent("\(DiskCache.hashName(remote.absoluteString))-hls-1080.mp4")
         if FileManager.default.fileExists(atPath: dest.path) {
             DiskCache.touch(dest)
             DiskCache.allowLockedPlayback(dest)
