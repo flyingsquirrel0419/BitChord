@@ -111,6 +111,7 @@ extension PlaybackController {
 
     func applyMode(_ action: PlaybackQueuePolicy.ModeAction) {
         let next = PlaybackQueuePolicy.modes(action, repeatMode: repeatMode, autoplay: autoplayEnabled)
+        debugLog.record("queue mode: action=\(action) repeat=\(next.repeatMode) autoplay=\(next.autoplay)", about: current?.id)
         if autoplayEndTask != nil && !next.autoplay { stopAtQueueEnd() }
         cancelRecommendationFill()
         if autoplayEnabled && !next.autoplay {
@@ -143,6 +144,7 @@ extension PlaybackController {
     func setAutomixEnabled(_ enabled: Bool) {
         guard automixEnabled != enabled else { return }
         automixEnabled = enabled
+        debugLog.record("automix: enabled=\(enabled)", about: current?.id)
         AppSettings.shared.setSmartFadeEnabled(value: enabled)
         Task { [weak self] in
             guard let self else { return }

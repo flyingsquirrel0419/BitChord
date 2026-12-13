@@ -189,11 +189,15 @@ extension PlaybackController {
                 state = .buffering
                 let generation = playGeneration
                 autoplayEndTask?.cancel()
+                debugLog.record("autoplay: queue ended, waiting up to 12s", about: current.id)
                 autoplayEndTask = Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .seconds(12))
                     guard !Task.isCancelled, let self, self.playGeneration == generation,
                           self.state == .buffering else { return }
-                    if !self.resumeAutoplayAfterEnd() { self.stopAtQueueEnd() }
+                    if !self.resumeAutoplayAfterEnd() {
+                        self.debugLog.record("autoplay: timed out waiting for next track", about: self.current?.id)
+                        self.stopAtQueueEnd()
+                    }
                 }
                 if autoplayFetch == nil { maybeAutoplay(force: true) }
                 return
@@ -207,6 +211,7 @@ extension PlaybackController {
               let next = nextPlayableIndex(after: playingIndex) else { return false }
         autoplayEndTask?.cancel()
         autoplayEndTask = nil
+        debugLog.record("autoplay: resumed after queue end", about: queue[next].id)
         automaticLoadEntryId = queue[next].id
         loadCurrent(next, refreshAutoplay: false)
         return true
