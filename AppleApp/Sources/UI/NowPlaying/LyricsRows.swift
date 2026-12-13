@@ -453,6 +453,7 @@ enum LyricTapMode: Equatable {
 
 struct LyricRowView: View, Equatable {
     let row: LyricRow
+    let subtitle: String?
     let document: ObjectIdentifier
     let active: Bool
     let look: LyricRowLook
@@ -467,7 +468,7 @@ struct LyricRowView: View, Equatable {
     @ScaledMetric(relativeTo: .body) var scale: CGFloat = 1
 
     static func == (lhs: LyricRowView, rhs: LyricRowView) -> Bool {
-        lhs.row.id == rhs.row.id && lhs.document == rhs.document && lhs.active == rhs.active &&
+        lhs.row.id == rhs.row.id && lhs.subtitle == rhs.subtitle && lhs.document == rhs.document && lhs.active == rhs.active &&
             lhs.look == rhs.look && lhs.fontSize == rhs.fontSize && lhs.duet == rhs.duet &&
             lhs.picked == rhs.picked && lhs.picking == rhs.picking && lhs.tapMode == rhs.tapMode &&
             lhs.offsetMs == rhs.offsetMs && (!lhs.active || lhs.clock.playing == rhs.clock.playing)
@@ -481,6 +482,13 @@ struct LyricRowView: View, Equatable {
             if let backing = row.backingText {
                 line(backing, swept: row.backingSwept, size: fontSize * LyricStyle.backingScale, glow: false)
                     .opacity(LyricStyle.backingAlpha)
+            }
+            if let subtitle {
+                Text(verbatim: subtitle)
+                    .font(.system(size: fontSize * scale * 0.72, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .environment(\.layoutDirection, lyricTextIsRightToLeft(subtitle) ? .rightToLeft : .leftToRight)
             }
         }
         .frame(maxWidth: .infinity, alignment: row.secondVoice ? .trailing : .leading)

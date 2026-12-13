@@ -8,6 +8,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
@@ -390,14 +391,32 @@ object LyricsTranslation {
         )) ?: return null
         return runCatching {
             val root = json.parseToJsonElement(body).jsonArray
-            val translatedBody = root[0].jsonArray.joinToString(separator = "") { segment ->
-                segment.jsonArray.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty()
-            }
+            val parts = translatedParts(root[0].jsonArray, batch.slots.size) ?: return null
             val source = root.getOrNull(2)?.jsonPrimitive?.contentOrNull.orEmpty()
-            val parts = translatedBody.split(markerRegex).map { it.trim() }
-            if (parts.size != batch.slots.size || parts.any { it.isBlank() }) return null
             BatchAnswer(parts, source, batch.payload.length)
         }.getOrNull()
+    }
+
+    // Some languages strip private-use characters or repeat the opening
+    // delimiter. Prefer the echoed source when a segment is just a separator.
+    // A combined segment may only use bare numbers at verified row boundaries.
+    internal fun translatedParts(segments: List<JsonElement>, count: Int): List<String>? {
+        val body = segments.joinToString("") { element ->
+            val segment = element.jsonArray
+            val original = segment.getOrNull(1)?.jsonPrimitive?.contentOrNull.orEmpty()
+            if (markerRegex.matches(original.trim())) original
+            else segment.getOrNull(0)?.jsonPrimitive?.contentOrNull.orEmpty()
+        }
+        val parts = body.split(markerRegex).map { it.trim() }
+        if (parts.size == count && parts.none { it.isBlank() }) return parts
+
+        val rows = body.trim().lines()
+        if (rows.size != 2 * count - 1) return null
+        for (index in 1 until count) {
+            val separator = rows[2 * index - 1].trim().trim('\uE000', '\uE001').trim()
+            if (separator.length != 4 || separator.toIntOrNull() != index) return null
+        }
+        return List(count) { rows[2 * it].trim() }.takeIf { lines -> lines.none { it.isBlank() } }
     }
 
     private suspend fun requestRomanizationBatch(batch: Batch, target: String): BatchAnswer? {
@@ -621,7 +640,7 @@ object LyricsTranslation {
      * second question.
      */
     private fun cacheKey(trackId: String, target: String, slots: List<TextSlot>): String {
-        val fingerprint = slots.joinToString(" ") { "${it.background}:${it.text}" }
+        val fingerprint = slots.joinToString("\u0000") { "${it.background}:${it.text}" }
         return "$CACHE_VERSION|$trackId|$target|${fingerprint.length}|${fingerprint.hashCode()}"
     }
 }

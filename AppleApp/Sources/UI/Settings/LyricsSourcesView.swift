@@ -179,10 +179,16 @@ struct LyricsSourceOption: Identifiable, Decodable {
 
 struct TranslationPreferenceView: View {
     @Binding var selection: String
+    @AppStorage("lyrics_auto_translate") private var autoTranslate = true
     let translator: LyricsTranslator
     @State private var search = ""
     var body: some View {
         List {
+            Section {
+                Toggle("Automatically Translate Lyrics", isOn: $autoTranslate)
+            } footer: {
+                Text("When you open lyrics, BitChord sends the words to Google Translate and shows translations below the original lines.")
+            }
             Button { selection = "" } label: {
                 HStack { Text("Follow the App Language"); Spacer(); if selection.isEmpty { Image(systemName: "checkmark") } }
             }

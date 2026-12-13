@@ -104,6 +104,7 @@ extension PlaybackController {
         entry: QueueEntry,
         generation: UInt64
     ) {
+        lyricsTranslator.reset()
         lyrics = lines
         lyricsSourceLabel = label.isEmpty ? nil : label
         lyricsLoading = false
