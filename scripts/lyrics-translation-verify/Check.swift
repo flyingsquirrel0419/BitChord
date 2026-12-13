@@ -11,7 +11,7 @@ import Foundation
         let gap = LyricLineDto(timeMs: 2000, text: "")
         func request(_ preferred: String, locale: String = "ko_KR") {
             translator.translateAutomatically(trackId: "track", lines: [line, gap],
-                                               preferred: preferred, locale: Locale(identifier: locale))
+                                               preferred: preferred, locale: Locale(identifier: locale), engine: .google)
         }
         for code in bridge.codes {
             request(code)
@@ -54,5 +54,66 @@ import Foundation
         precondition(translator.outcome == .alreadyInLanguage(language: "en"))
         precondition(translator.subtitle(at: 0, original: line) == nil)
         print("Passed automatic translation checks for \(bridge.codes.count) target codes")
+        let originalRequests = bridge.requests.count
+        let heading = LyricLineDto(timeMs: 0, text: "[Chorus]")
+        let duet = LyricLineDto(timeMs: 700, text: "Stay", background: LyricLineDto(timeMs: 800, text: "Please"))
+        let rows = [heading, line, duet, gap, line]
+        func local(_ engine: LyricsTranslator.Engine = .device) {
+            translator.translateAutomatically(trackId: "local", lines: rows, preferred: "ko",
+                                               locale: Locale(identifier: "en"), engine: engine)
+        }
+        local()
+        let job = translator.deviceJob!
+        local()
+        precondition(job.id == translator.deviceJob?.id && job.batch.groups.map(\.text) == ["Hello\nStay", "Hello", "Please"])
+        var calls = [[String]]()
+        let result = try await job.batch.translate { inputs in
+            calls.append(inputs)
+            if inputs.count == 1 { return [0: "있어 줘"] }
+            return [2: "제발", 0: "collapsed verse", 1: "안녕"]
+        }
+        precondition(calls.count == 2 && calls[1] == ["Stay"])
+        precondition(result == [2: "안녕", 4: "있어 줘", 5: "제발", 8: "안녕"])
+        local(.fluent)
+        translator.finishDevice(job, lines: rows, results: result)
+        precondition(translator.outcome == .working && translator.translatedLines == nil)
+        translator.finishDevice(translator.deviceJob!, lines: rows, results: result)
+        precondition(translator.subtitle(at: 2, original: duet) == "있어 줘\n제발")
+        precondition(translator.subtitle(at: 0, original: heading) == nil)
+        precondition(translator.subtitle(at: 3, original: gap) == nil)
+        precondition(translator.translatedLines?.map(\.timeMs) == rows.map(\.timeMs))
+        local()
+        translator.finishDevice(translator.deviceJob!, lines: rows, results: [:])
+        precondition(translator.outcome == .unavailable)
+        translator.reset()
+        local()
+        translator.finishDevice(translator.deviceJob!, lines: rows, results: nil, same: true)
+        precondition(translator.outcome == .alreadyInLanguage(language: "ko"))
+        precondition(bridge.requests.count == originalRequests)
+        precondition(LyricBatch.languageID("zh-TW") == "zh-Hant" && LyricBatch.languageID("iw") == "he")
+        let large = LyricBatch(front: (0..<104).map { "Verse \($0)" }, backing: Array(repeating: nil, count: 104))
+        var sizes = [Int]()
+        let mapped = try await large.translate { inputs in
+            sizes.append(inputs.count)
+            return Dictionary(uniqueKeysWithValues: inputs.enumerated().map { ($0.offset, $0.element) })
+        }
+        precondition(sizes == [12, 12, 2] && mapped == large.words)
+        let cancelled = Task { @MainActor in
+            try await large.translate { _ in
+                withUnsafeCurrentTask { $0?.cancel() }
+                return [:]
+            }
+        }
+        do {
+            _ = try await cancelled.value
+            preconditionFailure("Cancelled inference should stop before the next batch")
+        } catch is CancellationError {}
+        translator.reset()
+        local()
+        let expired = translator.deviceJob!
+        request("fr")
+        translator.finishDevice(expired, lines: rows, results: result)
+        precondition(translator.outcome == .working && translator.deviceJob == nil && translator.translatedLines == nil)
+        print("Passed on-device batch, alignment, provider isolation and stale result checks")
     }
 }

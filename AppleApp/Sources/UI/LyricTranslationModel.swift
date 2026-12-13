@@ -1,0 +1,177 @@
+import SwiftUI
+import NaturalLanguage
+import Translation
+
+extension LyricsTranslator.Engine {
+    var availability: LanguageAvailability {
+        if #available(iOS 26.4, macOS 26.4, *) {
+            return LanguageAvailability(preferredStrategy: self == .fluent ? .highFidelity : .lowLatency)
+        }
+        return LanguageAvailability()
+    }
+
+    func configuration(from source: Locale.Language, to target: Locale.Language) -> TranslationSession.Configuration {
+        if #available(iOS 26.4, macOS 26.4, *) {
+            return .init(source: source, target: target, preferredStrategy: self == .fluent ? .highFidelity : .lowLatency)
+        }
+        return .init(source: source, target: target)
+    }
+}
+
+private func languageName(_ code: String) -> String {
+    Locale.current.localizedString(forIdentifier: code) ?? code
+}
+
+/// The system owns the language packs and asks for consent before installation.
+struct LyricModelSettings: View {
+    let target: String
+    let engine: LyricsTranslator.Engine
+    @State private var languages: [String] = []
+    @State private var source = "en"
+
+    var body: some View {
+        Section {
+            if !languages.isEmpty {
+                Picker("From", selection: $source) {
+                    ForEach(languages, id: \.self) { code in Text(languageName(code)).tag(code) }
+                }
+            } else {
+                Text("No on-device languages available yet")
+            }
+            LabeledContent("To", value: languageName(target))
+            if !languages.isEmpty {
+                LyricModelSession(engine: engine, target: target, source: source)
+                    .id("\(source)|\(target)|\(engine.rawValue)")
+            }
+        } header: {
+            Text("On-Device Languages")
+        } footer: {
+            Text("Choose a source to prepare for offline use. Lyrics detect their language automatically. Manage downloaded languages in system settings.")
+        }
+        .task(id: engine) {
+            let supported = await engine.availability.supportedLanguages
+            guard !Task.isCancelled else { return }
+            languages = supported.map(\.minimalIdentifier).sorted {
+                languageName($0).localizedStandardCompare(languageName($1)) == .orderedAscending
+            }
+            if !languages.contains(source) || Locale.Language(identifier: source).isEquivalent(to: Locale.Language(identifier: target)) {
+                source = languages.first { !Locale.Language(identifier: $0).isEquivalent(to: Locale.Language(identifier: target)) } ?? "en"
+            }
+        }
+    }
+}
+
+struct LyricModelSession: View {
+    let engine: LyricsTranslator.Engine
+    let target: String
+    var source: String? = nil
+    var batch: LyricBatch? = nil
+    var finish: ([Int: String]?, Bool) -> Void = { _, _ in }
+
+    private enum Phase { case checking, same, missing, installed, running, unsupported, failed }
+    @State private var phase: Phase = .checking
+    @State private var detected = ""
+    @State private var configuration: TranslationSession.Configuration? = nil
+    @State private var attempt = 0
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("lyrics_installed_model_revision") private var installedRevision = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch phase {
+            case .checking: ProgressView("Checking languages…")
+            case .same: Text("Choose two different languages")
+            case .missing:
+                Button {
+                    start()
+                } label: {
+                    Label("Download \(languageName(detected)) → \(languageName(target))", systemImage: "arrow.down.circle")
+                }
+            case .installed: Label("Ready offline", systemImage: "checkmark.circle")
+            case .running: ProgressView(batch == nil ? "Preparing languages…" : "Translating on device…")
+            case .unsupported:
+                Text("On-device translation unavailable for \(languageName(detected)) → \(languageName(target)). Choose another language or Google Translate in settings.")
+            case .failed:
+                HStack {
+                    Text("Couldn’t prepare or translate this language pair.")
+                    Button("Retry") { attempt &+= 1 }
+                }
+            }
+        }
+        .onChange(of: installedRevision) { _, _ in
+            if batch != nil && phase == .missing { attempt &+= 1 }
+        }
+        .onChange(of: scenePhase) { _, state in
+            if state == .active && (phase == .missing || phase == .installed) { attempt &+= 1 }
+        }
+        .task(id: attempt) {
+            configuration = nil
+            phase = .checking
+            if let source {
+                detected = source
+            } else if let batch {
+                let code = await Self.detect(batch)
+                guard !Task.isCancelled else { return }
+                guard let code else { finish(nil, false); return }
+                detected = code
+            }
+            let from = Locale.Language(identifier: detected)
+            let to = Locale.Language(identifier: target)
+            if from.isEquivalent(to: to) {
+                phase = .same
+                finish(nil, true)
+                return
+            }
+            let status = await engine.availability.status(from: from, to: to)
+            guard !Task.isCancelled else { return }
+            switch status {
+            case .installed:
+                if batch == nil { phase = .installed } else { start() }
+            case .supported: phase = .missing
+            case .unsupported: phase = .unsupported
+            @unknown default: phase = .unsupported
+            }
+        }
+        .translationTask(configuration) { session in
+            do {
+                try await session.prepareTranslation()
+                try Task.checkCancellation()
+                if let batch {
+                    let result = try await Self.translate(batch, using: session)
+                    try Task.checkCancellation()
+                    finish(result, false)
+                } else {
+                    phase = .installed
+                    installedRevision &+= 1
+                }
+            } catch {
+                if !Task.isCancelled { phase = .failed }
+            }
+        }
+    }
+
+    private func start() {
+        phase = .running
+        configuration = engine.configuration(from: Locale.Language(identifier: detected),
+                                             to: Locale.Language(identifier: target))
+    }
+
+    nonisolated private static func detect(_ batch: LyricBatch) async -> String? {
+        let sample = batch.groups.prefix(12).map(\.text).joined(separator: "\n")
+        return NLLanguageRecognizer.dominantLanguage(for: sample)?.rawValue
+    }
+
+    private static func translate(_ batch: LyricBatch, using session: TranslationSession) async throws -> [Int: String] {
+        try await batch.translate { texts in
+            let requests = texts.enumerated().map { index, text in
+                TranslationSession.Request(sourceText: text, clientIdentifier: String(index))
+            }
+            var results: [Int: String] = [:]
+            for response in try await session.translations(from: requests) {
+                guard let key = response.clientIdentifier, let index = Int(key) else { continue }
+                results[index] = response.targetText
+            }
+            return results
+        }
+    }
+}
