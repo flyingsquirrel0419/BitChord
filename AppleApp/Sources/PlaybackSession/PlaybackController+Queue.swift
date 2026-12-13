@@ -22,8 +22,7 @@ extension PlaybackController {
         shuffleRequested: Bool? = nil,
         shuffleStart: Bool = false,
         boundedContext: Bool = false,
-        continuationToken: String? = nil,
-        radioSeed: Bool = false
+        continuationToken: String? = nil
     ) {
         noteLocalIntent()
         guard entries.indices.contains(index) else { return }
@@ -35,12 +34,7 @@ extension PlaybackController {
         }
         // Same song already loading or playing: extra taps are from the
         // download delay, not a request to restart.
-        let leaveRepeatAll = PlaybackQueuePolicy.shouldLeaveRepeatAll(
-            radioSeed: radioSeed, autoplay: autoplayEnabled, repeatAll: repeatMode == .all,
-            hasSeed: radioSeed && youtubeVideoID(for: entry) != nil
-        )
-        if leaveRepeatAll { repeatMode = .off }
-        if !leaveRepeatAll, !boundedContext, current?.id == entry.id,
+        if !boundedContext, current?.id == entry.id,
            playbackContextID == contextID,
            !shuffleStart, shuffleRequested == nil || shuffleRequested == shuffleEnabled,
            queue.filter({ $0.contextOrder != nil }).sorted(by: { ($0.contextOrder ?? 0) < ($1.contextOrder ?? 0) }).map(\.id) == entries.map(\.id),
@@ -97,8 +91,6 @@ extension PlaybackController {
         queueEditRevision &+= 1
         autoplayRefresh.invalidate()
         restoredStart = nil
-        repeatAllStash = []
-        repeatAllStashSeed = nil
         playingIndex = materializedIndex
         contextWindowInstalling = false
         playbackContextRevision &+= 1
@@ -428,14 +420,13 @@ extension PlaybackController {
         position = snap.position
         duration = current?.durationSeconds ?? 0
         repeatMode = snap.repeatMode
+        applyMode(.restore)
         shuffleEnabled = snap.shuffleEnabled
         #if os(iOS)
         volume = 1.0
         #else
         volume = snap.volume
         #endif
-        repeatAllStash = []
-        repeatAllStashSeed = nil
         rememberRestoredStart(snap.position, of: current?.id)
         maintainContextWindow()
         dolbyRenderer?.stop()
@@ -502,7 +493,7 @@ extension PlaybackController {
 
     /// A radio request from search, Home or a context menu starts a new queue.
     func playRadio(_ entry: QueueEntry, context: String? = nil) {
-        play([entry], at: 0, context: context, radioSeed: true)
+        play([entry], at: 0, context: context)
     }
 
     /// SwiftUI `onMove` entry: destination is the pre-remove insertion index.

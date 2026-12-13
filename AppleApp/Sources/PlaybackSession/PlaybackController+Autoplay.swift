@@ -12,7 +12,7 @@ import AppKit
 
 // Autoplay: recommendations, taste scores, Smart Sequencing and presence.
 extension PlaybackController {
-    /// The queue is a promise: once a recommendation is in it, it stays where
+    /// While AutoPlay is enabled, each recommendation stays where
     /// it is until the listener plays, skips, moves or removes it. What the
     /// listener does — a skip, a like, a new pick — steers the *next* fill,
     /// because the next fill is seeded from whatever is playing then. It never
@@ -39,9 +39,13 @@ extension PlaybackController {
         guard let request = autoplayRefresh.begin(context, force: force) else { return }
         let videoId = String(context.source.dropFirst(3))
         PlaybackDebugLog.shared.record("autoplay: fill requested (force=\(force) count=\(queue.count) index=\(playingIndex))", about: current?.id)
+        autoplayRetryTask?.cancel()
+        autoplayFetch?.cancel()
+        autoplayFetch = nil
         fetchRecommendations(videoId: videoId) { [weak self] json, _ in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.autoplayRefresh.isLatest(request) else { return }
+                self.autoplayFetch = nil
                 guard let json else {
                     PlaybackDebugLog.shared.record("autoplay: recommendations fetch returned nothing", about: videoId)
                     return
@@ -55,7 +59,7 @@ extension PlaybackController {
                         about: videoId
                     )
                     if retry {
-                        Task { @MainActor [weak self] in
+                        self.autoplayRetryTask = Task { @MainActor [weak self] in
                             try? await Task.sleep(for: .seconds(2))
                             guard let self, !Task.isCancelled, self.autoplayRefresh.isLatest(request) else { return }
                             self.maybeAutoplay(force: true)
@@ -102,15 +106,8 @@ extension PlaybackController {
                 self.autoplayRefresh.noteFilled()
                 self.queue = PlaybackQueuePolicy.appendingFill(kept, extras: ordered)
                 self.persistSession()
-                // An appended tail never replaces the active repeat-one reader.
-                if self.repeatMode == .one {
-                    self.nowPlaying.updateCommands(canNext: true, canPrevious: self.current != nil,
-                        canSeek: self.engineLoadedId != nil && self.duration > 0)
-                    self.warmUpcoming(around: self.playingIndex, generation: self.playGeneration)
-                } else {
-                    self.syncEngineQueueNext()
-                    self.scheduleSequencing()
-                }
+                self.syncEngineQueueNext()
+                self.scheduleSequencing()
             }
         }
     }
@@ -119,7 +116,7 @@ extension PlaybackController {
         #if DEBUG
         if let recommendationFetchOverride { recommendationFetchOverride(videoId, response); return }
         #endif
-        AutoPlayBridge.shared.related(videoId: videoId, callback: AutoPlayAdapter(response))
+        autoplayFetch = AutoPlayBridge.shared.related(videoId: videoId, callback: AutoPlayAdapter(response))
     }
 
     func tasteScores(_ entries: [QueueEntry], transitionFits: [Int: Double] = [:]) -> [Double] {
@@ -285,42 +282,6 @@ extension PlaybackController {
             self.persistSession()
             self.syncEngineQueueNext()
         }
-    }
-
-    /// Clears AutoPlay's tail for the duration of repeat-all, keeping it to put back.
-    func stashAutoplayTracks() {
-        if !repeatAllStash.isEmpty { return }
-        let seed = current?.id
-        var kept: [QueueEntry] = []
-        var dropped: [QueueEntry] = []
-        for (i, entry) in queue.enumerated() {
-            // Never pull the playing item or anything before it out of the loop.
-            if i <= playingIndex || !entry.fromAutoplay {
-                kept.append(entry)
-            } else {
-                dropped.append(entry)
-            }
-        }
-        guard !dropped.isEmpty else { return }
-        queue = kept
-        repeatAllStash = dropped
-        repeatAllStashSeed = seed
-        persistSession()
-    }
-
-    /// Puts the stashed AutoPlay tracks back when repeat-all ends.
-    func restoreAutoplayTracks() {
-        let stashed = repeatAllStash
-        let seed = repeatAllStashSeed
-        repeatAllStash = []
-        repeatAllStashSeed = nil
-        guard !stashed.isEmpty, autoplayEnabled else { return }
-        guard current?.id == seed else { return }
-        let present = Set(queue.map(\.id))
-        let restored = stashed.filter { !present.contains($0.id) }
-        guard !restored.isEmpty else { return }
-        queue.append(contentsOf: restored)
-        persistSession()
     }
 
     private struct SongDTO: Codable {

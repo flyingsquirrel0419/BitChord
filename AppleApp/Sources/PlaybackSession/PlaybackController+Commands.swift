@@ -98,17 +98,37 @@ extension PlaybackController {
     }
 
     func toggleAutoplay() {
-        autoplayEnabled.toggle()
-        AppSettings.shared.setAutoplay(value: autoplayEnabled)
-        if !autoplayEnabled {
-            autoplayRefresh.invalidate()
-            // Upstream clears the stash when AutoPlay is switched off mid-loop
-            // so ending ALL later does not resurrect dropped suggestions.
-            repeatAllStash = []
-            repeatAllStashSeed = nil
-        } else if repeatMode != .all {
-            maybeAutoplay(force: true)
+        applyMode(.toggleAutoplay)
+    }
+
+    func applyMode(_ action: PlaybackQueuePolicy.ModeAction) {
+        let next = PlaybackQueuePolicy.modes(action, repeatMode: repeatMode, autoplay: autoplayEnabled)
+        autoplayRefresh.invalidate()
+        autoplayRetryTask?.cancel()
+        autoplayRetryTask = nil
+        autoplayFetch?.cancel()
+        autoplayFetch = nil
+        if autoplayEnabled && !next.autoplay {
+            autoplayEnabled = false
+            AppSettings.shared.setAutoplay(value: false)
         }
+        if repeatMode != next.repeatMode { repeatMode = next.repeatMode }
+        if next.autoplay && !autoplayEnabled {
+            autoplayEnabled = true
+            AppSettings.shared.setAutoplay(value: true)
+        }
+        if !next.autoplay {
+            let kept = PlaybackQueuePolicy.removingSuggestions(queue, after: playingIndex)
+            if kept.count != queue.count {
+                sequencingTask?.cancel()
+                queueEditRevision &+= 1
+                queue = kept
+            }
+        }
+        if action == .restore { return }
+        persistSession()
+        syncEngineQueueNext()
+        if next.autoplay { maybeAutoplay(force: true) }
     }
 
     func toggleAutomix() {

@@ -13,8 +13,26 @@ enum PlaybackQueuePolicy {
     /// Rows after the committed queue that can be reconsidered by AutoMix.
     static let sequencingWindowRows = 10
 
-    static func shouldLeaveRepeatAll(radioSeed: Bool, autoplay: Bool, repeatAll: Bool, hasSeed: Bool) -> Bool {
-        radioSeed && autoplay && repeatAll && hasSeed
+    enum ModeAction { case cycleRepeat, toggleAutoplay, restore }
+
+    static func modes(_ action: ModeAction, repeatMode: PlaybackController.RepeatMode, autoplay: Bool)
+        -> (repeatMode: PlaybackController.RepeatMode, autoplay: Bool) {
+        switch action {
+        case .toggleAutoplay: return (.off, !autoplay)
+        case .cycleRepeat:
+            switch repeatMode {
+            case .off: return (.all, false)
+            case .all: return (.one, false)
+            case .one: return (.off, false)
+            }
+        case .restore: return (repeatMode, repeatMode == .off && autoplay)
+        }
+    }
+
+    static func removingSuggestions(_ queue: [QueueEntry], after index: Int) -> [QueueEntry] {
+        queue.enumerated().compactMap { i, entry in
+            i > index && entry.fromAutoplay ? nil : entry
+        }
     }
 
     static func urlLookahead(repeatOne: Bool, metered: Bool) -> Int {
