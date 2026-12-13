@@ -42,7 +42,7 @@ class ClientOutcomesTest {
             ),
         )
         assertEquals(
-            "\n[clients] authenticatedPage result=UNAVAILABLE elapsedMs=531 attempts=1 requestErrors=2 " +
+            "\n[clients] authenticatedPage result=UNAVAILABLE elapsedMs=531 attempts=1 requestErrors=2 configErrors=0 " +
                 "playable=false details=TEMPORARY|OTHER, WEB_REMIX=playability:ERROR",
             PlayerBridge.clientOutcomes(error, elapsedMs = 531),
         )
@@ -52,17 +52,18 @@ class ClientOutcomesTest {
 
     @Test
     fun onlyDefinitiveRefusalsOfferMusic() {
-        fun offer(errors: Int = 0, playable: Boolean = false, page: Boolean = true,
+        fun offer(errors: Int = 0, configErrors: Int = 0, playable: Boolean = false, page: Boolean = true,
                   detail: PlaybackFailureDetail = PlaybackFailureDetail.UNAVAILABLE,
                   decline: String? = "playability:LOGIN_REQUIRED"): Boolean {
             val error = StreamResolveException(StreamResolveException.Reason.UNAVAILABLE, "private",
                 diagnostics = StreamDiagnostics(listOf(attempt("WEB_REMIX", "playability:ERROR")),
-                    page, listOf(PlaybackFailureDetail.UNAVAILABLE, detail), errors, playable))
+                    page, listOf(PlaybackFailureDetail.UNAVAILABLE, detail), errors, playable, configErrors))
             return PlayerBridge.clientOutcomes(error, decline, 10914)
                 .startsWith("\n[clients] authenticatedPage recovery=openMusic ")
         }
         assertEquals(true, offer())
         assertEquals(false, offer(errors = 1))
+        assertEquals(false, offer(configErrors = 1))
         assertEquals(false, offer(playable = true))
         assertEquals(false, offer(page = false))
         assertEquals(false, offer(detail = PlaybackFailureDetail.TEMPORARY))

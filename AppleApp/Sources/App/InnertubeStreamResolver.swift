@@ -44,7 +44,7 @@ final class InnertubeStreamResolver: Sendable {
                             do {
                                 let decoded = try JSONDecoder().decode(StreamPayload.self, from: Data(json.utf8))
                                 PlaybackDebugLog.shared.record(
-                                    "stream resolved resolutionPath=\(decoded.resolutionPath) maxKbps=\(maxKbps)", about: videoId
+                                    "stream resolved resolutionPath=\(decoded.resolutionPath) maxKbps=\(maxKbps) \(decoded.lookupTiming)", about: videoId
                                 )
                                 request.finish(.success(ResolvedYouTubeStream(url: decoded.url, kbps: decoded.kbps,
                                     mimeType: decoded.mimeType, headers: decoded.headers, durationSeconds: decoded.durationSeconds,
@@ -202,7 +202,8 @@ private struct StreamPayload: Codable {
     let clientName: String
 
     let resolutionPath: String
-    private enum CodingKeys: String, CodingKey { case url, kbps, mimeType, headers, loudnessDb, durationSeconds, clientName, resolutionPath }
+    let lookupTiming: String
+    private enum CodingKeys: String, CodingKey { case url, kbps, mimeType, headers, loudnessDb, durationSeconds, clientName, resolutionPath, lookupTiming }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         url = try values.decode(String.self, forKey: .url)
@@ -213,6 +214,7 @@ private struct StreamPayload: Codable {
         headers = try values.decodeIfPresent([String: String].self, forKey: .headers) ?? [:]
         durationSeconds = try values.decodeIfPresent(Int.self, forKey: .durationSeconds)
         loudnessDb = try values.decodeIfPresent(Double.self, forKey: .loudnessDb)
+        lookupTiming = try values.decodeIfPresent(String.self, forKey: .lookupTiming) ?? ""
         resolutionPath = try values.decodeIfPresent(String.self, forKey: .resolutionPath) ?? "unknown"
         clientName = try values.decodeIfPresent(String.self, forKey: .clientName) ?? "unknown"
     }

@@ -12,6 +12,7 @@ import io.ktor.http.contentType
 import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -24,25 +25,52 @@ object StreamResolver {
                               val headers: Map<String, String>, val loudnessDb: Double? = null,
                               val durationSeconds: Long? = null, val clientName: String = "unknown")
     class PermanentlyUnplayableException(reason: String) : Exception(reason)
-    private class Resolved(val stream: ResolvedStream, val generation: Long, val at: TimeMark)
+    private class Resolved(val stream: ResolvedStream, val lookup: Lookup, val at: TimeMark)
     private val recent = CowMap<String, Resolved>()
-    private data class Flight(val job: Deferred<ResolvedStream>, val waiters: Int)
+    private data class Flight(val job: Deferred<ResolvedStream>, val waiters: Int, val lookup: Lookup)
     private val inFlight = CowMap<String, Flight>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    internal var extraction: suspend (String, Int) -> ResolvedStream? = { id, ceiling -> UpstreamPlaybackExtractor.extract(id, ceiling) }
+    internal var extraction: suspend Lookup.(String, Int) -> ResolvedStream? = { id, ceiling ->
+        UpstreamPlaybackExtractor.extract(id, ceiling, this)
+    }
     internal var rebuild: suspend (String) -> Unit = { UpstreamPlaybackExtractor.rebuildSession(it) }
     suspend fun resolve(videoId: String, maxKbps: Int = Int.MAX_VALUE): ResolvedStream? =
         resolveTracked(videoId, maxKbps, ResolutionTrace())
 
+    // One record per extraction, shared by its waiters and cache entries.
+    // IDs are local counters. No track or account identifiers enter the summary.
+    private val lookupIds = AtomicLong(0)
+    internal class Lookup {
+        val id = lookupIds.addAndFetch(1)
+        var initialDecline: String? = null
+        var initialMs: Long? = null
+        var totalMs: Long? = null
+    }
+
     internal class ResolutionTrace {
         var path = "pending"
+        var lookup: Lookup? = null
+        var cacheAgeMs: Long? = null
+
+        fun timing(): String = buildString {
+            val record = lookup ?: return@buildString
+            append("lookup=").append(record.id)
+            record.initialMs?.let { append(" initialMs=").append(it) }
+            record.totalMs?.let { append(" lookupMs=").append(it) }
+            cacheAgeMs?.let { append(" cacheAgeMs=").append(it) }
+        }
     }
 
     internal suspend fun resolveTracked(videoId: String, maxKbps: Int, trace: ResolutionTrace): ResolvedStream? {
+        trace.lookup = null
+        trace.cacheAgeMs = null
+        trace.path = "pending"
         val generation = Innertube.sessionGeneration
         val key = "$generation|$videoId|$maxKbps"
         recent.snapshot()[key]?.takeIf { it.at.elapsedNow() < 20.seconds }?.let {
             trace.path = "recent"
+            trace.lookup = it.lookup
+            trace.cacheAgeMs = it.at.elapsedNow().inWholeMilliseconds
             return it.stream
         }
         botCheckedUntil.load()?.takeIf { it.hasNotPassedNow() }?.let { throw BotCheckException() }
@@ -51,26 +79,34 @@ object StreamResolver {
             val failure = failures[FailureKey(generation, videoId, ceiling)] ?: continue
             if (failure.at.elapsedNow() < FAILURE_MEMORY) {
                 trace.path = "cachedFailure"
+                trace.lookup = failure.lookup
+                trace.cacheAgeMs = failure.at.elapsedNow().inWholeMilliseconds
                 throw failure.cause
             }
         }
+        val lookup = Lookup()
         val candidate = scope.async(start = CoroutineStart.LAZY) {
             Innertube.checkSession(generation)
             val stream = try {
-                extraction(videoId, maxKbps)
+                val started = TimeSource.Monotonic.markNow()
+                try {
+                    lookup.extraction(videoId, maxKbps)
+                } finally {
+                    lookup.totalMs = started.elapsedNow().inWholeMilliseconds
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
                 currentCoroutineContext().ensureActive()
                 Innertube.checkSession(generation)
                 if (isBotChecked(videoId, e)) throw BotCheckException(signedIn = Innertube.cookie != null)
-                remember(generation, videoId, maxKbps, e)
+                remember(generation, videoId, maxKbps, e, lookup)
                 throw e
             } ?: run {
                 currentCoroutineContext().ensureActive()
                 Innertube.checkSession(generation)
                 if (isBotChecked(videoId, null)) throw BotCheckException(signedIn = Innertube.cookie != null)
-                throw IllegalStateException("No playable stream for $videoId").also { remember(generation, videoId, maxKbps, it) }
+                throw IllegalStateException("No playable stream for $videoId").also { remember(generation, videoId, maxKbps, it, lookup) }
             }
             Innertube.checkSession(generation)
             // Validate on the first bounded media range, which is also the
@@ -79,12 +115,14 @@ object StreamResolver {
             // URL path from the one the downloader actually consumed.
             stream
         }
-        var selected = candidate
+        val proposed = Flight(candidate, 1, lookup)
+        var flight = proposed
         inFlight.update { map ->
             val existing = map[key]
-            if (existing == null) { selected = candidate; map[key] = Flight(candidate, 1) }
-            else { selected = existing.job; map[key] = existing.copy(waiters = existing.waiters + 1) }
+            flight = existing?.copy(waiters = existing.waiters + 1) ?: proposed
+            map[key] = flight
         }
+        val selected = flight.job
         if (selected !== candidate) candidate.cancel()
         trace.path = if (selected === candidate) "fresh" else "joined"
         selected.start()
@@ -93,10 +131,11 @@ object StreamResolver {
             Innertube.checkSession(generation)
             recent.update { map ->
                 if (map.size >= 32) map.clear()
-                map[key] = Resolved(stream, generation, TimeSource.Monotonic.markNow())
+                map[key] = Resolved(stream, flight.lookup, TimeSource.Monotonic.markNow())
             }
             return stream
         } finally {
+            if (selected.isCompleted) trace.lookup = flight.lookup
             var abandoned: Deferred<ResolvedStream>? = null
             inFlight.update { map ->
                 val flight = map[key]
@@ -203,20 +242,20 @@ object StreamResolver {
      * that gets an address challenged. The one retry that can help, on a
      * rebuilt session, still happens; the rest get the answer already given.
      */
-    private class Failed(val cause: Throwable, val at: TimeMark)
+    private class Failed(val cause: Throwable, val at: TimeMark, val lookup: Lookup)
     private data class FailureKey(val generation: Long, val videoId: String, val ceiling: Int?)
     private val failed = CowMap<FailureKey, Failed>()
     private val FAILURE_MEMORY = 30.seconds
     private val REBUILD_SPACING = 60.seconds
     private val rebuiltAt = AtomicReference<TimeMark?>(null)
-    private fun remember(generation: Long, videoId: String, maxKbps: Int, cause: Throwable) {
+    private fun remember(generation: Long, videoId: String, maxKbps: Int, cause: Throwable, lookup: Lookup) {
         // A playable response with no suitable rendition can depend on quality.
         // Provider refusals and network failures keep the full track cooldown.
         val failure = cause as? StreamResolveException
         val formatMiss = failure?.reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM &&
             failure.diagnostics?.sawPlayableResponse == true
         val key = FailureKey(generation, videoId, if (formatMiss) maxKbps else null)
-        val entry = Failed(cause, TimeSource.Monotonic.markNow())
+        val entry = Failed(cause, TimeSource.Monotonic.markNow(), lookup)
         failed.update { map ->
             map.entries.removeAll { it.value.at.elapsedNow() >= FAILURE_MEMORY }
             map[key] = entry

@@ -1782,7 +1782,12 @@ class InnerTubeExtractor internal constructor(
         val requestBudget = PlayerRequestBudget(maxPlayerRequests, timeBudgetMs.milliseconds)
         val failures = mutableListOf<PlayabilityFailure>()
         val requestFailures = mutableListOf<Throwable>()
+        private var configFailureCount = 0
         var configFailure: Throwable? = null
+            set(value) {
+                if (value != null) configFailureCount++
+                field = value
+            }
         val attempts = mutableListOf<StreamAttemptDiagnostic>()
         var nonGatePasses = 0
         var unavailable = false
@@ -1795,7 +1800,8 @@ class InnerTubeExtractor internal constructor(
                 attempts = attempts.takeLast(32),
                 usedAuthenticatedWatchPage = usedAuthenticatedWatchPage,
                 failureDetails = failures.map { it.reportDetail() }.distinct(),
-                requestFailureCount = requestFailures.size,
+                requestFailureCount = requestFailures.size + configFailureCount,
+                configFailureCount = configFailureCount,
                 sawPlayableResponse = sawPlayableResponse,
             )
     }

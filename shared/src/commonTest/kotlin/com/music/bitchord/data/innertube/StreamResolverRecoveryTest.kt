@@ -182,6 +182,47 @@ class StreamResolverRecoveryTest {
         }
     }
 
+    @Test fun joinedAndCachedFailuresKeepTheirOriginalLookupWhenOtherTracksFail() = runTest {
+        fixture {
+            val entered = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            StreamResolver.extraction = { track, _ ->
+                initialMs = 12
+                initialDecline = if (track == "A") "playability:LOGIN_REQUIRED" else "playability:ERROR"
+                if (track == "A") {
+                    entered.complete(Unit)
+                    release.await()
+                }
+                throw refused("playability:ERROR")
+            }
+            suspend fun fail(track: String, trace: StreamResolver.ResolutionTrace) {
+                assertFailsWith<StreamResolveException> { StreamResolver.resolveTracked(track, 128, trace) }
+            }
+            val first = StreamResolver.ResolutionTrace()
+            val joined = StreamResolver.ResolutionTrace()
+            val other = StreamResolver.ResolutionTrace()
+            val cached = StreamResolver.ResolutionTrace()
+            val a = async { fail("A", first) }
+            entered.await()
+            val b = async(start = CoroutineStart.UNDISPATCHED) { fail("A", joined) }
+            release.complete(Unit)
+            a.await()
+            b.await()
+            fail("B", other)
+            fail("A", cached)
+            assertEquals("joined", joined.path)
+            assertEquals("cachedFailure", cached.path)
+            assertNotEquals(first.lookup?.id, other.lookup?.id)
+            for (trace in listOf(first, joined, cached)) {
+                assertEquals(first.lookup?.id, trace.lookup?.id)
+                assertEquals("playability:LOGIN_REQUIRED", trace.lookup?.initialDecline)
+                assertTrue(trace.timing().contains("initialMs=12 lookupMs="))
+            }
+            assertTrue(cached.timing().contains("cacheAgeMs="))
+            assertNull(first.cacheAgeMs)
+        }
+    }
+
     @Test fun changingQualityKeepsAProviderRefusalCached() = runTest {
         fixture {
             var reads = 0

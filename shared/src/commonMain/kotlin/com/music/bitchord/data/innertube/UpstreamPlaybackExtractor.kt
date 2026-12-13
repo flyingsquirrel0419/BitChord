@@ -156,9 +156,12 @@ internal object UpstreamPlaybackExtractor {
             Session(generation, tube, extractor, cipher).also { session = it }
         }
     }
-    suspend fun extract(videoId: String, maxKbps: Int): StreamResolver.ResolvedStream? {
+    suspend fun extract(videoId: String, maxKbps: Int, lookup: StreamResolver.Lookup): StreamResolver.ResolvedStream? {
         val generation = Innertube.sessionGeneration
+        val started = TimeSource.Monotonic.markNow()
         val clean = cleanFirst(videoId, maxKbps)
+        lookup.initialMs = started.elapsedNow().inWholeMilliseconds
+        lookup.initialDecline = (clean as? CleanVisionClient.Outcome.Declined)?.reason
         if (clean is CleanVisionClient.Outcome.Served) return clean.stream
         Innertube.checkSession(generation)
         val stream = try {

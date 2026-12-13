@@ -77,6 +77,7 @@ object PlayerBridge {
                     durationSeconds = resolved.durationSeconds,
                     clientName = resolved.clientName,
                     resolutionPath = trace.path,
+                    lookupTiming = trace.timing(),
                 )
                 Innertube.checkSession(generation)
                 callback.onResult(json.encodeToString(StreamPayload.serializer(), payload), null)
@@ -88,8 +89,8 @@ object PlayerBridge {
             } catch (e: Throwable) {
                 DebugLog.e("resolve failed for $videoId", e)
                 callback.onResult(null, (e.message ?: e.toString()) +
-                    clientOutcomes(e, CleanVisionClient.declinedReason(videoId), started.elapsedNow().inWholeMilliseconds) +
-                    " resolutionPath=${trace.path} maxKbps=$maxKbps")
+                    clientOutcomes(e, trace.lookup?.initialDecline, started.elapsedNow().inWholeMilliseconds,
+                        "resolutionPath=${trace.path} maxKbps=$maxKbps ${trace.timing()}".trimEnd()))
             } finally { updateJobs { it - id } }
         }
         updateJobs { it + (id to job) }
@@ -124,6 +125,7 @@ object PlayerBridge {
      */
     internal fun clientOutcomes(
         error: Throwable, cleanDeclined: String? = null, elapsedMs: Long? = null,
+        lookupSummary: String? = null,
     ): String {
         var cause: Throwable? = error
         while (cause != null && cause !is StreamResolveException) cause = cause.cause
@@ -135,9 +137,11 @@ object PlayerBridge {
         val summary = if (elapsedMs == null) "" else buildString {
             append("result=").append(failure?.reason?.name ?: "UNKNOWN")
             append(" elapsedMs=").append(elapsedMs)
+            lookupSummary?.let { append(" ").append(it) }
             if (diagnostics != null) {
                 append(" attempts=").append(diagnostics.attempts.size)
                 append(" requestErrors=").append(diagnostics.requestFailureCount)
+                append(" configErrors=").append(diagnostics.configFailureCount)
                 append(" playable=").append(diagnostics.sawPlayableResponse)
                 append(" details=").append(diagnostics.failureDetails.joinToString("|") { it.name }.ifEmpty { "NONE" })
             }
@@ -147,7 +151,7 @@ object PlayerBridge {
         // verdict applies only to this request, never to future plays of the ID.
         val declined = failure?.reason == StreamResolveException.Reason.UNAVAILABLE &&
             diagnostics?.usedAuthenticatedWatchPage == true &&
-            diagnostics.requestFailureCount == 0 && !diagnostics.sawPlayableResponse &&
+            diagnostics.requestFailureCount == 0 && diagnostics.configFailureCount == 0 && !diagnostics.sawPlayableResponse &&
             diagnostics.failureDetails.toSet() == setOf(PlaybackFailureDetail.UNAVAILABLE) &&
             cleanDeclined == "playability:LOGIN_REQUIRED" &&
             diagnostics.attempts.any { it.clientName == "WEB_REMIX" && it.outcome == "playability:ERROR" }
@@ -280,5 +284,6 @@ object PlayerBridge {
         val durationSeconds: Long? = null,
         val clientName: String = "unknown",
         val resolutionPath: String = "unknown",
+        val lookupTiming: String = "",
     )
 }

@@ -498,6 +498,7 @@ public data class StreamDiagnostics(
     val failureDetails: List<PlaybackFailureDetail> = emptyList(),
     val requestFailureCount: Int = 0,
     val sawPlayableResponse: Boolean = false,
+    val configFailureCount: Int = 0,
 )
 
 public class StreamResolveException(

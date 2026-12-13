@@ -55,7 +55,6 @@ internal object CleanVisionClient {
 
     private class Visitor(val id: String, val minted: TimeMark)
     private val visitor = AtomicReference<Visitor?>(null)
-    private val lastDeclined = AtomicReference<Pair<String, String>?>(null)
 
     internal var mintVisitor: suspend () -> String? = { Innertube.mintAnonymousVisitor() }
     internal var transport: suspend (body: String, visitor: String) -> String = { body, visitor ->
@@ -76,9 +75,6 @@ internal object CleanVisionClient {
     /** Drop the visitor, so the next request is asked as a new one. */
     fun forgetVisitor() { visitor.store(null) }
 
-    /** Why this client last declined [videoId], for the report on a track nothing would serve. */
-    fun declinedReason(videoId: String): String? = lastDeclined.load()?.takeIf { it.first == videoId }?.second
-
     suspend fun resolve(videoId: String, maxKbps: Int): Outcome {
         val outcome = try {
             ask(videoId, maxKbps)
@@ -90,7 +86,6 @@ internal object CleanVisionClient {
         if (outcome is Outcome.Declined) {
             // A refusal may be a verdict on the visitor rather than the track.
             forgetVisitor()
-            lastDeclined.store(videoId to outcome.reason)
             DebugLog.d("$videoId: clean visionOS declined (${outcome.reason})")
         }
         return outcome

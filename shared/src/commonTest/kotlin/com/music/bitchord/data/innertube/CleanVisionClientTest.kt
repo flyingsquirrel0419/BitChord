@@ -55,7 +55,6 @@ class CleanVisionClientTest {
             assertEquals(-3.5, stream.loudnessDb)
             assertIs<CleanVisionClient.Outcome.Served>(CleanVisionClient.resolve("other", Int.MAX_VALUE))
             assertEquals(listOf("visitor-1", "visitor-1"), asked)
-            assertNull(CleanVisionClient.declinedReason("track"))
         }
     }
 
@@ -70,8 +69,6 @@ class CleanVisionClientTest {
             }
             val declined = assertIs<CleanVisionClient.Outcome.Declined>(CleanVisionClient.resolve("track", Int.MAX_VALUE))
             assertEquals("playability:LOGIN_REQUIRED", declined.reason)
-            assertEquals("playability:LOGIN_REQUIRED", CleanVisionClient.declinedReason("track"))
-            assertNull(CleanVisionClient.declinedReason("other"))
             CleanVisionClient.resolve("track", Int.MAX_VALUE)
             assertEquals(listOf("visitor-1", "visitor-2"), asked)
         }
