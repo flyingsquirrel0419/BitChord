@@ -230,26 +230,6 @@ struct LyricsPane: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    if autoTranslate, let translator, let job = translator.deviceJob, job.engine == translationEngine {
-                        LyricModelSession(engine: job.engine, target: LyricBatch.languageID(job.target),
-                                          batch: job.batch) { results, same in
-                            translator.finishDevice(job, lines: lines, results: results, same: same)
-                        }
-                        .id(job.id)
-                        .font(.callout)
-                        .foregroundStyle(.white)
-                        .tint(.white)
-                        .padding(.horizontal, 12)
-                    } else if autoTranslate, let translator, translator.outcome == .unavailable {
-                        HStack {
-                            LyricsTranslationNote(outcome: translator.outcome)
-                            Button("Retry") {
-                                translator.reset()
-                                updateTranslation()
-                            }
-                        }
-                        .padding(.horizontal, 12)
-                    }
                     ScrollViewReader { proxy in
                         let document = cache.document(for: lines)
                         let focus = currentFocus(document)
@@ -326,12 +306,17 @@ struct LyricsPane: View {
                         shareBar
                             .padding(.horizontal, 12)
                     }
-                    if sourceVisible, let credit = attribution {
+                    if (sourceVisible && (attribution != nil || (autoTranslate && translator?.outcome == .unavailable))) ||
+                        (autoTranslate && translator?.outcome == .working) {
                         HStack(spacing: 8) {
-                            Text(credit)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(.white.opacity(0.72))
-                            if let onChangeSource {
+                            if let credit = attribution, sourceVisible {
+                                Text(credit)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.white.opacity(0.72))
+                                    .lineLimit(2)
+                            }
+                            translationStatus
+                            if sourceVisible, let onChangeSource {
                                 Button("Change", action: onChangeSource)
                                     .buttonStyle(.plain)
                                     .font(.subheadline.weight(.semibold))
@@ -621,9 +606,36 @@ struct LyricsPane: View {
     }
     #endif
 
+    @ViewBuilder
+    private var translationStatus: some View {
+        if autoTranslate, let translator, let job = translator.deviceJob, job.engine == translationEngine {
+            LyricModelSession(engine: job.engine, target: LyricBatch.languageID(job.target),
+                              batch: job.batch, progress: job.engine == .fluent ? { slot, text in
+                translator.publishSlot(slot, text: text, job: job, lines: lines)
+            } : nil) { results, same, cached in
+                translator.finishDevice(job, lines: lines, results: results, same: same, cached: cached)
+            }
+            .id(job.id)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(.white.opacity(0.72))
+            .tint(.white)
+        } else if autoTranslate, let translator, translator.outcome == .unavailable {
+            HStack {
+                LyricsTranslationNote(outcome: translator.outcome)
+                Button("Retry") {
+                    translator.reset()
+                    updateTranslation()
+                }
+            }
+        } else if autoTranslate, translator?.outcome == .working {
+            Text("Translating…").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.72))
+        }
+    }
+
     private var attribution: String? {
         guard let sourceLabel, !sourceLabel.isEmpty else { return nil }
         if alignmentInProgress { return "Lyrics by \(sourceLabel) · syncing words…" }
+        if autoTranslate, translator?.outcome == .working { return "Lyrics by \(sourceLabel)" }
         // Claim only what the audio actually timed. "Synced by BitChord" used
         // to appear when a single line matched; a part-timed lyric now says
         // how much, and a pass that matched nothing claims nothing.

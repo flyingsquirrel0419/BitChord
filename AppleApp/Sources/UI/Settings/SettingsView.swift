@@ -102,6 +102,8 @@ struct SettingsView: View {
     /// The Automix models offer, raised when Automix is switched on without the
     /// beat model that makes it worth having.
     @State private var offerModelsSheet = false
+    @AppStorage("lyrics_cache_enabled") var lyricsCacheEnabled = true
+    @State var lyricsCacheNote: String?
     @State var songCacheNote: String?
     @State var imageCacheNote: String?
     /// The settings search box. Empty means "no filter", not "nothing" — clearing
@@ -528,7 +530,7 @@ struct SettingsView: View {
 
     private func settingsSectionForm(_ section: SettingsSection) -> some View {
         let entries = rows(for: section)
-        let cleanupTitles: Set<String> = ["Clear Song Cache", "Clear Image Cache"]
+        let cleanupTitles: Set<String> = ["Clear Song Cache", "Clear Image Cache", "Clear Lyrics Cache"]
         return Form {
             Section {
                 ForEach(entries.filter { !cleanupTitles.contains($0.title) }) { row in row.content }

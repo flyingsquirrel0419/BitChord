@@ -128,6 +128,31 @@ extension SettingsView {
                 isOn: $showCachedSongs
             )
         }
+        rows.row("Cache Lyrics", "lyrics", "cache", "storage", "translation", "offline") {
+            SettingsToggleLine(glyph: .storage, title: "Cache Lyrics",
+                subtitle: "Reuse saved lyrics and translations. Turn off to skip reading and saving them.",
+                isOn: $lyricsCacheEnabled)
+        }
+        rows.row("Clear Lyrics Cache", "clear", "lyrics", "translation", "cache", "storage") {
+            Button {
+                Task {
+                    let remaining = await Self.lyricsCacheBytes(clear: true)
+                    lyricsCacheNote = remaining == 0 ? "Lyrics cache cleared" : "Some cached files remain"
+                }
+            } label: {
+                SettingsLine(glyph: .lyricsSources, title: "Clear Lyrics Cache",
+                    subtitle: lyricsCacheNote ?? "Remove saved lyrics and translations. Language packs stay installed.") {
+                    EmptyView()
+                }
+            }
+            .buttonStyle(.plain)
+            .task {
+                let bytes = await Self.lyricsCacheBytes(clear: false)
+                guard !Task.isCancelled else { return }
+                let size = ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+                lyricsCacheNote = "\(size) · Keeps language packs and downloaded songs"
+            }
+        }
         rows.row("Clear Song Cache", "clear", "clear cache", "cache", "free space", "delete", "songs") {
             Button {
                 Task {
@@ -163,6 +188,16 @@ extension SettingsView {
     }
 
     // MARK: - Your data
+
+    nonisolated private static func lyricsCacheBytes(clear: Bool) async -> Int64 {
+        if clear { LyricsBridge.shared.clearTranslationCache() }
+        let directory = URL.cachesDirectory.appendingPathComponent("lyrics-translation", isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory,
+            includingPropertiesForKeys: [.fileSizeKey])) ?? []
+        return files.reduce(Int64(0)) { total, file in
+            total + Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
 
     static func cacheLimitMegabytes() -> Int {
         let bytes = PlatformSettings.shared.getLong(key: "audio_cache_limit_bytes", default: Int64(512) * 1024 * 1024)

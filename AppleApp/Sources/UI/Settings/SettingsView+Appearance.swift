@@ -122,7 +122,7 @@ extension SettingsView {
                 SettingsToggleLine(glyph: .reduceBlur, title: "Blur Unfocused Lyrics",
                                    subtitle: "Softens lines away from the words being sung", isOn: $lyricsBlur)
             }
-            rows.row("Translation Language", "translation", "language", "romanize", "lyrics", "offline", "model", "download", "on device") {
+            rows.row("Translation Language", "translation", "language", "romanize", "lyrics", "offline", "model", "download", "on device", "experimental") {
                 PushLink {
                     TranslationPreferenceView(selection: $translationLanguage, translator: controller.lyricsTranslator)
                 } label: {

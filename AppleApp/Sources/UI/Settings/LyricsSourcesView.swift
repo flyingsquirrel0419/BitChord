@@ -189,9 +189,9 @@ struct TranslationPreferenceView: View {
             Section {
                 Toggle("Automatically Translate Lyrics", isOn: $autoTranslate)
                 Picker("Translation Engine", selection: $engine) {
-                    Text("On Device · Fast").tag(LyricsTranslator.Engine.device)
+                    Text("On Device · Fast (Experimental)").tag(LyricsTranslator.Engine.device)
                     if #available(iOS 26.4, macOS 26.4, *) {
-                        Text("On Device · High Quality").tag(LyricsTranslator.Engine.fluent)
+                        Text("On Device · High Quality (Experimental)").tag(LyricsTranslator.Engine.fluent)
                     }
                     Text("Google Translate · Online").tag(LyricsTranslator.Engine.google)
                 }

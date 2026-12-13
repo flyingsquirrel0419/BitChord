@@ -1,6 +1,8 @@
 import SwiftUI
 import NaturalLanguage
 import Translation
+import CryptoKit
+import BitChordShared
 
 extension LyricsTranslator.Engine {
     var availability: LanguageAvailability {
@@ -44,7 +46,7 @@ struct LyricModelSettings: View {
                     .id("\(source)|\(target)|\(engine.rawValue)")
             }
         } header: {
-            Text("On-Device Languages")
+            Text("On-Device Languages · Experimental")
         } footer: {
             Text("Choose a source to prepare for offline use. Lyrics detect their language automatically. Manage downloaded languages in system settings.")
         }
@@ -66,7 +68,9 @@ struct LyricModelSession: View {
     let target: String
     var source: String? = nil
     var batch: LyricBatch? = nil
-    var finish: ([Int: String]?, Bool) -> Void = { _, _ in }
+    var progress: ((Int, String) -> Void)? = nil
+    var finish: ([Int: String]?, Bool, Bool) -> Void = { _, _, _ in }
+    @State private var documentKey: String? = nil
 
     private enum Phase { case checking, same, missing, installed, running, unsupported, failed }
     @State private var phase: Phase = .checking
@@ -79,7 +83,9 @@ struct LyricModelSession: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             switch phase {
-            case .checking: ProgressView("Checking languages…")
+            case .checking:
+                if batch == nil { ProgressView("Checking languages…") }
+                else { Text("Checking translation…") }
             case .same: Text("Choose two different languages")
             case .missing:
                 Button {
@@ -88,7 +94,9 @@ struct LyricModelSession: View {
                     Label("Download \(languageName(detected)) → \(languageName(target))", systemImage: "arrow.down.circle")
                 }
             case .installed: Label("Ready offline", systemImage: "checkmark.circle")
-            case .running: ProgressView(batch == nil ? "Preparing languages…" : "Translating on device…")
+            case .running:
+                if batch == nil { ProgressView("Preparing languages…") }
+                else { Text("Translating…") }
             case .unsupported:
                 Text("On-device translation unavailable for \(languageName(detected)) → \(languageName(target)). Choose another language or Google Translate in settings.")
             case .failed:
@@ -110,16 +118,20 @@ struct LyricModelSession: View {
             if let source {
                 detected = source
             } else if let batch {
+                let (key, cached) = await Self.cached(batch, engine: engine.rawValue, target: target)
+                guard !Task.isCancelled else { return }
+                if let cached { finish(cached, false, true); return }
+                documentKey = key
                 let code = await Self.detect(batch)
                 guard !Task.isCancelled else { return }
-                guard let code else { finish(nil, false); return }
+                guard let code else { finish(nil, false, false); return }
                 detected = code
             }
             let from = Locale.Language(identifier: detected)
             let to = Locale.Language(identifier: target)
             if from.isEquivalent(to: to) {
                 phase = .same
-                finish(nil, true)
+                finish(nil, true, false)
                 return
             }
             let status = await engine.availability.status(from: from, to: to)
@@ -137,9 +149,13 @@ struct LyricModelSession: View {
                 try await session.prepareTranslation()
                 try Task.checkCancellation()
                 if let batch {
-                    let result = try await Self.translate(batch, using: session)
+                    let result = try await Self.translate(batch, using: session, progress: progress)
                     try Task.checkCancellation()
-                    finish(result, false)
+                    if let documentKey, batch.complete(result) {
+                        await Self.save(result, key: documentKey)
+                    }
+                    try Task.checkCancellation()
+                    finish(result, false, false)
                 } else {
                     phase = .installed
                     installedRevision &+= 1
@@ -161,8 +177,25 @@ struct LyricModelSession: View {
         return NLLanguageRecognizer.dominantLanguage(for: sample)?.rawValue
     }
 
-    private static func translate(_ batch: LyricBatch, using session: TranslationSession) async throws -> [Int: String] {
-        try await batch.translate { texts in
+    nonisolated private static func cached(_ batch: LyricBatch, engine: String, target: String) async -> (String?, [Int: String]?) {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let data = try? encoder.encode(batch.words) else { return (nil, nil) }
+        let key = engine + "|" + target + "|" + Data(SHA256.hash(data: data)).base64EncodedString()
+        guard let json = LyricsBridge.shared.cachedDeviceLyrics(key: key),
+              let result = try? JSONDecoder().decode([Int: String].self, from: Data(json.utf8)),
+              batch.complete(result) else { return (key, nil) }
+        return (key, result)
+    }
+
+    nonisolated private static func save(_ result: [Int: String], key: String) async {
+        guard !Task.isCancelled, let data = try? JSONEncoder().encode(result) else { return }
+        LyricsBridge.shared.storeDeviceLyrics(key: key, document: String(decoding: data, as: UTF8.self))
+    }
+
+    private static func translate(_ batch: LyricBatch, using session: TranslationSession,
+                                  progress: ((Int, String) -> Void)?) async throws -> [Int: String] {
+        try await batch.translate(progress: progress) { texts in
             let requests = texts.enumerated().map { index, text in
                 TranslationSession.Request(sourceText: text, clientIdentifier: String(index))
             }

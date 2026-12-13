@@ -118,7 +118,19 @@ final class LyricsTranslator {
         deviceJob = DeviceJob(id: generation, target: target.code, engine: engine, batch: batch)
     }
 
-    func finishDevice(_ job: DeviceJob, lines: [LyricLineDto], results: [Int: String]?, same: Bool = false) {
+    func publishSlot(_ slot: Int, text: String, job: DeviceJob, lines: [LyricLineDto]) {
+        guard deviceJob?.id == job.id, generation == job.id, job.batch.words[slot] != nil,
+              lines.indices.contains(slot / 2), !text.isEmpty else { return }
+        let index = slot / 2
+        if translatedLines == nil { translatedLines = lines }
+        guard let previous = translatedLines?[index] else { return }
+        let row = Line(from: previous)
+        if slot.isMultiple(of: 2) { row.text = text } else { row.background?.text = text }
+        translatedLines?[index] = row.toModel()
+    }
+
+    func finishDevice(_ job: DeviceJob, lines: [LyricLineDto], results: [Int: String]?, same: Bool = false,
+                      cached: Bool = false) {
         guard job.id == deviceJob?.id, job.id == generation, let request = automaticRequest,
               request.text == lines.map(\.text), request.backing == lines.map({ $0.background?.text }) else { return }
         deviceJob = nil
@@ -130,7 +142,7 @@ final class LyricsTranslator {
             if let backing = results[2 * i + 1] { copy.background?.text = backing }
             return copy.toModel()
         }
-        outcome = .done(language: job.target, fromCache: false)
+        outcome = .done(language: job.target, fromCache: cached)
     }
 
     func translationTarget(_ identifier: String) -> Language? {
@@ -461,7 +473,7 @@ struct LyricBatch: Sendable {
     // Keep inference serial and bounded. A translated verse may have fewer
     // lines, in which case only its constituent lines are requested again.
     @MainActor
-    func translate(using perform: ([String]) async throws -> [Int: String]) async throws -> [Int: String] {
+    func translate(progress: ((Int, String) -> Void)? = nil, using perform: ([String]) async throws -> [Int: String]) async throws -> [Int: String] {
         var cache: [String: String] = [:]
         func fetch(_ texts: [String]) async throws {
             var seen = Set<String>()
@@ -477,17 +489,28 @@ struct LyricBatch: Sendable {
                 }
             }
         }
-        try await fetch(groups.map(\.text))
         var result: [Int: String] = [:]
+        if progress == nil { try await fetch(groups.map(\.text)) }
         for group in groups {
+            try Task.checkCancellation()
+            if progress != nil { try await fetch([group.text]) }
             if let value = cache[group.text], let aligned = group.aligned(value) {
                 result.merge(aligned) { _, latest in latest }
+            } else {
+                try await fetch(group.slots.compactMap { words[$0] })
+                for slot in group.slots {
+                    if let text = words[slot] { result[slot] = cache[text] }
+                }
             }
-        }
-        let pending = words.keys.filter { result[$0] == nil }.sorted()
-        try await fetch(pending.compactMap { words[$0] })
-        for slot in pending {
-            if let text = words[slot] { result[slot] = cache[text] }
+            if let progress {
+                for slot in group.slots {
+                    try Task.checkCancellation()
+                    if let text = result[slot] { progress(slot, text) }
+                    // The system may return an entire verse in one run-loop turn.
+                    // Give each subtitle its own frame, including duplicate lines.
+                    try await Task.sleep(for: .milliseconds(40))
+                }
+            }
         }
         return result
     }

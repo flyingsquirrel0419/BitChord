@@ -132,7 +132,7 @@ func lyrics(for track: Track) async -> (lines: [LyricLineDto], blocked: Bool) {
         }
         LyricsBridge.shared.fetchWithSourceStates(
             title: track.title, artist: track.artist, durationMs: track.ms,
-            album: track.album, videoId: track.videoId, localPath: nil,
+            album: track.album, videoId: track.videoId, localPath: nil, refresh: true,
             callback: result, onSourceState: state
         )
     }

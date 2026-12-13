@@ -254,7 +254,7 @@ extension PlaybackController {
     /// is the part that makes those settings mean something.
     func refetchLyrics() {
         guard let entry = current else { return }
-        fetchLyrics(for: entry)
+        fetchLyrics(for: entry, refresh: true)
     }
 
     func handleError(_ message: String) {
