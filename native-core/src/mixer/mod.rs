@@ -235,8 +235,12 @@ pub fn run_mixer(
             }
         }
         if state.playing {
-            render_available(&mut state, &mut ring);
-            if state.flush_ring.load(Ordering::Acquire)
+            // A draining tail, a waiting decoder or less than one free chunk
+            // can leave us below target with no work. Never poll those states
+            // at full speed. Only the producer waits, never the audio callback.
+            let progressed = render_available(&mut state, &mut ring);
+            if !progressed
+                || state.flush_ring.load(Ordering::Acquire)
                 || state.bail_flush.load(Ordering::Acquire)
                 || state.buffered_frames.load(Ordering::Relaxed)
                     >= state.device_rate as u64 * state.queue_target_ms / 1000

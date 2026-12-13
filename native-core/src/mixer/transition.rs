@@ -207,18 +207,15 @@ impl MixerState {
         // and starts the fade from the same window (`:731` → `:967`). Arming
         // from the file end instead prepared the incoming only after the moment
         // the fade was already due, which pushed the whole blend late.
-        let plan = self
-            .pending_next
-            .as_ref()
-            .map(|request| request.plan.clone())
-            .unwrap_or_default();
+        let Some(request) = self.pending_next.as_ref() else { return };
+        let plan = &request.plan;
         let window_s = self.effective_fade_seconds(current.known_duration.unwrap_or(0.0));
         let fade_s = if plan.fade_seconds > 0.0 {
-            self.plan_seconds(&plan, current.known_duration.unwrap_or(0.0))
+            self.plan_seconds(plan, current.known_duration.unwrap_or(0.0))
         } else {
             window_s
         };
-        let audible_tail_s = self.audible_tail_s(&plan, current);
+        let audible_tail_s = self.audible_tail_s(plan, current);
         if !audible_tail_s.is_finite() {
             // There is no end to schedule against, so there is no blend: the
             // incoming is never armed and the queue advances by a cut at
@@ -274,7 +271,7 @@ impl MixerState {
                     phase: Phase::Arming,
                     fade_frames,
                     handed_off: false,
-                    plan,
+                    plan: request.plan,
                     arm_deadline: Instant::now() + Duration::from_millis(ARM_TIMEOUT_MS),
                     swap: false,
                     fx: None,
@@ -327,28 +324,19 @@ impl MixerState {
 
     pub(super) fn blend_seconds(&self, plan_fade: f64, track_seconds: f64) -> f64 {
         let planned = plan_fade.max(0.0);
-        // A region-limited handoff must never be expanded across a skipped interval.
-        let active = self.current.iter().chain(self.incoming.iter()).any(|v| {
-            v.regions.audible_start_seconds > 0.0
-                || v.regions.audible_end_seconds.is_some()
-                || !v.regions.excluded.is_empty()
-        });
-        let pending = self
-            .pending_next
-            .as_ref()
-            .map(|r| crate::playback_regions::get(&r.source))
-            .unwrap_or_default();
-        if active
-            || pending.audible_start_seconds > 0.0
-            || pending.audible_end_seconds.is_some()
-            || !pending.excluded.is_empty()
+        // Only short fades can be extended. Avoid hashing a pending source
+        // and copying its exclusion list on every ordinary render pass.
+        if planned == 0.0 || planned >= 4.0 || (track_seconds > 0.0 && track_seconds < 12.0) {
+            return planned;
+        }
+        let limited = |regions: &crate::PlaybackRegions| {
+            regions.audible_start_seconds > 0.0
+                || regions.audible_end_seconds.is_some()
+                || !regions.excluded.is_empty()
+        };
+        if self.current.iter().chain(self.incoming.iter()).any(|v| limited(&v.regions))
+            || self.pending_next.as_ref().is_some_and(|r| limited(&crate::playback_regions::get(&r.source)))
         {
-            return planned;
-        }
-        if planned == 0.0 || planned >= 4.0 {
-            return planned;
-        }
-        if track_seconds > 0.0 && track_seconds < 12.0 {
             return planned;
         }
         4.0

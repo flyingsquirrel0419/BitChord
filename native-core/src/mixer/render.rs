@@ -81,20 +81,20 @@ fn diagnostic_stage_signature(state: &MixerState) -> u32 {
     signature
 }
 
-/// Renders while the ring has room for a chunk.
-pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>) {
+/// True only when this pass actually wrote samples to the output ring.
+pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>) -> bool {
     if state.underrun_counter.is_some()
         && (state.flush_ring.load(Ordering::Acquire) || state.bail_flush.load(Ordering::Acquire))
     {
-        return;
+        return false;
     }
     if state.bit_perfect {
-        render_bitperfect_available(state, ring);
-        return;
+        return render_bitperfect_available(state, ring);
     }
     for voice in state.current.iter_mut().chain(state.incoming.iter_mut()) {
         voice.normalization_mode = state.loudness_mode;
     }
+    let mut progressed = false;
     let chunk_samples = CHUNK_FRAMES * 2;
     let mut scratch = std::mem::take(&mut state.render_scratch);
     let mut voice_scratch = std::mem::take(&mut state.voice_output_scratch);
@@ -444,6 +444,7 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
                 }
             }
         }
+        progressed = pushed > 0;
         if pushed < produced {
             let missing = ((produced - pushed) / 2) as u64;
             let _ = state
@@ -459,17 +460,19 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
     state.voice_output_scratch = voice_scratch;
     state.effect_dry_scratch = dry_scratch;
     state.retiring_scratch = retiring_storage;
+    progressed
 }
 
 /// Direct one-voice render for the qualified integer output path. It avoids
 /// gain multiplication, EQ, fades, clamping, and crossfade scheduling so the
 /// decoded PCM reaches the integer output packer unchanged.
-pub(super) fn render_bitperfect_available(state: &mut MixerState, ring: &mut Producer<f32>) {
+pub(super) fn render_bitperfect_available(state: &mut MixerState, ring: &mut Producer<f32>) -> bool {
     if state.underrun_counter.is_some()
         && (state.flush_ring.load(Ordering::Acquire) || state.bail_flush.load(Ordering::Acquire))
     {
-        return;
+        return false;
     }
+    let mut progressed = false;
     let chunk_samples = CHUNK_FRAMES * 2;
     let mut voice_scratch = std::mem::take(&mut state.voice_output_scratch);
     while ring.slots() >= chunk_samples {
@@ -558,6 +561,7 @@ pub(super) fn render_bitperfect_available(state: &mut MixerState, ring: &mut Pro
                 break;
             }
         }
+        progressed = pushed > 0;
         if pushed < frames_len {
             let _ = state
                 .buffered_frames
@@ -568,4 +572,5 @@ pub(super) fn render_bitperfect_available(state: &mut MixerState, ring: &mut Pro
         break;
     }
     state.voice_output_scratch = voice_scratch;
+    progressed
 }
