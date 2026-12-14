@@ -368,7 +368,7 @@ struct RootView: View {
             case .libraryOnDevice, .libraryDownloads: LibraryView(lockedSection: .ondevice)
             case .libraryHistory: LibraryView(lockedSection: .history)
             case .libraryWebDav: LibraryView(lockedSection: .webdav)
-            default: LibraryView(lockedSection: .youtube)
+            default: LibraryView()
             }
         }
         .historyStack(pageHistories.navigator(RootPage.tab(section)))
@@ -377,7 +377,7 @@ struct RootView: View {
 
     /// The sidebar's Library rows: the sections of the phone's one Library page.
     private static let librarySections: [(tab: AppModel.Tab, title: LocalizedStringKey, symbol: String)] = [
-        (.libraryYouTube, "Recent", "clock.arrow.circlepath"),
+        (.libraryYouTube, "Overview", "rectangle.grid.2x2"),
         (.librarySongs, "Songs", "music.note"),
         (.libraryAlbums, "Albums", "square.stack"),
         (.libraryArtists, "Artists", "music.mic"),
