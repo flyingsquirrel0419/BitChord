@@ -12,11 +12,15 @@ import AppKit
 
 // Lyrics: fetching, providers, per-track choice and alignment.
 extension PlaybackController {
-    func fetchLyrics(for entry: QueueEntry, refresh: Bool = false) {
+    private func cancelLyricsAlignment() {
         lyricsAlignmentTask?.cancel()
         lyricsAlignmentTask = nil
         lyricsAligning = false
         lyricsAlignedLocally = nil
+    }
+
+    func fetchLyrics(for entry: QueueEntry, refresh: Bool = false) {
+        cancelLyricsAlignment()
         lyricsRequestGeneration &+= 1
         let requestGeneration = lyricsRequestGeneration
         lyricsNeedsDurationRefresh = false
@@ -105,6 +109,7 @@ extension PlaybackController {
         entry: QueueEntry,
         generation: UInt64
     ) {
+        cancelLyricsAlignment()
         lyricsTranslator.reset()
         lyrics = lines
         lyricsSourceLabel = label.isEmpty ? nil : label
@@ -196,7 +201,7 @@ extension PlaybackController {
                 decode: decode,
                 playhead: { [weak self] in self?.position ?? 0 },
                 onUpdate: { [weak self] updated in
-                    guard let self,
+                    guard !Task.isCancelled, let self,
                           self.current?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
@@ -204,7 +209,7 @@ extension PlaybackController {
                 }
             )
             MemoryRelief.soon()
-            guard let self,
+            guard !Task.isCancelled, let self,
                   self.current?.id == entry.id,
                   self.lyricsRequestGeneration == requestGeneration
             else { return }
