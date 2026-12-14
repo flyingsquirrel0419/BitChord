@@ -78,7 +78,7 @@ class SearchCardTest {
         }
     }
 
-    private fun row(videoId: String, title: String): JsonObject = buildJsonObject {
+    private fun row(videoId: String, title: String, length: String = "3:00"): JsonObject = buildJsonObject {
         putJsonObject("musicResponsiveListItemRenderer") {
             put("thumbnail", thumbnail(square = true))
             putJsonObject("overlay") {
@@ -96,9 +96,17 @@ class SearchCardTest {
                 "flexColumns",
                 buildJsonArray {
                     add(flexColumn(title))
-                    add(flexColumn("Someone • Song • 3:00"))
+                    add(flexColumn("Someone • Song • $length"))
                 },
             )
+        }
+    }
+
+    @Test
+    fun playlistRowsPreserveMinuteAndHourDurations() {
+        for (length in listOf("8:17", "1:02:30", "12:00:00")) {
+            val songs = InnertubeParser.collectSongsDeep(row("abcdefghijk", "Long track", length))
+            assertEquals(length, songs.single().durationText)
         }
     }
 
