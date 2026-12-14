@@ -681,6 +681,12 @@ extension PlaybackController {
                     if self.markUnplayable(next, after: error) {
                         PlaybackDebugLog.shared.record("stepping over it; preparing the track after it instead", about: nextId)
                         self.syncEngineQueueNext()
+                        if self.nextPlayableIndex(after: self.playingIndex) == nil,
+                           let context = self.recommendationContext, self.autoplayFetch == nil,
+                           self.autoplayRefresh.beginRecovery(context) {
+                            PlaybackDebugLog.shared.record("autoplay: replacing exhausted recommendations", about: self.current?.id)
+                            self.maybeAutoplay(force: true)
+                        }
                     }
                 }
             }
