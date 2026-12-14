@@ -92,6 +92,11 @@ struct IPadSidebarFooter: View {
             .buttonStyle(ProfileCircleButtonStyle())
             .accessibilityLabel("Settings")
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .chromeGlass(in: Capsule())
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 }
 
