@@ -28,7 +28,7 @@ struct LibraryLandingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 // 1. Replay hero: cards when there is listening data, banner before.
-                ReplayHeroSection { page in appModel.openReplay(at: page) }
+                ReplayHeroSection(bleed: 24) { page in appModel.openReplay(at: page) }
 
                 // 2. On Device Shelf
                 onDeviceShelf

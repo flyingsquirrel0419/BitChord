@@ -576,6 +576,7 @@ struct ReplayCreditCardView: View {
 /// the intro story, like upstream's empty-state banner). The holder names
 /// the account, like the cardholder line upstream.
 struct ReplayHeroSection: View {
+    var bleed: CGFloat = 0
     var onOpen: (ReplayStoryPage) -> Void
     @Environment(AuthController.self) private var auth
     @State private var model = ReplayModel.load(period: .thisYear, holder: "You")
@@ -601,6 +602,7 @@ struct ReplayHeroSection: View {
                     .padding(.horizontal, 24)
                     .padding(.vertical, 2)
                 }
+                .padding(.horizontal, -bleed)
             }
         }
         .onAppear { reload() }
