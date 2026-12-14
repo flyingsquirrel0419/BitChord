@@ -951,7 +951,7 @@ object InnertubeParser {
         else -> SearchFilter.ALL.params
     }
 
-    private val DURATION = Regex("""\d+:\d{2}""")
+    private val DURATION = Regex("""\d+(?::\d{2}){1,2}""")
 
     // ---- Promoted search cards ---------------------------------------------
 
