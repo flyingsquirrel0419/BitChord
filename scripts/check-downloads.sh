@@ -26,6 +26,7 @@ xcrun swiftc -module-cache-path "$WORK/modules" -parse-as-library -o "$WORK/veri
  "$ROOT/AppleApp/Sources/PlaybackSession/DownloadStore.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/DownloadActivity.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/AudioDownloadContainer.swift" \
+ "$ROOT/AppleApp/Sources/PlaybackSession/AudioFileDigests.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/StreamFileCache.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/CanvasPlaylist.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/CanvasMediaRequest.swift" \

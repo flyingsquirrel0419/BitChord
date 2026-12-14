@@ -146,17 +146,13 @@ extension PlaybackController {
         automixEnabled = enabled
         debugLog.record("automix: enabled=\(enabled)", about: current?.id)
         AppSettings.shared.setSmartFadeEnabled(value: enabled)
-        Task { [weak self] in
-            guard let self else { return }
-            await reloadAutomixModels(playbackStarted: self.started)
-            if self.automixEnabled { self.syncEngineQueueNext() }
-        }
+        scheduleAutomixReload()
         if !enabled {
             try? engine.cancelAutomixProcessing()
         }
         syncSkipMixEnabled()
-        refreshPlaybackRegions()
-        syncEngineQueueNext()
+        // applyListOrder synchronizes the queue with the new Automix signature.
+        refreshPlaybackRegions(syncQueue: false)
         applyListOrder()
     }
 

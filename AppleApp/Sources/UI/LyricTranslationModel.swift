@@ -68,6 +68,7 @@ struct LyricModelSession: View {
     let target: String
     var source: String? = nil
     var batch: LyricBatch? = nil
+    var resume: LyricBatch.Resume? = nil
     var progress: ((Int, String) -> Void)? = nil
     var finish: ([Int: String]?, Bool, Bool) -> Void = { _, _, _ in }
     @State private var documentKey: String? = nil
@@ -153,7 +154,7 @@ struct LyricModelSession: View {
                 try await session.prepareTranslation()
                 try Task.checkCancellation()
                 if let batch {
-                    let result = try await Self.translate(batch, using: session, progress: progress)
+                    let result = try await Self.translate(batch, using: session, resume: resume, progress: progress)
                     try Task.checkCancellation()
                     if let documentKey, batch.complete(result) {
                         await Self.save(result, key: documentKey)
@@ -197,9 +198,9 @@ struct LyricModelSession: View {
         LyricsBridge.shared.storeDeviceLyrics(key: key, document: String(decoding: data, as: UTF8.self))
     }
 
-    private static func translate(_ batch: LyricBatch, using session: TranslationSession,
+    private static func translate(_ batch: LyricBatch, using session: TranslationSession, resume: LyricBatch.Resume?,
                                   progress: ((Int, String) -> Void)?) async throws -> [Int: String] {
-        try await batch.translate(progress: progress) { texts in
+        try await batch.translate(progress: progress, resume: resume) { texts in
             let requests = texts.enumerated().map { index, text in
                 TranslationSession.Request(sourceText: text, clientIdentifier: String(index))
             }

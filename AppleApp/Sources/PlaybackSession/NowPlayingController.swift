@@ -24,6 +24,7 @@ final class NowPlayingController {
     /// Source identity for both embedded artwork and its higher-resolution replacement.
     private var artworkURL: String?
     private var artworkPixels = 0
+    private var artworkBytes: Data?
     private var lastRequestedURL: String?
     private var handlers: [Any] = []
 #if os(iOS)
@@ -140,6 +141,7 @@ final class NowPlayingController {
         if metadataKey != key || artworkURL != thumbnailUrl {
             metadataKey = key
             artwork = nil
+            artworkBytes = nil
             artworkURL = thumbnailUrl
             artworkPixels = 0
             lastRequestedURL = nil
@@ -163,7 +165,7 @@ final class NowPlayingController {
         MPNowPlayingInfoCenter.default().playbackState = isPlaying ? .playing : .paused
 #endif
         if let thumbnailUrl, !thumbnailUrl.isEmpty, lastRequestedURL != thumbnailUrl,
-           PlaybackArtwork.needsFetch(artworkData, url: thumbnailUrl) {
+           PlaybackArtwork.needsFetch(size: artworkPixels > 0 ? artworkPixels : nil, url: thumbnailUrl) {
             fetchArtwork(id: id, url: thumbnailUrl)
         }
     }
@@ -261,6 +263,9 @@ final class NowPlayingController {
         }
 #endif
         lastRequestedURL = nil
+        artwork = nil
+        artworkBytes = nil
+        artworkPixels = 0
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
 #if os(macOS)
         MPNowPlayingInfoCenter.default().playbackState = .stopped
@@ -269,12 +274,14 @@ final class NowPlayingController {
 
     private func artworkFromBytes(_ data: Data?) -> MPMediaItemArtwork? {
         guard let data else { return nil }
+        if data == artworkBytes { return artwork }
         let pixels = OfflineArtworkStore.pixels(data) ?? 0
         guard pixels >= artworkPixels else { return artwork }
 #if os(iOS)
         guard let image = UIImage(data: data) else { return nil }
         let size = image.size
         let item = MPMediaItemArtwork(boundsSize: size) { _ in image }
+        artworkBytes = data
         artworkPixels = pixels
         artwork = item
         return item
@@ -288,6 +295,7 @@ final class NowPlayingController {
             canvas.unlockFocus()
             return canvas
         }
+        artworkBytes = data
         artworkPixels = pixels
         artwork = item
         return item
@@ -335,7 +343,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
     var position: Double { playback.position }
     var rate: Double { playback.rate }
     var preparing: Bool { playback.preparing }
-    var artworkData: Data?
+    private var cover = CoverDimensions(data: nil)
     private var artworkRevision = 0
     var artworkURL: String?
     var animatedURL: URL?
@@ -361,19 +369,27 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
 
     var content: (any MediaContentRepresentable)? {
         guard let contentID else { return nil }
-        let imageData = artworkData
+        let image = cover
+        let imageData = image.data
         let imageURL = artworkURL
         let artwork: Artwork? = (imageData != nil || imageURL != nil)
             ? Artwork(id: "\(contentID)|\(imageURL ?? "embedded")|\(artworkRevision)") { _ in
                 var best = imageData
-                if let imageURL, !imageURL.isEmpty, PlaybackArtwork.needsFetch(imageData, url: imageURL) {
+                var pixels = await image.pixels()
+                if let imageURL, !imageURL.isEmpty, PlaybackArtwork.needsFetch(size: pixels, url: imageURL) {
                     let sized = PlaybackArtwork.url(imageURL)
                     let headers = LocalArtwork.isReference(sized) ? [:] : WebDavBridge.shared.playbackHeaders(fileUrl: sized)
                     let cover = await ArtworkRequests.shared.cover(original: imageURL, headers: headers)
-                    best = PlaybackArtwork.best(imageData, cover)
+                    if let cover, cover != imageData {
+                        let fetchedPixels = OfflineArtworkStore.pixels(cover)
+                        if imageData == nil || (fetchedPixels ?? 0) >= (pixels ?? 0) {
+                            best = cover
+                            pixels = fetchedPixels
+                        }
+                    }
                 }
                 guard let data = best else { throw ArtworkRepresentation.ArtworkRepresentationError.noRepresentationAvailable }
-                PlaybackDebugLog.shared.record("Now Playing cover pixels=\(OfflineArtworkStore.pixels(data) ?? 0)")
+                PlaybackDebugLog.shared.record("Now Playing cover pixels=\(pixels ?? 0)")
                 return try ArtworkRepresentation(data: data)
             }
             : nil
@@ -503,14 +519,16 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                 position: Double?) {
         let elapsed = position ?? (contentID == id ? nil : 0)
         let sameCover = contentID == id && self.artworkURL == thumbnailUrl
-        let best = sameCover ? PlaybackArtwork.best(self.artworkData, artworkData) : artworkData
-        if !sameCover || self.artworkData != best { artworkRevision &+= 1 }
+        let best = sameCover ? PlaybackArtwork.best(cover.data, artworkData) : artworkData
+        if !sameCover || cover.data != best {
+            cover = CoverDimensions(data: best)
+            artworkRevision &+= 1
+        }
         if contentID != id { animatedURL = nil }
         contentID = id
         self.title = title
         self.artist = artist
         self.duration = duration
-        self.artworkData = best
         self.artworkURL = thumbnailUrl
         let speed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
         updateRate(isPlaying ? speed : 0, position: elapsed)

@@ -722,14 +722,21 @@ final class PlaybackController {
         if !token.isEmpty { DiscordGateway.shared.connect(token: token) }
     }
 
+    @ObservationIgnored private let modelReload = AutomixReload()
+
+    func scheduleAutomixReload(immediate: Bool = false) {
+        modelReload.schedule(immediate: immediate) { [weak self] in
+            guard let self else { return }
+            await reloadAutomixModels(playbackStarted: self.started)
+            guard !Task.isCancelled, self.automixEnabled else { return }
+            self.syncEngineQueueNext(force: true)
+        }
+    }
+
     func startEngineIfNeeded() {
         guard !started else { return }
         started = true
-        Task { [weak self] in
-            guard let self else { return }
-            await reloadAutomixModels(playbackStarted: self.started)
-            if self.automixEnabled { self.syncEngineQueueNext(force: true) }
-        }
+        scheduleAutomixReload(immediate: true)
         // Engine start touches HAL / cpal which blocks (~1s) and triggers
         // Thread Performance Checker if done on main. Run on utility QoS
         // so it doesn't outrank the Default QoS cpal monitor thread

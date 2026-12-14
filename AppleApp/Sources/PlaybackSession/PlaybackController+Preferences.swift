@@ -53,10 +53,10 @@ extension PlaybackController {
         }
     }
 
-    func refreshPlaybackRegions() {
+    func refreshPlaybackRegions(syncQueue: Bool = true) {
         for task in regionTasks.values { task.cancel() }; regionTasks = [:]; preparedRegionSources = []
         if let source = loadedSourcePath { prepareRegions(source: source, videoId: resolvedVideoIds[source] ?? DownloadStore.shared.provenance(for: source)) }
-        syncEngineQueueNext(force: true)
+        if syncQueue { syncEngineQueueNext(force: true) }
     }
 
     func prepareRegions(source: String, videoId: String?) {
@@ -258,14 +258,11 @@ extension PlaybackController {
 
     func setAutomixPerformanceMode(_ mode: String) {
         let valid = mode == "EFFICIENT" || mode == "PERFORMANCE" ? mode : "BALANCED"
+        guard automixPerformanceMode != valid else { return }
         automixPerformanceMode = valid
         PlatformSettings.shared.putString(key: "automix_performance", value: valid)
         engine.setAutomixPerformance(mode: valid)
-        Task { [weak self] in
-            guard let self else { return }
-            await reloadAutomixModels(playbackStarted: self.started)
-            if self.automixEnabled { self.syncEngineQueueNext(force: true) }
-        }
+        if automixEnabled { scheduleAutomixReload() }
     }
 
     func setAutomixPhraseBars(_ bars: Int) {
