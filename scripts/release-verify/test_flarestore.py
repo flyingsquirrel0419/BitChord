@@ -24,8 +24,10 @@ class FlareStoreTest(unittest.TestCase):
                 'MinimumOSVersion': '18.1', 'BitChordRevision': 'abcde1234567',
                 'NSMotionUsageDescription': 'Headphone motion',
             }))
+        self.notes = self.root / '1.2.3.md'
+        self.notes.write_text('## Changes\n\n- 가사 번역\n', encoding='utf-8')
         self.cmd = [sys.executable, str(Path(__file__).resolve().parents[1] / 'prepare-ios-release.py'),
-                    '--version', '1.2.3', '--output-dir', str(self.root)]
+                    '--version', '1.2.3', '--output-dir', str(self.root), '--release-notes', str(self.notes)]
 
     def test_stable_source_matches_package(self):
         subprocess.run(self.cmd + ['--stable-repository', 'example/BitChord',
@@ -36,6 +38,9 @@ class FlareStoreTest(unittest.TestCase):
         version, = app['versions']
         self.assertEqual(app['bundleIdentifier'], 'app.bitchord.BitChord')
         self.assertEqual(app['appPermissions']['privacy'], {'NSMotionUsageDescription': 'Headphone motion'})
+        self.assertEqual(version['localizedDescription'], self.notes.read_text(encoding='utf-8').strip())
+        self.assertEqual(app['versionDescription'], version['localizedDescription'])
+        self.assertNotEqual(app['localizedDescription'], app['versionDescription'])
         self.assertEqual(version['buildVersion'], '51')
         self.assertEqual(version['version'], '1.2.3')
         self.assertEqual(version['date'], '2026-12-14')
@@ -54,7 +59,15 @@ class FlareStoreTest(unittest.TestCase):
         flarestore.pop('sourceURL')
         self.assertEqual(source, flarestore)
 
+    def test_empty_notes_rejected_for_stable_feeds(self):
+        self.notes.write_text('  ')
+        result = subprocess.run(self.cmd + ['--stable-repository', 'example/BitChord'], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.source.exists())
+        self.assertFalse(self.feed.exists())
+
     def test_no_feed_by_default(self):
+        self.notes.unlink()
         subprocess.run(self.cmd, check=True)
         self.assertFalse(self.feed.exists())
         self.assertFalse(self.source.exists())

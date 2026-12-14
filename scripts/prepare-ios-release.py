@@ -13,6 +13,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--version', required=True)
 parser.add_argument('--output-dir', required=True, type=Path)
 parser.add_argument('--stable-repository', help='GitHub owner/repo for stable sideloading feeds')
+parser.add_argument('--release-notes', type=Path, help='Override the versioned Markdown release notes')
 parser.add_argument('--release-date', type=date.fromisoformat, default=datetime.now(timezone.utc).date())
 args = parser.parse_args()
 files = list(args.output_dir.glob(f'BitChord-{args.version}-build*-ios-unsigned.ipa'))
@@ -47,6 +48,10 @@ if args.stable_repository:
         raise SystemExit('Expected a GitHub owner/repository')
     if not re.fullmatch(r'\d+\.\d+\.\d+', version) or ipa.name != f'BitChord-{version}-build{build}-ios-unsigned.ipa':
         raise SystemExit('Stable IPA filename must match its version and build')
+    notes_path = args.release_notes or Path(__file__).resolve().parents[1] / 'release-notes' / f'{version}.md'
+    notes = notes_path.read_text(encoding='utf-8').strip()
+    if not notes:
+        raise SystemExit('Stable release notes must not be empty')
     home = f'https://github.com/{repo}'
     icon = f'https://raw.githubusercontent.com/{repo}/main/artwork/readme/icon.png'
     download = f'{home}/releases/download/v{version}/{ipa.name}'
@@ -54,14 +59,15 @@ if args.stable_repository:
     published = args.release_date.isoformat()
     permissions = {key: value for key, value in info.items() if key.endswith('UsageDescription')}
     release = dict(version=version, buildVersion=build, date=published, downloadURL=download,
-                   size=size, minOSVersion=info['MinimumOSVersion'], sha256=digest)
+                   size=size, minOSVersion=info['MinimumOSVersion'], sha256=digest,
+                   localizedDescription=notes)
     app = dict(
         name='BitChord', bundleIdentifier=info['CFBundleIdentifier'], developerName=repo.split('/')[0],
         localizedDescription='Play YouTube Music, local files and WebDAV libraries on iPhone and iPad. '
                              'Includes AutoMix, synced lyrics and offline playback.',
         iconURL=icon, category='music', versions=[release], appPermissions=dict(privacy=permissions),
         # Older readers look for the latest version directly on the app.
-        version=version, versionDate=published, downloadURL=download, size=size,
+        version=version, versionDate=published, versionDescription=notes, downloadURL=download, size=size,
     )
     # One app identity and one release, even when a reader imports both aliases.
     for filename in ('source.json', 'flarestore.json'):
