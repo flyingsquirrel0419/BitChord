@@ -61,16 +61,15 @@ actor PlaybackRegionStore {
     // v2 is the relative-gate detection (C); v1 edges were absolute-gate
     // results and must not be reused.
     private struct Edges: Codable { var version = 2; var start: Double; var end: Double? }
-    func regions(path: String, videoId: String?, trimEdges: Bool, skipSegments: Bool) async -> PlaybackRegions {
+    func regions(path: String, videoId: String?, trimEdges: Bool, skipSegments: Bool, complete: Bool) async -> PlaybackRegions {
         var result = PlaybackRegions(audibleStartSeconds: 0, audibleEndSeconds: nil, excluded: [])
-        if trimEdges, !path.hasPrefix("http") {
-            let complete = !FileManager.default.fileExists(atPath: path + ".grow") || FileManager.default.fileExists(atPath: path + ".complete")
+        if trimEdges, !path.hasPrefix("http"), !Task.isCancelled {
             let hash = complete ? DownloadStore.hashFile(path) : nil
             let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("BitChord/Boundaries", isDirectory: true)
             let file = hash.map { directory.appendingPathComponent($0 + "-v2.json") }
             if let file, let data = try? Data(contentsOf: file), let cached = try? JSONDecoder().decode(Edges.self, from: data), cached.version == 2 {
                 result.audibleStartSeconds = cached.start; result.audibleEndSeconds = cached.end
-            } else if let detected = try? detectPlaybackRegions(source: path, complete: complete) {
+            } else if !Task.isCancelled, let detected = try? detectPlaybackRegions(source: path, complete: complete) {
                 result = detected
                 if let file {
                     try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -78,7 +77,7 @@ actor PlaybackRegionStore {
                 }
             }
         }
-        if skipSegments, let videoId {
+        if skipSegments, !Task.isCancelled, let videoId {
             result.excluded = await SponsorBlockStore.shared.segments(videoId: videoId).map { PlaybackInterval(startSeconds: $0.start, endSeconds: $0.end) }
         }
         return result

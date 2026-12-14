@@ -66,22 +66,37 @@ extension PlaybackController {
         let skip = automixEnabled || PlatformSettings.shared.getBoolean(key: "skip_non_music", default: false)
         let engine = self.engine
         regionTasks[source] = Task { [weak self] in
-            for _ in 0..<300 {
-                let regions = await PlaybackRegionStore.shared.regions(path: source, videoId: videoId, trimEdges: trim, skipSegments: skip)
+            let probe = PlaybackRegionProbe()
+            var scans = 0
+            // A cancelled task may already have a replacement at this path.
+            defer { if !Task.isCancelled { self?.regionTasks[source] = nil } }
+            for tick in 0..<300 {
+                if tick > 0 { try? await Task.sleep(for: .seconds(1)) }
                 guard !Task.isCancelled, let self, self.playGeneration == generation,
-                      self.loadedSourcePath == source || self.queueNextRevision == revision else { break }
+                      self.loadedSourcePath == source || self.queueNextRevision == revision else { return }
+                let action = await probe.poll(path: source, tick: tick, trimEdges: trim)
+                switch action {
+                case .stop: return
+                case .wait: continue
+                case .partial: scans += 1
+                case .final: break
+                }
+                // Use the state seen BEFORE decoding. If the download finishes
+                // during a head scan or segment lookup, we still need a tail scan.
+                let regions = await PlaybackRegionStore.shared.regions(
+                    path: source, videoId: videoId, trimEdges: trim, skipSegments: skip,
+                    complete: action == .final
+                )
+                guard !Task.isCancelled, self.playGeneration == generation,
+                      self.loadedSourcePath == source || self.queueNextRevision == revision else { return }
                 self.regionEdgesBySource[source] = (regions.audibleStartSeconds, regions.audibleEndSeconds)
                 try? engine.setPlaybackRegions(source: source, regions: regions)
-                let complete = !FileManager.default.fileExists(atPath: source + ".grow") || FileManager.default.fileExists(atPath: source + ".complete")
-                if complete || !trim {
-                    self.preparedRegionSources.insert(source); self.regionTasks[source] = nil
-                    self.debugLog.record("playback regions start=\(regions.audibleStartSeconds) end=\(String(describing: regions.audibleEndSeconds)) excluded=\(regions.excluded.count)")
-                    // The mixer updates waiting plans without discarding armed voices.
+                if action == .final {
+                    self.preparedRegionSources.insert(source)
+                    self.debugLog.record("playback regions start=\(regions.audibleStartSeconds) end=\(String(describing: regions.audibleEndSeconds)) excluded=\(regions.excluded.count) partialScans=\(scans)")
                     return
                 }
-                try? await Task.sleep(for: .seconds(1))
             }
-            self?.regionTasks[source] = nil
         }
     }
 
