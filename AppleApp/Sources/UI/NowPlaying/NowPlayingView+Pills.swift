@@ -178,6 +178,7 @@ extension NowPlayingView {
                     .foregroundStyle(.white.opacity(0.88))
                     .frame(width: outputPartyButtonWidth, height: 44)
                     .contentShape(Rectangle())
+                    .holdToName("Audio output")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Audio output")
@@ -200,6 +201,7 @@ extension NowPlayingView {
                         .frame(width: outputPartyButtonWidth, height: 44)
                         .background(.white.opacity(controller.mixWithOtherAudio ? 0.14 : 0))
                         .contentShape(Rectangle())
+                        .holdToName("Mix with Other Apps")
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("player.audioMixing")
@@ -227,6 +229,7 @@ extension NowPlayingView {
                         .frame(width: outputPartyButtonWidth, height: 44)
                         .background(.white.opacity(showMusicVideos ? 0.14 : 0))
                         .contentShape(Rectangle())
+                        .holdToName("Music Videos")
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("player.musicVideos")
@@ -238,27 +241,50 @@ extension NowPlayingView {
                 pillDivider
             }
 
-            Button {
-                Haptics.play(.tap)
-                if party.inParty {
-                    appModel.partyMembersPresented = true
-                } else {
-                    appModel.listenTogetherPresented = true
-                }
-            } label: {
-                Image(systemName: "person.fill")
-                    .scaledFont(size: 22, weight: .regular)
-                    .foregroundStyle(.white.opacity(party.inParty ? 1 : 0.75))
-                    .frame(width: outputPartyButtonWidth, height: 44)
-                    .background(.white.opacity(party.inParty ? 0.14 : 0))
-                    .contentShape(Rectangle())
+            if phoneLayout && pane == .main {
+                playbackModeButton
+            } else {
+                partyButton(width: outputPartyButtonWidth)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(party.inParty ? "People listening" : "Listen Together")
         }
         .background(.white.opacity(0.12))
         .clipShape(Capsule())
         .accessibilityElement(children: .contain)
+    }
+
+    private var phoneLayout: Bool {
+#if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .phone
+#else
+        false
+#endif
+    }
+
+    private var playbackModeButton: some View {
+        QueueModeMenu(controller: controller)
+            .frame(width: 52, height: 44)
+            .background(.white.opacity(controller.repeatMode != .off || controller.autoplayEnabled ? 0.14 : 0))
+    }
+
+    private func partyButton(width: CGFloat) -> some View {
+        Button {
+            Haptics.play(.tap)
+            if party.inParty {
+                appModel.partyMembersPresented = true
+            } else {
+                appModel.listenTogetherPresented = true
+            }
+        } label: {
+            Image(systemName: "person.fill")
+                .scaledFont(size: 22, weight: .regular)
+                .foregroundStyle(.white.opacity(party.inParty ? 1 : 0.75))
+                .frame(width: width, height: 44)
+                .background(.white.opacity(party.inParty ? 0.14 : 0))
+                .contentShape(Rectangle())
+                .holdToName(party.inParty ? "People listening" : "Listen Together")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(party.inParty ? "People listening" : "Listen Together")
     }
 
     private var outputPartyButtonWidth: CGFloat {
@@ -283,19 +309,18 @@ extension NowPlayingView {
                     .foregroundStyle(.white.opacity(controller.shuffleEnabled ? 1 : 0.75))
                     .frame(width: 52, height: 44)
                     .background(.white.opacity(controller.shuffleEnabled ? 0.14 : 0))
+                    .holdToName("Shuffle")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(controller.shuffleEnabled ? "Shuffle on" : "Shuffle off")
 
             pillDivider
 
-            QueueModeMenu(controller: controller)
-                .frame(width: 52, height: 44)
-                .background(.white.opacity(controller.repeatMode != .off || controller.autoplayEnabled ? 0.14 : 0))
+            if !phoneLayout {
+                playbackModeButton
+                pillDivider
+            }
 
-            pillDivider
-
-            // AutoMix is the third and last slot, at the right end of the pill.
             Button {
                 Haptics.play(controller.automixEnabled ? .toggleOff : .toggleOn)
                 controller.toggleAutomix()
@@ -306,12 +331,20 @@ extension NowPlayingView {
                     .foregroundStyle(.white.opacity(controller.automixEnabled ? 1 : 0.75))
                     .frame(width: 52, height: 44)
                     .background(.white.opacity(controller.automixEnabled ? 0.14 : 0))
+                    .holdToName("AutoMix")
             }
             .buttonStyle(.plain)
             .accessibilityLabel(controller.automixEnabled ? "AutoMix on" : "AutoMix off")
             .help(controller.automixEnabled
                 ? "AutoMix blends the end of one track into the next"
                 : "AutoMix off — tracks change at the end")
+
+            if phoneLayout {
+                pillDivider
+                partyButton(width: 52)
+                pillDivider
+                playbackModeButton
+            }
         }
         .background(.white.opacity(0.12))
         .clipShape(Capsule())
@@ -344,3 +377,37 @@ extension NowPlayingView {
         return "Default Device"
     }
 }
+
+// Attach to the label so a hold can explain a control without invoking it.
+private extension View {
+    @ViewBuilder
+    func holdToName(_ title: LocalizedStringKey) -> some View {
+#if os(iOS)
+        modifier(PlaybackControlName(title: title))
+#else
+        self
+#endif
+    }
+}
+
+#if os(iOS)
+private struct PlaybackControlName: ViewModifier {
+    let title: LocalizedStringKey
+    @State private var showing = false
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: 0.45) { showing = true }
+            .popover(isPresented: $showing) {
+                Text(title)
+                    .padding()
+                    .presentationCompactAdaptation(.popover)
+                    .task {
+                        do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+                        showing = false
+                    }
+            }
+    }
+}
+#endif
