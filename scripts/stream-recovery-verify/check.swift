@@ -11,6 +11,18 @@ import Foundation
         precondition(PlaybackRecoveryPolicy.musicURL(source: "yt:a-b_1234567")?.absoluteString == "https://music.youtube.com/watch?v=a-b_1234567")
         precondition(PlaybackRecoveryPolicy.musicURL(source: "yt:a&b_1234567") == nil)
         precondition(PlaybackRecoveryPolicy.musicURL(source: "src:a-b_1234567") == nil)
+        let fresh = "Unavailable\n[clients] result=UNAVAILABLE elapsedMs=263 resolutionPath=fresh VISIONOS_CLEAN=playability:LOGIN_REQUIRED"
+        let cached = "Unavailable\n[clients] authenticatedPage recovery=openMusic result=UNAVAILABLE resolutionPath=cachedFailure cacheAgeMs=25980 retryAfterMs="
+        precondition(PlaybackRecoveryPolicy.pendingMusicOption(fresh))
+        precondition(!PlaybackRecoveryPolicy.pendingMusicOption("VISIONOS_CLEAN=playability:LOGIN_REQUIRED"))
+        precondition(!PlaybackRecoveryPolicy.pendingMusicOption(cached + "4020"))
+        precondition(PlaybackRecoveryPolicy.shortWait(cached + "4020") == 4020)
+        precondition(PlaybackRecoveryPolicy.shortWait(cached + "5000") == 5000)
+        precondition(PlaybackRecoveryPolicy.shortWait(cached + "5001") == nil)
+        precondition(PlaybackRecoveryPolicy.remainingMilliseconds(cached + "21500") == 21500)
+        precondition(PlaybackRecoveryPolicy.shortWait(cached + "-1") == nil)
+        precondition(PlaybackRecoveryPolicy.shortWait(fresh + " retryAfterMs=1000") == nil)
+        precondition(PlaybackRecoveryPolicy.shortWait("retryAfterMs=123 " + cached) == nil)
         var policy = PlaybackRecoveryPolicy()
         policy.select("one", resetAttempts: true)
         precondition(!policy.observe(position: 10, now: 0, playing: true, bufferedFrames: 0))

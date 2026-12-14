@@ -7,6 +7,30 @@ struct PlaybackRecoveryPolicy {
             && raw.contains("\n[clients]")
     }
 
+    /// Only the resolver trailer can authorize a delayed foreground retry.
+    /// Preserve the shared cooldown, including for rapid repeated taps.
+    static func remainingMilliseconds(_ raw: String) -> Int? {
+        guard offersMusic(raw), let trailer = raw.components(separatedBy: "\n[clients]").last else { return nil }
+        let fields = trailer.split(separator: " ")
+        guard fields.contains("resolutionPath=cachedFailure"),
+              let field = fields.first(where: { $0.hasPrefix("retryAfterMs=") }),
+              let ms = Int(field.dropFirst("retryAfterMs=".count)), (1...60_000).contains(ms)
+        else { return nil }
+        return ms
+    }
+
+    static func shortWait(_ raw: String) -> Int? {
+        guard let ms = remainingMilliseconds(raw), ms <= 5_000 else { return nil }
+        return ms
+    }
+
+    static func pendingMusicOption(_ raw: String) -> Bool {
+        guard let marker = raw.range(of: "\n[clients] ", options: .backwards) else { return false }
+        let fields = raw[marker.upperBound...].split { $0 == " " || $0 == "," }
+        return fields.contains("result=UNAVAILABLE") && fields.contains("VISIONOS_CLEAN=playability:LOGIN_REQUIRED")
+            && !fields.contains("resolutionPath=cachedFailure") && !offersMusic(raw)
+    }
+
     static func musicURL(source: String) -> URL? {
         guard source.hasPrefix("yt:") else { return nil }
         let id = String(source.dropFirst(3))

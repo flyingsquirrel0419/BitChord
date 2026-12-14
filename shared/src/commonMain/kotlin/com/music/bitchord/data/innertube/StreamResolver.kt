@@ -57,7 +57,12 @@ object StreamResolver {
             append("lookup=").append(record.id)
             record.initialMs?.let { append(" initialMs=").append(it) }
             record.totalMs?.let { append(" lookupMs=").append(it) }
-            cacheAgeMs?.let { append(" cacheAgeMs=").append(it) }
+            cacheAgeMs?.let { age ->
+                append(" cacheAgeMs=").append(age)
+                if (path == "cachedFailure") {
+                    append(" retryAfterMs=").append((FAILURE_MEMORY.inWholeMilliseconds - age).coerceAtLeast(0))
+                }
+            }
         }
     }
 

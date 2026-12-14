@@ -86,11 +86,14 @@ extension PlaybackController {
         }
     }
 
+    typealias RetryNotice = @MainActor @Sendable () -> Bool
+
     static func resolveSource(
         _ entry: QueueEntry, prefs: ResolvePrefs,
         preparationBudget: TimeInterval? = nil,
         freshResolution: Bool = false,
-        latencyResolved: PlaybackLatencyRecorder? = nil
+        latencyResolved: PlaybackLatencyRecorder? = nil,
+        retryNotice: RetryNotice? = nil
     ) async throws -> ResolveOutcome {
         await DownloadStore.shared.waitUntilReady()
         try Task.checkCancellation()
@@ -208,13 +211,14 @@ extension PlaybackController {
         // arrive at the answer it already knew.
         guard await NetworkQuality.shared.connected else { throw URLError(.notConnectedToInternet) }
         if OriginalVersion.shared.isPinned(videoId: videoId) {
-            let source = try await Self.resolveYouTube(videoId: videoId, prefs: prefs)
+            let source = try await Self.resolveYouTube(videoId: videoId, prefs: prefs, retryNotice: retryNotice)
             await latencyResolved?(source.resolutionAt ?? ProcessInfo.processInfo.systemUptime,
                                    "cold", source.clientName ?? "unknown")
             return ResolveOutcome(source: source, leftover: nil)
         }
         return try await resolveWithModulePriority(
-            entry, videoId: videoId, prefs: prefs, preparationBudget: preparationBudget, latencyResolved: latencyResolved
+            entry, videoId: videoId, prefs: prefs, preparationBudget: preparationBudget, latencyResolved: latencyResolved,
+            retryNotice: retryNotice
         )
     }
 
@@ -224,7 +228,8 @@ extension PlaybackController {
     private static func resolveWithModulePriority(
         _ entry: QueueEntry, videoId: String, prefs: ResolvePrefs,
         preparationBudget: TimeInterval?,
-        latencyResolved: PlaybackLatencyRecorder? = nil
+        latencyResolved: PlaybackLatencyRecorder? = nil,
+        retryNotice: RetryNotice? = nil
     ) async throws -> ResolveOutcome {
         let report = PlaybackLookupReport()
         let lookup = Task<QualityUpgrade.Candidate?, Never> {
@@ -245,7 +250,7 @@ extension PlaybackController {
             return await Self.resolveSubstitute(entry, prefs: prefs, diagnostic: report.record)?.asCandidate()
         }
         let fallback = Task<ResolvedSource, Error> {
-            try await Self.resolveYouTube(videoId: videoId, prefs: prefs)
+            try await Self.resolveYouTube(videoId: videoId, prefs: prefs, retryNotice: retryNotice)
         }
 
         return try await withTaskCancellationHandler {
@@ -393,7 +398,7 @@ extension PlaybackController {
     /// better second chance than minting a new URL for a problem the new URL would
     /// not fix.
     private static func resolveYouTube(
-        videoId: String, prefs: ResolvePrefs
+        videoId: String, prefs: ResolvePrefs, retryNotice: RetryNotice? = nil
     ) async throws -> ResolvedSource {
         var refusedClients: [String] = []
         var rebuilt = false
@@ -455,11 +460,30 @@ extension PlaybackController {
             }
         }
         var stream: ResolvedYouTubeStream
-        do {
-            stream = try await InnertubeStreamResolver.shared.resolve(videoId: videoId, maxKbps: prefs.maxKbps)
-        } catch {
-            record(error)
-            stream = try await rebuildAndResolve(after: error)
+        var waited = false
+        while true {
+            try Task.checkCancellation()
+            do {
+                stream = try await InnertubeStreamResolver.shared.resolve(videoId: videoId, maxKbps: prefs.maxKbps)
+                break
+            } catch {
+                record(error)
+                if let retryNotice, let failure = error as? InnertubeStreamResolver.StreamError {
+                    if !waited, let ms = PlaybackRecoveryPolicy.shortWait(failure.raw) {
+                        waited = true
+                        guard await retryNotice() else { throw CancellationError() }
+                        PlaybackDebugLog.shared.record("manual retry waiting for failure expiry ms=\(ms)", about: videoId)
+                        try await Task.sleep(for: .milliseconds(ms))
+                        guard await retryNotice() else { throw CancellationError() }
+                        continue
+                    }
+                    if PlaybackRecoveryPolicy.pendingMusicOption(failure.raw) {
+                        guard await retryNotice() else { throw CancellationError() }
+                    }
+                }
+                stream = try await rebuildAndResolve(after: error)
+                break
+            }
         }
         var resolvedAt = ProcessInfo.processInfo.systemUptime
         var rangeRetry = 0

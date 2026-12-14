@@ -180,6 +180,9 @@ extension PlaybackController {
         if state == .buffering, current?.id == entry.id,
            let failure = error as? InnertubeStreamResolver.StreamError,
            PlaybackRecoveryPolicy.offersMusic(failure.raw) {
+            if let ms = PlaybackRecoveryPolicy.remainingMilliseconds(failure.raw) {
+                lastError = "“\(entry.title)” is unavailable. Try again in \((ms + 999) / 1000) seconds."
+            }
             musicRecoveryURL = PlaybackRecoveryPolicy.musicURL(source: entry.source)
         }
         // Somebody (pause, another load, sleep, interruption) owns the

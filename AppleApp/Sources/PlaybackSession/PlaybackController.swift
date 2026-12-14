@@ -162,6 +162,7 @@ final class PlaybackController {
     }
     var position: Double = 0
     var duration: Double = 0
+    var pendingMusicGeneration: UInt64?
     var musicRecoveryURL: URL?
     var lastError: String? {
         willSet { musicRecoveryURL = nil }

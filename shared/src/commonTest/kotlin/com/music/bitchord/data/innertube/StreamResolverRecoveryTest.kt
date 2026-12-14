@@ -174,6 +174,7 @@ class StreamResolverRecoveryTest {
             assertEquals("fresh", trace.path)
             assertFails { StreamResolver.resolveTracked("song", 64, trace) }
             assertEquals("cachedFailure", trace.path)
+            assertTrue(trace.timing().contains("retryAfterMs="))
             assertNotNull(StreamResolver.resolveTracked("song", 256, trace))
             assertEquals("fresh", trace.path)
             assertNotNull(StreamResolver.resolveTracked("song", 256, trace))

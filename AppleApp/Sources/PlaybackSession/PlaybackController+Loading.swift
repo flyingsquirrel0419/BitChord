@@ -106,6 +106,7 @@ extension PlaybackController {
         let outgoingPosition = position
         position = startAt ?? 0
         duration = 0
+        pendingMusicGeneration = nil
         lastError = nil
         state = .buffering
         holdAfterLoad = false
@@ -141,6 +142,13 @@ extension PlaybackController {
         let loadSubmissionGate = self.loadSubmissionGate
         let prefs = ResolvePrefs.current()
         let resume = startAt ?? 0
+        let manual = automaticLoadEntryId == nil && !requiresFreshResolution && startAt == nil
+        let retryNotice: RetryNotice = { [weak self] in
+            guard let self, self.playGeneration == generation, self.isBuffering,
+                  self.current?.id == entry.id else { return false }
+            self.pendingMusicGeneration = generation
+            return true
+        }
         let task = Task.detached(priority: .utility) {
             do {
                 // In particular, after a cold restore the output task and the
@@ -155,7 +163,8 @@ extension PlaybackController {
                     await latencyRecorder(ProcessInfo.processInfo.systemUptime, "cached", "repeat")
                 } else {
                     let selected = try await Self.resolveSource(
-                        entry, prefs: prefs, freshResolution: requiresFreshResolution, latencyResolved: latencyRecorder
+                        entry, prefs: prefs, freshResolution: requiresFreshResolution, latencyResolved: latencyRecorder,
+                        retryNotice: manual ? retryNotice : nil
                     )
                     try Task.checkCancellation()
                     outcome = try await Self.bufferPreparedSource(selected, mediaId: entry.id)

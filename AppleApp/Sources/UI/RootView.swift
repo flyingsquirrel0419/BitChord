@@ -268,6 +268,25 @@ struct RootView: View {
             // reason upstream puts `QueueActionNoticeHost` above everything else.
             ToastHost()
         }
+        .task(id: controller.isBuffering ? controller.pendingMusicGeneration : nil) {
+            guard controller.isBuffering, let generation = controller.pendingMusicGeneration,
+                  let source = controller.current?.source,
+                  let url = PlaybackRecoveryPolicy.musicURL(source: source) else { return }
+            // Give quick recoveries a chance to finish without flashing a banner.
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard controller.isBuffering, controller.playGeneration == generation,
+                  controller.current?.source == source else { return }
+            toast.show("Still trying to play this track…", kind: .info, action:
+                ToastCenter.Action(title: "Open YouTube Music") {
+                    guard controller.isBuffering, controller.playGeneration == generation,
+                          controller.current?.source == source else { return }
+                    controller.pausePlayback()
+                    openURL(url)
+                })
+            let notice = toast.current?.id
+            try? await Task.sleep(for: .seconds(6))
+            if toast.current?.id == notice { toast.dismiss() }
+        }
         // Playback failures are reported here rather than as a banner inside each
         // feed. `lastError` is a *playback* error — "Audio engine failed to start"
         // has nothing to do with a feed that happened to be on screen — and it
