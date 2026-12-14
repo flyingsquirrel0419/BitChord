@@ -73,6 +73,7 @@ final class LyricsTranslator {
         let target: String
         let engine: Engine
         let batch: LyricBatch
+        let resume = LyricBatch.Resume()
     }
     private(set) var deviceJob: DeviceJob?
     private var generation = 0
@@ -470,14 +471,22 @@ struct LyricBatch: Sendable {
         }
     }
 
+    /// Owned by one DeviceJob across SwiftUI view lifetimes. Never shared
+    /// between tracks, language pairs or translation engines.
+    @MainActor final class Resume {
+        nonisolated init() {}
+        fileprivate var cache: [String: String] = [:]
+        fileprivate var published: [Int: String] = [:]
+    }
+
     // Keep inference serial and bounded. A translated verse may have fewer
     // lines, in which case only its constituent lines are requested again.
     @MainActor
-    func translate(progress: ((Int, String) -> Void)? = nil, using perform: ([String]) async throws -> [Int: String]) async throws -> [Int: String] {
-        var cache: [String: String] = [:]
+    func translate(progress: ((Int, String) -> Void)? = nil, resume: Resume? = nil, using perform: ([String]) async throws -> [Int: String]) async throws -> [Int: String] {
+        let state = resume ?? Resume()
         func fetch(_ texts: [String]) async throws {
             var seen = Set<String>()
-            let inputs = texts.filter { cache[$0] == nil && seen.insert($0).inserted }
+            let inputs = texts.filter { state.cache[$0] == nil && seen.insert($0).inserted }
             for offset in stride(from: 0, to: inputs.count, by: 12) {
                 try Task.checkCancellation()
                 let end = min(offset + 12, inputs.count)
@@ -485,7 +494,8 @@ struct LyricBatch: Sendable {
                 let responses = try await perform(slice)
                 try Task.checkCancellation()
                 for (index, text) in responses where slice.indices.contains(index) {
-                    cache[slice[index]] = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !value.isEmpty { state.cache[slice[index]] = value }
                 }
             }
         }
@@ -502,18 +512,20 @@ struct LyricBatch: Sendable {
                     try await fetch(groups[index...].prefix(4).map(\.text))
                 }
             }
-            if let value = cache[group.text], let aligned = group.aligned(value) {
+            if let value = state.cache[group.text], let aligned = group.aligned(value) {
                 result.merge(aligned) { _, latest in latest }
             } else {
                 try await fetch(group.slots.compactMap { words[$0] })
                 for slot in group.slots {
-                    if let text = words[slot] { result[slot] = cache[text] }
+                    if let text = words[slot] { result[slot] = state.cache[text] }
                 }
             }
             if let progress {
                 for slot in group.slots {
                     try Task.checkCancellation()
-                    if let text = result[slot] { progress(slot, text) }
+                    guard let text = result[slot], state.published[slot] != text else { continue }
+                    progress(slot, text)
+                    state.published[slot] = text
                     // The system may return an entire verse in one run-loop turn.
                     // Give each subtitle its own frame, including duplicate lines.
                     try await Task.sleep(for: .milliseconds(40))

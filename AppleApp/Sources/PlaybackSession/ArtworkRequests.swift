@@ -24,12 +24,17 @@ enum PlaybackArtwork {
     static func best(_ current: Data?, _ candidate: Data?) -> Data? {
         guard let candidate else { return current }
         guard let current else { return candidate }
+        if current == candidate { return current }
         return (OfflineArtworkStore.pixels(candidate) ?? 0) >= (OfflineArtworkStore.pixels(current) ?? 0)
             ? candidate : current
     }
 
     static func needsFetch(_ data: Data?, url: String) -> Bool {
-        guard let data, let size = OfflineArtworkStore.pixels(data) else { return true }
+        needsFetch(size: data.flatMap(OfflineArtworkStore.pixels), url: url)
+    }
+
+    static func needsFetch(size: Int?, url: String) -> Bool {
+        guard let size else { return true }
         if LocalArtwork.isReference(url) { return size < 1024 }
         return size < pixels && (OfflineArtworkStore.requestedPixels(url) > 0 || Self.url(url) != url)
     }
@@ -84,4 +89,15 @@ actor ArtworkRequests {
         flights[key] = nil
         return data
     }
+}
+
+/// MediaSession may ask for the same art repeatedly across play/pause and
+/// animated-art updates. Parse the embedded dimensions off-main once per revision.
+actor CoverDimensions {
+    nonisolated let data: Data?
+    private lazy var measured = data.flatMap(OfflineArtworkStore.pixels)
+
+    init(data: Data?) { self.data = data }
+
+    func pixels() -> Int? { measured }
 }

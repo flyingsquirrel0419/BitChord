@@ -1,5 +1,7 @@
 import Foundation
+#if os(iOS)
 import BitChordShared
+#endif
 
 enum NowPlayingClaimFailure: Equatable {
     case transient, ineligible, invalidated

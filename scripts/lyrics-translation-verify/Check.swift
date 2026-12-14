@@ -118,6 +118,27 @@ import Foundation
             return Dictionary(uniqueKeysWithValues: inputs.enumerated().map { ($0.offset, $0.element) })
         }
         precondition(sizes == [12, 12, 2] && mapped == large.words)
+        // SwiftUI can recreate a translation session after publishing part of a verse.
+        let resume = LyricBatch.Resume()
+        let verse = LyricBatch(front: ["one", "two", "three"], backing: [nil, nil, nil])
+        var published: [Int] = []
+        let interrupted = Task { @MainActor in
+            try await verse.translate(progress: { slot, _ in
+                published.append(slot)
+                withUnsafeCurrentTask { $0?.cancel() }
+            }, resume: resume) { _ in [0: "a\nb\nc"] }
+        }
+        do {
+            _ = try await interrupted.value
+            preconditionFailure("Progress cancellation must stop delivery")
+        } catch is CancellationError {}
+        let resumed = try await verse.translate(progress: { slot, _ in published.append(slot) },
+                                                resume: resume) { _ in
+            preconditionFailure("A resumed session repeated completed inference")
+        }
+        precondition(published == [0, 2, 4] && resumed == [0: "a", 2: "b", 4: "c"])
+        let fresh = try await verse.translate(resume: LyricBatch.Resume()) { _ in [0: "x\ny\nz"] }
+        precondition(fresh[0] == "x")
         let cancelled = Task { @MainActor in
             try await large.translate { _ in
                 withUnsafeCurrentTask { $0?.cancel() }

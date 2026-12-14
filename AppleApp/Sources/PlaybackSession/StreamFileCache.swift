@@ -10,7 +10,7 @@ actor StreamFileCache {
     static let shared = StreamFileCache()
 
     private let directory: URL?
-    private var verifiedFiles: [String: (bytes: Int64, modified: Date, hash: String)] = [:]
+    private var digests = AudioFileDigests()
     private var aliases: [String: [URL]]?
     private var verifiedSources: [String: (hash: String, mediaID: String)] = [:]
     private var rememberedEntries: [String: QueueEntry] = [:]
@@ -48,12 +48,7 @@ actor StreamFileCache {
     }
     private func manifestURL(_ path: String) -> URL { URL(fileURLWithPath: path).appendingPathExtension("json") }
     private func hashFile(_ path: String) -> String? {
-        guard let file = FileHandle(forReadingAtPath: path) else { return nil }
-        defer { try? file.close() }
-        var hash = SHA256()
-        do { while true { let data = try file.read(upToCount: 65536) ?? Data(); if data.isEmpty { break }; hash.update(data: data) } } catch { return nil }
-
-        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+        digests.digest(path, read: DownloadStore.hashFile)
     }
 
     var folder: URL {
@@ -66,14 +61,8 @@ actor StreamFileCache {
               !FileManager.default.fileExists(atPath: path + ".failed"),
               !FileManager.default.fileExists(atPath: path + ".playback-cancelled"),
               let attributes = try? FileManager.default.attributesOfItem(atPath: path),
-              let bytes = attributes[.size] as? NSNumber, bytes.int64Value == manifest.bytes,
-              let modified = attributes[.modificationDate] as? Date else { return false }
-        if let known = verifiedFiles[path], known.bytes == manifest.bytes,
-           known.modified == modified, known.hash == manifest.sha256 { return true }
-        guard hashFile(path) == manifest.sha256 else { verifiedFiles[path] = nil; return false }
-        if verifiedFiles.count >= 256 { verifiedFiles.removeAll(keepingCapacity: true) }
-        verifiedFiles[path] = (manifest.bytes, modified, manifest.sha256)
-        return true
+              let bytes = attributes[.size] as? NSNumber, bytes.int64Value == manifest.bytes else { return false }
+        return hashFile(path) == manifest.sha256
     }
 
     /// Network ceilings limit fetched bytes, not files already on disk. Keep the
@@ -288,7 +277,7 @@ actor StreamFileCache {
         artworkTasks.values.forEach { $0.task.cancel() }; artworkTasks.removeAll()
         rememberedEntries.removeAll()
         inFlight.removeAll()
-        verifiedFiles.removeAll()
+        digests = AudioFileDigests()
         aliases = nil
         verifiedSources.removeAll()
         DiskCache.clearFolder(folder)
@@ -399,7 +388,7 @@ actor StreamFileCache {
                 let bytes = Int64((try? part.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
                 if (try? files.removeItem(at: part)) != nil { total -= bytes }
             }
-            verifiedFiles[file.path] = nil
+            digests.forget(file.path)
         }
     }
 
