@@ -13,9 +13,15 @@ import Foundation
         precondition(PlaybackRecoveryPolicy.musicURL(source: "src:a-b_1234567") == nil)
         let fresh = "Unavailable\n[clients] result=UNAVAILABLE elapsedMs=263 resolutionPath=fresh VISIONOS_CLEAN=playability:LOGIN_REQUIRED"
         let cached = "Unavailable\n[clients] authenticatedPage recovery=openMusic result=UNAVAILABLE resolutionPath=cachedFailure cacheAgeMs=25980 retryAfterMs="
-        precondition(PlaybackRecoveryPolicy.pendingMusicOption(fresh))
-        precondition(!PlaybackRecoveryPolicy.pendingMusicOption("VISIONOS_CLEAN=playability:LOGIN_REQUIRED"))
-        precondition(!PlaybackRecoveryPolicy.pendingMusicOption(cached + "4020"))
+        let source = "yt:a-b_1234567"
+        precondition(PlaybackRecoveryPolicy.canOfferMusic(manual: true, source: source, repeating: false))
+        precondition(!PlaybackRecoveryPolicy.canOfferMusic(manual: false, source: source, repeating: false))
+        precondition(!PlaybackRecoveryPolicy.canOfferMusic(manual: true, source: source, repeating: true))
+        precondition(!PlaybackRecoveryPolicy.canOfferMusic(manual: true, source: "src:test", repeating: false))
+        precondition(PlaybackRecoveryPolicy.isPending(5, current: 5, loading: 5, buffering: true))
+        precondition(!PlaybackRecoveryPolicy.isPending(5, current: 6, loading: 6, buffering: true))
+        precondition(!PlaybackRecoveryPolicy.isPending(5, current: 5, loading: nil, buffering: true))
+        precondition(!PlaybackRecoveryPolicy.isPending(5, current: 5, loading: 5, buffering: false))
         precondition(PlaybackRecoveryPolicy.shortWait(cached + "4020") == 4020)
         precondition(PlaybackRecoveryPolicy.shortWait(cached + "5000") == 5000)
         precondition(PlaybackRecoveryPolicy.shortWait(cached + "5001") == nil)

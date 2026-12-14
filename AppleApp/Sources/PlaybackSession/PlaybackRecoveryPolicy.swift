@@ -24,11 +24,12 @@ struct PlaybackRecoveryPolicy {
         return ms
     }
 
-    static func pendingMusicOption(_ raw: String) -> Bool {
-        guard let marker = raw.range(of: "\n[clients] ", options: .backwards) else { return false }
-        let fields = raw[marker.upperBound...].split { $0 == " " || $0 == "," }
-        return fields.contains("result=UNAVAILABLE") && fields.contains("VISIONOS_CLEAN=playability:LOGIN_REQUIRED")
-            && !fields.contains("resolutionPath=cachedFailure") && !offersMusic(raw)
+    static func canOfferMusic(manual: Bool, source: String, repeating: Bool) -> Bool {
+        manual && !repeating && musicURL(source: source) != nil
+    }
+
+    static func isPending(_ generation: UInt64, current: UInt64, loading: UInt64?, buffering: Bool) -> Bool {
+        generation == current && loading == generation && buffering
     }
 
     static func musicURL(source: String) -> URL? {

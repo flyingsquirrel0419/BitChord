@@ -477,9 +477,6 @@ extension PlaybackController {
                         guard await retryNotice() else { throw CancellationError() }
                         continue
                     }
-                    if PlaybackRecoveryPolicy.pendingMusicOption(failure.raw) {
-                        guard await retryNotice() else { throw CancellationError() }
-                    }
                 }
                 stream = try await rebuildAndResolve(after: error)
                 break

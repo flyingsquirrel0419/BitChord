@@ -37,6 +37,20 @@ import Foundation
 let report = "failure\n[clients] A=x, B=y, B=y, C=z, B=y"
 precondition(PlaybackDebugLog.compactClientReport(report) == "failure\n[clients] A=x, B=y, C=z (2 duplicates omitted)")
 precondition(PlaybackDebugLog.compactClientReport("other, other") == "other, other")
+let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer { try? FileManager.default.removeItem(at: dir) }
+let log = PlaybackDebugLog(directory: dir)
+log.record("play attempt=1 phase=failed")
+let first = try log.saveReport(snapshot: "first")
+defer { try? FileManager.default.removeItem(at: first) }
+log.record("play attempt=2 phase=optionPresented")
+let latest = try log.saveReport(snapshot: "latest")
+defer { try? FileManager.default.removeItem(at: latest) }
+let before = try String(contentsOf: first, encoding: .utf8)
+let after = try String(contentsOf: latest, encoding: .utf8)
+precondition(first != latest && !before.contains("attempt=2"))
+precondition(after.contains("attempt=1") && after.contains("attempt=2 phase=optionPresented"))
+print("PASS new exports include events recorded after the previous snapshot")
 SWIFT
 swiftc "$root/AppleApp/Sources/PlaybackSession/PlaybackDebugLog.swift" "$work/main.swift" -o "$work/test"
 "$work/test"

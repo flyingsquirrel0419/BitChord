@@ -40,6 +40,8 @@ extension PlaybackController {
             pendingPlaybackLatency = pending
         }
         NSLog("[BitChord] loaded track at %.2fs (duration %.2fs)", startAt, info.durationSeconds)
+        if let attempt = loadingGeneration { debugLog.record("play attempt=\(attempt) phase=loaded") }
+        pendingMusicGeneration = nil
         loadingGeneration = nil
         playingIndex = index
         current = entry
@@ -158,6 +160,8 @@ extension PlaybackController {
             )
             pendingPlaybackLatency = nil
         }
+        if let attempt = loadingGeneration { debugLog.record("play attempt=\(attempt) phase=failed") }
+        pendingMusicGeneration = nil
         loadingGeneration = nil
         holdAfterLoad = false
         // A song this player moved to on its own is stepped over, not stopped

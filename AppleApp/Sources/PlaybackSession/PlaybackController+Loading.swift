@@ -54,6 +54,9 @@ extension PlaybackController {
         streamRecovery.select(entry.id, resetAttempts: !freshResolution)
         nextPreparationTask?.cancel()
         nextPreparationTask = nil
+        if let previous = loadingGeneration, previous == playGeneration {
+            debugLog.record("play attempt=\(previous) phase=superseded")
+        }
         playGeneration += 1
         let generation = playGeneration
         Self.releaseObsoleteStreams(keeping: [entry.id])
@@ -143,10 +146,26 @@ extension PlaybackController {
         let prefs = ResolvePrefs.current()
         let resume = startAt ?? 0
         let manual = automaticLoadEntryId == nil && !requiresFreshResolution && startAt == nil
+        // The first resolver call can itself take several seconds. Start
+        // the clock before it runs, independent of any particular error text.
+#if os(iOS)
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone"
+#else
+        let device = "desktop"
+#endif
+        debugLog.record("play attempt=\(generation) phase=start manual=\(manual) device=\(device) connected=\(NetworkQuality.shared.connected) metered=\(NetworkQuality.shared.metered)")
+        if PlaybackRecoveryPolicy.canOfferMusic(manual: manual, source: entry.source, repeating: repeatedSource != nil) {
+            Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                guard let self, PlaybackRecoveryPolicy.isPending(generation, current: self.playGeneration,
+                    loading: self.loadingGeneration, buffering: self.isBuffering) else { return }
+                self.pendingMusicGeneration = generation
+                self.debugLog.record("play attempt=\(generation) phase=optionReady")
+            }
+        }
         let retryNotice: RetryNotice = { [weak self] in
             guard let self, self.playGeneration == generation, self.isBuffering,
                   self.current?.id == entry.id else { return false }
-            self.pendingMusicGeneration = generation
             return true
         }
         let task = Task.detached(priority: .utility) {
@@ -162,11 +181,13 @@ extension PlaybackController {
                     outcome = ResolveOutcome(source: repeatedSource, leftover: nil)
                     await latencyRecorder(ProcessInfo.processInfo.systemUptime, "cached", "repeat")
                 } else {
+                    PlaybackDebugLog.shared.record("play attempt=\(generation) phase=resolving")
                     let selected = try await Self.resolveSource(
                         entry, prefs: prefs, freshResolution: requiresFreshResolution, latencyResolved: latencyRecorder,
                         retryNotice: manual ? retryNotice : nil
                     )
                     try Task.checkCancellation()
+                    PlaybackDebugLog.shared.record("play attempt=\(generation) phase=sourceReady")
                     outcome = try await Self.bufferPreparedSource(selected, mediaId: entry.id)
                 }
                 let stillCurrent = await MainActor.run { [weak self] in
