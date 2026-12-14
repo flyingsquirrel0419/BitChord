@@ -164,10 +164,7 @@ extension NowPlayingView {
     /// strings, so the two platforms say the same thing.
     /// Transport: skip, play, skip — and nothing else.
     ///
-    /// Shuffle and repeat are not here. They live in the queue-modes pill
-    /// (`queueModesPill`), which is their single home on every platform and
-    /// pane; repeating them beside the playback keys put the same two switches
-    /// on screen twice with nothing saying they are the same switch.
+    /// The pane-specific pills host shuffle and playback mode.
     var playerTransport: some View {
         HStack(spacing: 14) {
             Button {
