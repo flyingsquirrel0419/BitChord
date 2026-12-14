@@ -268,24 +268,12 @@ struct RootView: View {
             // reason upstream puts `QueueActionNoticeHost` above everything else.
             ToastHost()
         }
-        .task(id: controller.isBuffering ? controller.pendingMusicGeneration : nil) {
-            guard controller.isBuffering, let generation = controller.pendingMusicGeneration,
-                  let source = controller.current?.source,
-                  let url = PlaybackRecoveryPolicy.musicURL(source: source) else { return }
-            // Give quick recoveries a chance to finish without flashing a banner.
-            do { try await Task.sleep(for: .seconds(1)) } catch { return }
-            guard controller.isBuffering, controller.playGeneration == generation,
-                  controller.current?.source == source else { return }
-            toast.show("Still trying to play this track…", kind: .info, action:
-                ToastCenter.Action(title: "Open YouTube Music") {
-                    guard controller.isBuffering, controller.playGeneration == generation,
-                          controller.current?.source == source else { return }
-                    controller.pausePlayback()
-                    openURL(url)
-                })
-            let notice = toast.current?.id
-            try? await Task.sleep(for: .seconds(6))
-            if toast.current?.id == notice { toast.dismiss() }
+        .overlay(alignment: .top) {
+#if os(iOS)
+            if !appModel.nowPlayingPresented { PendingMusicAction() }
+#else
+            PendingMusicAction()
+#endif
         }
         // Playback failures are reported here rather than as a banner inside each
         // feed. `lastError` is a *playback* error — "Audio engine failed to start"
@@ -1161,11 +1149,13 @@ struct NowPlayingTakeover: ViewModifier {
                 // guaranteed edge to edge.
                 content.fullScreenCover(isPresented: $isPresented) {
                     PlayerNavigationStack()
+                        .overlay(alignment: .top) { PendingMusicAction() }
                         .navigationTransition(.zoom(sourceID: NowPlayingZoom.sourceID, in: zoomNamespace))
                 }
             } else {
                 content.sheet(isPresented: $isPresented) {
                     PlayerNavigationStack()
+                        .overlay(alignment: .top) { PendingMusicAction() }
                         .modifier(NowPlayingSheetSizing())
                         .navigationTransition(.zoom(sourceID: NowPlayingZoom.sourceID, in: zoomNamespace))
                 }
@@ -1229,3 +1219,36 @@ extension EnvironmentValues {
     }
 }
 #endif
+
+
+/// A slow load may outlive a toast. Keep the action on the active
+/// presentation until playback settles or the listener changes tracks.
+private struct PendingMusicAction: View {
+    @Environment(PlaybackController.self) private var controller
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        if let generation = controller.pendingMusicGeneration,
+           PlaybackRecoveryPolicy.isPending(generation, current: controller.playGeneration,
+               loading: controller.loadingGeneration, buffering: controller.isBuffering),
+           let source = controller.current?.source,
+           let url = PlaybackRecoveryPolicy.musicURL(source: source) {
+            Button {
+                guard controller.current?.source == source,
+                      PlaybackRecoveryPolicy.isPending(generation, current: controller.playGeneration,
+                          loading: controller.loadingGeneration, buffering: controller.isBuffering) else { return }
+                PlaybackDebugLog.shared.record("play attempt=\(generation) phase=optionTapped")
+                controller.pausePlayback()
+                openURL(url)
+            } label: {
+                Label("Open YouTube Music", systemImage: "arrow.up.right.square")
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(.regularMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+            .id(generation)
+            .onAppear { PlaybackDebugLog.shared.record("play attempt=\(generation) phase=optionPresented") }
+        }
+    }
+}

@@ -192,6 +192,10 @@ extension PlaybackController {
         resumeGeneration &+= 1
         wasInterrupted = false
         let loading = state == .buffering
+        if loading {
+            pendingMusicGeneration = nil
+            debugLog.record("play attempt=\(playGeneration) phase=paused")
+        }
         if !loading { position = playbackPosition }
         dolbyRenderer?.pause()
         positionSampledAt = Date()
