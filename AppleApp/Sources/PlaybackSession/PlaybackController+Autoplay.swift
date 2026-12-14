@@ -27,10 +27,10 @@ extension PlaybackController {
         guard NetworkQuality.shared.connected else { return }
         if force {
             // A forced fill tops the tail up to its target; it does not replace it.
-            guard PlaybackQueuePolicy.fillRoom(queue, after: playingIndex) > 0 else { return }
+            guard PlaybackQueuePolicy.fillRoom(queue, after: playingIndex, unplayableUntil: unplayableUntil) > 0 else { return }
         }
-        let due = force || (lowWaterRefill && PlaybackQueuePolicy.shouldRefillAutoplay(
-            upcomingCount: queue.count - playingIndex - 1
+        let due = force || (lowWaterRefill && PlaybackQueuePolicy.needsRefill(
+            queue, after: playingIndex, unplayableUntil: unplayableUntil
         ))
         guard due else { return }
         guard let context = recommendationContext else {
@@ -67,7 +67,7 @@ extension PlaybackController {
                 // its place.
                 let kept = self.queue
                 guard kept.indices.contains(self.playingIndex) else { return }
-                let room = PlaybackQueuePolicy.fillRoom(kept, after: self.playingIndex)
+                let room = PlaybackQueuePolicy.fillRoom(kept, after: self.playingIndex, unplayableUntil: self.unplayableUntil)
                 guard room > 0 else { return }
                 // QueueBuilder reads the final existing entry as the station seed.
                 // Its filtering snapshot ends with the current song; actual queue

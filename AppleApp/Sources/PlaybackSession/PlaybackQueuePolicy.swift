@@ -108,8 +108,23 @@ enum PlaybackQueuePolicy {
     }
 
     /// Room left in the recommendation tail before it reaches [autoplayTarget].
-    static func fillRoom(_ queue: [QueueEntry], after index: Int) -> Int {
-        autoplayTarget - autoplayIndices(queue, after: index).count
+    static func fillRoom(
+        _ queue: [QueueEntry], after index: Int, unplayableUntil: [String: Date] = [:], now: Date = Date()
+    ) -> Int {
+        var room = autoplayTarget
+        for entry in queue.dropFirst(index + 1) where entry.fromAutoplay {
+            if (unplayableUntil[entry.id] ?? .distantPast) <= now { room -= 1 }
+            if room == 0 { break }
+        }
+        return room
+    }
+
+    static func needsRefill(_ queue: [QueueEntry], after index: Int, unplayableUntil: [String: Date]) -> Bool {
+        let now = Date()
+        let available = queue.dropFirst(index + 1).lazy.filter {
+            (unplayableUntil[$0.id] ?? .distantPast) <= now
+        }
+        return shouldRefillAutoplay(upcomingCount: available.prefix(autoplayRefillThreshold).count)
     }
 
     /// A fill's only effect on the queue: new entries appended. Nothing already
@@ -164,6 +179,15 @@ struct AutoplayRefreshState {
     /// never filled: nothing else asks until the queue is already empty.
     static let maxRetries = 3
     private var retries = 0
+    private var recoveredContext: Context?
+
+    // A successful fetch can still contain entirely unplayable tracks.
+    // Only one speculative replacement batch per song, even after noteFilled().
+    mutating func beginRecovery(_ context: Context) -> Bool {
+        guard recoveredContext != context else { return false }
+        recoveredContext = context
+        return true
+    }
 
     mutating func shouldRetry(_ request: Request) -> Bool {
         guard latest == request, retries < Self.maxRetries else { return false }
