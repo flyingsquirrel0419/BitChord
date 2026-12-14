@@ -103,7 +103,7 @@ extension NowPlayingView {
                             .foregroundStyle(.white)
                             .frame(width: 32, height: 32)
                             .background(.black.opacity(0.48), in: Circle())
-                            .frame(width: 44, height: 44)
+                            .frame(width: PlayerLayout.closeButtonSide, height: PlayerLayout.closeButtonSide)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -155,6 +155,11 @@ extension NowPlayingView {
     var portraitPlayer: some View {
         VStack(spacing: 0) {
             stage
+                #if os(iOS)
+                .padding(.top, PlayerLayout.portraitHeaderInset(
+                    showsCloseButton: !NowPlayingTakeover.usesTabletCover, onMain: pane == .main
+                ))
+                #endif
             #if os(iOS)
             if pane == .main && controller.mixWithOtherAudio {
                 Button {
