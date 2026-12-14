@@ -52,7 +52,12 @@ actor AutomixModelLoader {
     }
     private static let acceleratorFlag = OSAllocatedUnfairLock(initialState: false)
 
+    private var revision: UInt64 = 0
+
     func configure(beat: String, vocal: String, accelerator: AutomixAccelerator?) async -> Bool {
+        guard !Task.isCancelled else { return false }
+        revision &+= 1
+        let request = revision
         let ready = configureAnalyzer(beatModelPath: beat, vocalModelPath: vocal)
         guard ready, !beat.isEmpty, let accelerator else {
             release()
@@ -68,6 +73,8 @@ actor AutomixModelLoader {
         // verified archive, then give up and leave the analysis on rten. The
         // rebuild itself runs off the main actor inside the store.
         let rebuilt = await AutomixModelStore.shared.recompileBeatCoreML()
+        // The actor can accept a newer configuration during recompilation.
+        guard !Task.isCancelled, request == revision else { return false }
         if let rebuilt, let model = BeatThisCoreML(modelURL: rebuilt.modelURL) {
             register(model, identity: rebuilt.identity)
         } else {

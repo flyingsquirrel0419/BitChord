@@ -156,10 +156,7 @@ struct BitChordApp: App {
                         Task { await PageRequestCoordinator.shared.removeLegacyCache() }
                         await AutomixModelStore.shared.refresh()
                         AutomixModelStore.shared.onChanged = {
-                            Task {
-                                await reloadAutomixModels(playbackStarted: controller.started)
-                                if controller.automixEnabled { controller.syncEngineQueueNext(force: true) }
-                            }
+                            controller.scheduleAutomixReload()
                         }
                         // After onChanged is wired, so a finished update reloads
                         // the analyzer onto the new graph.

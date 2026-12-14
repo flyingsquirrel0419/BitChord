@@ -614,7 +614,7 @@ struct LyricsPane: View {
     private var translationStatus: some View {
         if autoTranslate, let translator, let job = translator.deviceJob, job.engine == translationEngine {
             LyricModelSession(engine: job.engine, target: LyricBatch.languageID(job.target),
-                              batch: job.batch, progress: job.engine == .fluent ? { slot, text in
+                              batch: job.batch, resume: job.resume, progress: job.engine == .fluent ? { slot, text in
                 translator.publishSlot(slot, text: text, job: job, lines: lines)
             } : nil) { results, same, cached in
                 translator.finishDevice(job, lines: lines, results: results, same: same, cached: cached)
