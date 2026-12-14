@@ -463,6 +463,9 @@ struct SearchView: View {
     var body: some View {
         PageStack {
             resultsColumn
+                #if os(iOS)
+                .scrollDismissesKeyboard(.immediately)
+                #endif
                 .navigationTitle("Search")
                 .toolbar {
                     #if os(iOS)

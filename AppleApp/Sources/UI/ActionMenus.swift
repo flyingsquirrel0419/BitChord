@@ -17,29 +17,29 @@ struct SongActionButtons: View {
 
     var body: some View {
         let _ = LikeStore.shared.epoch
-        Button("Play") { controller.playRadio(entry) }
-        Button("Play Next") {
+        Button("Play", systemImage: "play") { controller.playRadio(entry) }
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
             controller.playNext(entry)
             toast.queueNotice("Playing next: \(entry.title)")
         }
-        Button("Add to Queue") {
+        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") {
             controller.addToQueue(entry)
             toast.queueNotice("Added to queue: \(entry.title)")
         }
-        Button("Start Radio") { controller.playRadio(entry) }
+        Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { controller.playRadio(entry) }
         if auth.signedIn, let vid = entry.videoId {
             Divider()
-            Button(SongRatingActions.likeTitle(vid)) {
+            Button(SongRatingActions.likeTitle(vid), systemImage: "hand.thumbsup") {
                 Task { await SongRatingActions.toggleLike(videoId: vid, controller: controller, toast: toast) }
             }
-            Button(SongRatingActions.dislikeTitle(vid)) {
+            Button(SongRatingActions.dislikeTitle(vid), systemImage: "hand.thumbsdown") {
                 Task { await SongRatingActions.toggleDislike(videoId: vid, controller: controller, toast: toast) }
             }
-            Button("Add to Playlist…") {
+            Button("Add to Playlist…", systemImage: "text.badge.plus") {
                 appModel.playlistPicker = PlaylistPickerRequest(videoId: vid, title: entry.title)
             }
             if playlistOwned, let setVideoId, let playlistBrowseId {
-                Button("Remove from Playlist", role: .destructive) {
+                Button("Remove from Playlist", systemImage: "text.badge.minus", role: .destructive) {
                     let title = entry.title
                     toast.requestConfirmation(ConfirmationRequest(
                         title: "Remove from playlist?",
@@ -78,11 +78,11 @@ struct SongActionButtons: View {
             }
             if controller.canRevertToOriginal {
                 Divider()
-                Button("Revert to Original") { controller.revertToOriginal() }
+                Button("Revert to Original", systemImage: "arrow.uturn.backward") { controller.revertToOriginal() }
             }
             if controller.canUpgradeQuality {
                 Divider()
-                Button("Upgrade Quality") { controller.upgradeQuality() }
+                Button("Upgrade Quality", systemImage: "waveform") { controller.upgradeQuality() }
             }
         }
         if !entry.isLocal {
@@ -104,12 +104,12 @@ struct SongActionButtons: View {
             }
         }
         if let albumId = entry.albumId {
-            Button("Open Album") {
+            Button("Open Album", systemImage: "square.stack") {
                 appModel.pendingDetail = .detail(browseId: albumId, title: entry.albumName ?? "Album")
             }
         }
         if let artistId = entry.artistId {
-            Button("Open Artist") {
+            Button("Open Artist", systemImage: "music.mic") {
                 appModel.pendingDetail = .detail(browseId: artistId, title: entry.artist)
             }
         }
@@ -120,7 +120,7 @@ struct SongActionButtons: View {
             SleepTimerMenu()
         }
         if showDebugLog {
-            Button("Track Log…") {
+            Button("Track Log…", systemImage: "doc.text") {
                 toast.showTrackLog(entry)
             }
         }
@@ -150,12 +150,12 @@ struct SongActionButtons: View {
             job.entry.source == entry.source && job.entry.id == entry.id && job.status == .failed
         }
         if let activeJob {
-            Button("Cancel Download") {
+            Button("Cancel Download", systemImage: "xmark.circle") {
                 store.cancel(activeJob.id)
                 toast.show("Cancelled \(entry.title)")
             }
         } else if let failedJob {
-            Button("Retry Download") {
+            Button("Retry Download", systemImage: "arrow.clockwise") {
                 // The same switch the fresh download shows: a retry can be
                 // refused on metered data like anything else.
                 switch store.download(entry) {
@@ -170,7 +170,7 @@ struct SongActionButtons: View {
                 }
             }
         } else if let asset {
-            Button("Delete Download", role: .destructive) {
+            Button("Delete Download", systemImage: "trash", role: .destructive) {
                 let title = entry.title
                 toast.requestConfirmation(ConfirmationRequest(
                     title: "Delete the download?",
@@ -182,7 +182,7 @@ struct SongActionButtons: View {
                 })
             }
         } else {
-            Button("Download") {
+            Button("Download", systemImage: "arrow.down.circle") {
                 SongRatingActions.startDownload(entry, toast: toast)
             }
         }

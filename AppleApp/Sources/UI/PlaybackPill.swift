@@ -513,6 +513,10 @@ struct PlaybackPill: View {
         func body(content: Content) -> some View {
             if #available(iOS 27.0, *), sizeClass == .compact {
                 content
+            } else if #available(iOS 26.0, *), sizeClass == .regular, !reduceTransparency {
+                content
+                    .glassEffect(.regular, in: Capsule())
+                    .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
             } else if sizeClass == .regular {
                 // Over the library the pill has artwork under it, so on iPad
                 // (where it floats in a safeAreaInset with no system accessory
