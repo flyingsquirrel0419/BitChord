@@ -275,14 +275,10 @@ extension PlaybackController {
         // re-resolving it over the network. Falls through to a full load
         // when nothing is armed.
         if trySkipToArmed(target) {
-            if userInitiated {
-                maybeAutoplay(force: true)
-            } else {
-                maybeAutoplay(lowWaterRefill: true)
-            }
+            maybeAutoplay(lowWaterRefill: true)
             return
         }
-        loadCurrent(target, refreshAutoplay: userInitiated)
+        loadCurrent(target, refreshAutoplay: false)
     }
 
     /// Promotes the engine's armed successor when it is the requested queue

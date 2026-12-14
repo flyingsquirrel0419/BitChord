@@ -139,7 +139,8 @@ extension PlaybackController {
         // or a blend that already handed off) must not move or stop the new
         // selection. Empty source keeps backward compatibility with callers
         // that do not report one.
-        if !source.isEmpty, let loaded = loadedSourcePath, loaded != source { return }
+        guard loadingGeneration != playGeneration else { return }
+        if !source.isEmpty, loadedSourcePath != source { return }
         if resumeAfterFailedDownload(source: source.isEmpty ? loadedSourcePath : source) { return }
         if historyVideoID != nil {
             PlaybackTrackerBridge.shared.onPlaybackFinished(positionSeconds: Int64(position))
@@ -182,6 +183,10 @@ extension PlaybackController {
                 loadCurrent(next, refreshAutoplay: false)
                 return
             }
+            // The mixer signals natural end only after the DSP tail and ring
+            // have drained. Park iOS output during the radio wait, serialized
+            // against new loads so a late stop cannot silence the next track.
+            loadSubmissionGate.submit(generation: playGeneration) { [engine] in try? engine.stop() }
             // A short track or a late mode change can reach EOF before the
             // first radio reply. Keep a bounded window for that reply.
             if autoplayEnabled, NetworkQuality.shared.connected, let current,

@@ -611,8 +611,10 @@ extension PlaybackController {
     /// Warm short-lived stream URLs for the upcoming queue window. This does
     /// not request media bytes; the opening range remains coupled to playback.
     func warmUpcoming(around index: Int, generation: UInt64) {
-        guard state == .playing || state == .buffering || state == .paused else { return }
-        guard NetworkQuality.shared.connected else {
+        // A paused cold restore has no reader and its URLs may expire
+        // before the first tap. Keep warm skips for a retained pause.
+        guard (state == .playing || state == .buffering || (state == .paused && engineLoadedId != nil)),
+              NetworkQuality.shared.connected else {
             urlPrefetchTask?.cancel(); urlPrefetchFingerprint = nil
             return
         }
@@ -620,7 +622,10 @@ extension PlaybackController {
         // Warm just its URL on unmetered connections. Never download the track.
         let metered = NetworkQuality.shared.metered
         let prefetchCount = PlaybackQueuePolicy.urlLookahead(repeatOne: repeatMode == .one, metered: metered)
-        let prefetch = queue.dropFirst(index + 1).prefix(prefetchCount).filter {
+        let now = Date()
+        let holds = unplayableUntil
+        let available = queue.dropFirst(index + 1).lazy.filter { (holds[$0.id] ?? .distantPast) <= now }
+        let prefetch = Array(available.prefix(prefetchCount)).filter {
             $0.source.hasPrefix("yt:") && !$0.id.hasPrefix("saavn:")
         }
         let prefs = ResolvePrefs.current()
@@ -637,6 +642,7 @@ extension PlaybackController {
                 let stillQueued = await MainActor.run { [weak self] in
                     guard let self else { return false }
                     guard self.playGeneration == generation,
+                          (self.unplayableUntil[id] ?? .distantPast) <= Date(),
                           self.queue.contains(where: { $0.id == id }) else { return false }
                     // A path change can happen while this sequential read-ahead
                     // is running. Keep the first queued item, but stop before

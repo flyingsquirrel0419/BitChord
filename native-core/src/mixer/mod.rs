@@ -232,11 +232,13 @@ pub fn run_mixer(
                 if state.playing && last_raise.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
                     state.queue_target_ms = (state.queue_target_ms + 60).min(1000);
                     last_raise = Some(std::time::Instant::now());
+                    // Coalesce diagnostics with the recovery decision. Empty
+                    // callbacks after EOS do not describe playback starvation.
+                    crate::diagnostics::technical_event(format!(
+                        "output underruns={} queue_target_ms={}",
+                        count, state.queue_target_ms
+                    ));
                 }
-                crate::diagnostics::technical_event(format!(
-                    "output underruns={} queue_target_ms={}",
-                    count, state.queue_target_ms
-                ));
                 state.observed_underruns = count;
             }
         }

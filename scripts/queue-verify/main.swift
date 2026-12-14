@@ -77,6 +77,19 @@ check(PlaybackQueuePolicy.shouldRefillAutoplay(upcomingCount: 2), "Natural hando
 func context(_ source: String = "yt:seed", index: Int = 0, generation: UInt64 = 1, edit: UInt64 = 0, session: Int64 = 1) -> AutoplayRefreshState.Context {
     .init(source: source, index: index, playbackGeneration: generation, queueEditRevision: edit, sessionGeneration: session)
 }
+let tail = (1...8).map { track("failed-\($0)", autoplay: true) }
+let exhausted = [track("seed")] + tail
+let holds = Dictionary(uniqueKeysWithValues: tail.map { ($0.id, Date.distantFuture) })
+check(PlaybackQueuePolicy.fillRoom(exhausted, after: 0, unplayableUntil: holds) == 8, "Failed rows free the whole recommendation budget")
+check(PlaybackQueuePolicy.fillRoom(exhausted, after: 0, unplayableUntil: holds, now: .distantFuture) == 0, "Expired holds count as playable again")
+check(PlaybackQueuePolicy.needsRefill(exhausted, after: 0, unplayableUntil: holds), "All eight unavailable rows trigger refill")
+check(!PlaybackQueuePolicy.needsRefill(exhausted, after: 5, unplayableUntil: [:]), "Three remaining songs still cover a skip")
+check(PlaybackQueuePolicy.needsRefill(exhausted, after: 6, unplayableUntil: [:]), "Two remaining songs trigger a batch")
+var recovery = AutoplayRefreshState()
+check(recovery.beginRecovery(context()), "One early replacement batch")
+recovery.noteFilled()
+check(!recovery.beginRecovery(context()), "Failed replacements cannot spin forever")
+check(recovery.beginRecovery(context("yt:next", index: 1)), "Handoff in the same generation gets a new budget")
 var refresh = AutoplayRefreshState()
 let initial = context()
 let request = refresh.begin(initial)!
