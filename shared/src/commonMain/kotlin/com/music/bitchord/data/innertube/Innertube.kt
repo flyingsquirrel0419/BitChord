@@ -496,7 +496,8 @@ object Innertube {
      * 100 rows at a time. The token is sent in the body and as query
      * parameters; both forms are honoured.
      */
-    suspend fun browseContinuation(token: String): JsonObject = postMusic(
+    suspend fun browseContinuation(token: String, requireIdentity: Boolean = false): JsonObject = postMusic(
+        requireIdentity = requireIdentity,
         endpoint = "browse",
         query = mapOf("ctoken" to token, "continuation" to token, "type" to "next"),
     ) {
@@ -1019,7 +1020,7 @@ object Innertube {
         Http.postJson(request.url, request.body, request.headers, request.query, timeoutMillis = PLAYER_TIMEOUT_MS)
     }
 
-    private val PERSONAL_BROWSE = setOf("VLLM", "FEmusic_history", "FEmusic_liked_videos", "FEmusic_liked_playlists",
+    private val PERSONAL_BROWSE = setOf("FEmusic_library_privately_owned_tracks", "VLLM", "FEmusic_history", "FEmusic_liked_videos", "FEmusic_liked_playlists",
         "FEmusic_liked_albums", "FEmusic_library_corpus_track_artists", "FEmusic_library_corpus_artists", "FEmusic_library_non_music_audio_list")
 
     private val SAFE_MUSIC_READS = setOf("browse", "search", "music/get_search_suggestions", "account/account_menu", "next", "player", "get_transcript")
