@@ -10,11 +10,7 @@ import BitChordShared
 /// ready, so the player never waits for a full-track pass.
 @MainActor
 enum LyricsAudioAligner {
-    struct Region: Sendable {
-        var samples: [Float]
-        var sampleRate: Double
-        var startSeconds: Double
-    }
+    typealias Region = LyricAudioPasses.Region
 
     /// Kotlin DTOs are immutable value snapshots here. Keep them in an explicit
     /// unchecked-Sendable box so matching can run off the UI actor.
@@ -27,7 +23,7 @@ enum LyricsAudioAligner {
         var lines: [LyricLineDto]
     }
 
-    typealias Decode = @Sendable (_ startSeconds: Double, _ durationSeconds: Double) -> Region?
+    typealias Decode = LyricAudioPasses.Decode
     typealias Update = @MainActor ([LyricLineDto]) -> Void
     typealias Playhead = @MainActor () -> Double
 
@@ -474,14 +470,16 @@ private enum TranscriberAlignment {
         // all of it: a verse the English model heard as noise is matched by
         // the Spanish one, and the chain sorts out which words belong where.
         let heard = Heard(signature: LyricsAudioAligner.signature(lines))
+        let audio = LyricAudioPasses(decode: decode)
         var ran = false
-        for locale in locales {
+        for (index, locale) in locales.enumerated() {
             if Task.isCancelled { return true }
             let done = await transcribe(
                 locale: locale,
                 lines: lines,
                 durationSeconds: durationSeconds,
-                decode: decode,
+                audio: audio,
+                lastPass: index == locales.count - 1,
                 chunkSeconds: chunkSeconds,
                 heard: heard,
                 onUpdate: onUpdate
@@ -490,7 +488,7 @@ private enum TranscriberAlignment {
         }
         if locales.count > 1 {
             PlaybackDebugLog.shared.record(
-                "lyrics: heard \(heard.words.count) words over \(locales.map(\.identifier).joined(separator: ", "))"
+                "lyrics: reusedSlices=\(audio.reused) heard \(heard.words.count) words over \(locales.map(\.identifier).joined(separator: ", "))"
             )
         }
         return ran || Task.isCancelled
@@ -500,7 +498,8 @@ private enum TranscriberAlignment {
         locale: Locale,
         lines: [LyricLineDto],
         durationSeconds: Double,
-        decode: @escaping LyricsAudioAligner.Decode,
+        audio: LyricAudioPasses,
+        lastPass: Bool,
         chunkSeconds: Double,
         heard: Heard,
         onUpdate: @escaping LyricsAudioAligner.Update
@@ -557,7 +556,9 @@ private enum TranscriberAlignment {
                 // far. Matching on top of the previous pass let a line missed
                 // then take words after lines already timed below it, so times
                 // ran backwards and the highlight bounced between sections.
+                guard !Task.isCancelled else { return }
                 let updated = await LyricsAudioAligner.match(lines, heard.words)
+                guard !Task.isCancelled else { return }
                 let next = LyricsAudioAligner.signature(updated)
                 if next != heard.signature {
                     heard.signature = next
@@ -597,22 +598,14 @@ private enum TranscriberAlignment {
         }
 
         // Feed the whole track as one continuous stream, a few seconds at a
-        // time. Slices queue at the analyzer's 16 kHz mono format (about 0.5 MB
-        // each), so even a song queued whole before it is heard is ~15 MB.
+        // time. Each 32-second slice is about 2 MB at 16 kHz mono Float32.
         var position = 0.0
         var misses = 0
         while position < durationSeconds - 0.05 {
             if Task.isCancelled { break }
             let length = min(chunkSeconds, durationSeconds - position)
-            let start = position
-            // Each slice takes a turn with the app's other heavy analyses. Fed
-            // back to back the whole song decoded at a full core beside the
-            // transition planner, which is a core of its own; slices are a few
-            // tens of milliseconds each, so they fit between those jobs and the
-            // transcriber, out of process, is never starved for long.
-            let region = await AnalysisTurns.take {
-                await Task.detached(priority: .utility) { decode(start, length) }.value
-            }
+            let region = await audio.read(start: position, length: length, lastPass: lastPass)
+            if Task.isCancelled { break }
             guard let region, region.sampleRate > 0, !region.samples.isEmpty else {
                 // A progressive file may not have this stretch yet.
                 misses += 1
