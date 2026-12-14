@@ -3,6 +3,9 @@ package com.music.bitchord.data.innertube
 import com.music.bitchord.data.model.HomeFeed
 import com.music.bitchord.data.model.HomeShelf
 import com.music.bitchord.data.model.Song
+import com.music.bitchord.data.model.ShelfItem
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -76,6 +79,36 @@ object LibraryBridge {
         }
     }
 
+    // A partial uploads list is still useful if a continuation fails. Bound
+    // both the number of pages and time spent holding up the other shelves.
+    private suspend fun uploadsShelf(generation: Long): HomeShelf? {
+        val items = linkedMapOf<String, ShelfItem>()
+        try {
+            withTimeoutOrNull(6_000L) {
+                var page = Innertube.browse("FEmusic_library_privately_owned_tracks")
+                val seen = mutableSetOf<String>()
+                for (index in 1..20) {
+                    Innertube.checkSession(generation)
+                    for (song in InnertubeParser.collectSongsDeep(page)) {
+                        if (song.videoId.isBlank()) continue
+                        items.getOrPut(song.videoId) {
+                            ShelfItem(song.title, song.artist, song.thumbnailUrl, videoId = song.videoId)
+                        }
+                    }
+                    val token = InnertubeParser.continuationToken(page) ?: break
+                    if (index == 20 || !seen.add(token)) break
+                    page = Innertube.browseContinuation(token, requireIdentity = true)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The optional shelf must not prevent access to playlists and albums.
+        }
+        Innertube.checkSession(generation)
+        return if (items.isEmpty()) null else HomeShelf("Uploads", items.values.toList())
+    }
+
     fun library(callback: FeedCallback) {
         val generation = Innertube.sessionGeneration
         bridgeScope.launch {
@@ -91,12 +124,13 @@ object LibraryBridge {
                     return@launch
                 }
                 val shelves = coroutineScope {
+                    val uploads = async { uploadsShelf(generation) }
                     FEEDS.map { (title, browseId) ->
                         async {
                             val items = InnertubeParser.parseLibraryItems(Innertube.browse(browseId))
                             HomeShelf(title, items)
                         }
-                    }.awaitAll().filter { it.items.isNotEmpty() }
+                    }.awaitAll().filter { it.items.isNotEmpty() } + listOfNotNull(uploads.await())
                 }
                 Innertube.checkSession(generation)
                 callback.onResult(
