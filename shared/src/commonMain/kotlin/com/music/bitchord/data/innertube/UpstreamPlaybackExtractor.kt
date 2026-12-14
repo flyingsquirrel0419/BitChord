@@ -12,6 +12,7 @@ import com.metrolist.innertubex.extraction.InnerTubeExtractor
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.models.YouTubeClient
+import com.metrolist.innertubex.models.YouTubeLocale
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.http.Http
 import io.ktor.client.statement.bodyAsText
@@ -131,31 +132,37 @@ internal object UpstreamPlaybackExtractor {
         return lock.withLock {
             session?.takeIf { it.generation == generation }?.let { return@withLock it }
             session?.let { it.innerTube.close(); it.cipher.dispose() }
-            val snapshot = Innertube.requestSession()
-            val tube = InnerTube(Http.client, logger = logger)
-            tube.replaceSession(snapshot.cookie, snapshot.visitor, snapshot.dataSyncId,
-                snapshot.authUser ?: "0", useLoginForBrowse = snapshot.cookie != null)
-            val repository = object : PlayerConfigRepository {
-                override val enabled = true
-                override val sourceUrl = "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
-                override val defaultSourceUrl = sourceUrl
-                override var cachedJson = ""
-                override var cachedAtMs = 0L
-                override var cachedSourceUrl = ""
-                override var cachedEtag = ""
-            }
-            val store = RemotePlayerConfigStore(Http.client, repository, logger)
-            val cipher = YouTubeCipherService(Http.client, store, logger)
-            cipher.setPreprocessedPlayerCache(
-                read = { PreprocessedPlayerStore.read(it) },
-                write = { key, value -> PreprocessedPlayerStore.write(key, value) },
-            )
-            val extractor = InnerTubeExtractor(
-                configParser = com.metrolist.innertubex.extraction.YtConfigParserImpl(Http.client, tube, store, cipherService = cipher),
-                cipherService = cipher, innerTube = tube, tokenProvider = PlaybackTokenBridge.tokenProvider(), logger = logger)
-            Session(generation, tube, extractor, cipher).also { session = it }
+            newSession(generation).also { session = it }
         }
     }
+
+    private suspend fun newSession(generation: Long): Session {
+        Innertube.checkSession(generation)
+        val snapshot = Innertube.requestSession()
+        val tube = InnerTube(Http.client, logger = logger)
+        tube.replaceSession(snapshot.cookie, snapshot.visitor, snapshot.dataSyncId,
+            snapshot.authUser ?: "0", useLoginForBrowse = snapshot.cookie != null)
+        val repository = object : PlayerConfigRepository {
+            override val enabled = true
+            override val sourceUrl = "https://raw.githubusercontent.com/ZemerTeam/zemer-cipher/master/library/src/main/assets/player_configs.json"
+            override val defaultSourceUrl = sourceUrl
+            override var cachedJson = ""
+            override var cachedAtMs = 0L
+            override var cachedSourceUrl = ""
+            override var cachedEtag = ""
+        }
+        val store = RemotePlayerConfigStore(Http.client, repository, logger)
+        val cipher = YouTubeCipherService(Http.client, store, logger)
+        cipher.setPreprocessedPlayerCache(
+            read = { PreprocessedPlayerStore.read(it) },
+            write = { key, value -> PreprocessedPlayerStore.write(key, value) },
+        )
+        val extractor = InnerTubeExtractor(
+            configParser = com.metrolist.innertubex.extraction.YtConfigParserImpl(Http.client, tube, store, cipherService = cipher),
+            cipherService = cipher, innerTube = tube, tokenProvider = PlaybackTokenBridge.tokenProvider(), logger = logger)
+        return Session(generation, tube, extractor, cipher)
+    }
+
     suspend fun extract(videoId: String, maxKbps: Int): StreamResolver.ResolvedStream? {
         val generation = Innertube.sessionGeneration
         val clean = cleanFirst(videoId, maxKbps)
@@ -173,7 +180,24 @@ internal object UpstreamPlaybackExtractor {
             ) throw failure
             currentCoroutineContext().ensureActive()
             DebugLog.d("Retrying possible upload with the signed-in watch page")
-            extractStream(videoId, maxKbps, uploaded = true)
+            try {
+                extractStream(videoId, maxKbps, uploaded = true)
+            } catch (error: StreamResolveException) {
+                if (error.reason != StreamResolveException.Reason.UNAVAILABLE) throw error
+                Innertube.checkSession(generation)
+                currentCoroutineContext().ensureActive()
+                val locale = uploadLanguageFallback(current().innerTube.locale) ?: throw error
+                // Never mutate the locale of parallel playback or prefetch requests.
+                val isolated = newSession(generation)
+                try {
+                    Innertube.checkSession(generation)
+                    isolated.innerTube.locale = locale
+                    extractStream(videoId, maxKbps, uploaded = true, isolated = isolated)
+                } finally {
+                    isolated.innerTube.close()
+                    isolated.cipher.dispose()
+                }
+            }
         } ?: return null
         Innertube.checkSession(generation)
         check(stream.sabrBootstrap == null) { "This audio engine requires a progressive stream" }
@@ -300,8 +324,10 @@ internal object UpstreamPlaybackExtractor {
                 url.encodedPath == "/videoplayback"
         }.getOrDefault(false)
 
-    private suspend fun extractStream(videoId: String, maxKbps: Int, uploaded: Boolean? = null): ExtractedStream? {
-        val session = current()
+    private suspend fun extractStream(
+        videoId: String, maxKbps: Int, uploaded: Boolean? = null, isolated: Session? = null,
+    ): ExtractedStream? {
+        val session = isolated ?: current()
         val stream = session.extractor.extract(
             videoId = videoId,
             hints = ContentHints(wantVideo = false, isUploaded = uploaded)
@@ -323,6 +349,11 @@ internal fun shouldRetryUpload(signedIn: Boolean, decline: String?, failure: Str
     ) return false
     val diagnostics = failure.diagnostics ?: return false
     return !diagnostics.usedAuthenticatedWatchPage && diagnostics.attempts.any {
-        it.clientName == "WEB_REMIX" && it.outcome == "playability:ERROR"
+        it.clientName in uploadErrorClients && it.outcome == "playability:ERROR"
     }
 }
+
+private val uploadErrorClients = setOf("WEB_REMIX", "WEB_CREATOR", "VISIONOS")
+
+internal fun uploadLanguageFallback(locale: YouTubeLocale): YouTubeLocale? =
+    if (locale.hl.equals("en-US", ignoreCase = true)) null else locale.copy(hl = "en-US")
