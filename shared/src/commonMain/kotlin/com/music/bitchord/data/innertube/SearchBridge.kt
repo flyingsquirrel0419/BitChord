@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
  * Returns mixed track/browse hits so Albums / Artists / Playlists scopes work.
  */
 object SearchBridge {
+    internal fun isVideoScope(scope: String) = scope.equals(SearchFilter.VIDEOS.name, ignoreCase = true)
 
     private val bridgeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -32,7 +33,7 @@ object SearchBridge {
                 val response = Innertube.search(query, InnertubeParser.paramsFor(scope))
                 // The Videos tab is the one filter whose results are not music, so
                 // the promoted card is not read there at all.
-                val includeVideos = scope == SearchFilter.VIDEOS.name
+                val includeVideos = isVideoScope(scope)
                 val hits = InnertubeParser.parseSearchPage(response, includeVideos)
                     .map { result -> hitOf(result) }
                 val continuation = InnertubeParser.continuationToken(response)
@@ -55,7 +56,7 @@ object SearchBridge {
             try {
                 Innertube.checkSession(generation)
                 val response = Innertube.searchContinuation(token)
-                val includeVideos = scope == SearchFilter.VIDEOS.name
+                val includeVideos = isVideoScope(scope)
                 val hits = InnertubeParser.parseSearchPage(response, includeVideos)
                     .map { result -> hitOf(result) }
                 val continuation = InnertubeParser.continuationToken(response)
