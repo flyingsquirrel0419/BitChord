@@ -19,6 +19,13 @@ import Foundation
 /// window is wider than it is tall, plus a floor below which the columns stop
 /// working.
 enum PlayerLayout {
+    static let closeButtonSide: CGFloat = 44
+
+    // The artwork already leaves room for the floating sheet controls.
+    static func portraitHeaderInset(showsCloseButton: Bool, onMain: Bool) -> CGFloat {
+        showsCloseButton && !onMain ? closeButtonSide : 0
+    }
+
     enum ArtworkSwipe { case queue, main, dismiss }
 
     static func artworkSwipe(_ delta: CGSize, onMain: Bool, phone: Bool) -> ArtworkSwipe? {

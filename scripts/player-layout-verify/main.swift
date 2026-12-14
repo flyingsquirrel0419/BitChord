@@ -20,6 +20,15 @@ func check(_ label: String, _ ok: Bool, _ detail: String = "") {
     }
 }
 
+check("phone queue and lyrics clear the close button",
+      PlayerLayout.portraitHeaderInset(showsCloseButton: true, onMain: false) == 44)
+check("phone artwork keeps its existing position",
+      PlayerLayout.portraitHeaderInset(showsCloseButton: true, onMain: true) == 0)
+check("tablet queue and lyrics keep their existing position",
+      PlayerLayout.portraitHeaderInset(showsCloseButton: false, onMain: false) == 0)
+check("tablet artwork keeps its existing position",
+      PlayerLayout.portraitHeaderInset(showsCloseButton: false, onMain: true) == 0)
+
 func landscape(_ label: String, _ width: CGFloat, _ height: CGFloat, _ want: Bool) {
     let got = PlayerLayout.takesLandscapeShape(width: width, height: height)
     check(
