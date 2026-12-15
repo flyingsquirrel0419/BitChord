@@ -77,7 +77,7 @@ struct PlaybackPill: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(controller.current?.title ?? "Not Playing"), \(controller.current?.artist ?? "")")
+            .accessibilityLabel("\(controller.playerTrack?.title ?? "Not Playing"), \(controller.playerTrack?.artist ?? "")")
             .accessibilityHint("Opens Now Playing")
 
             if isRegularWidth {
@@ -148,11 +148,11 @@ struct PlaybackPill: View {
                         return
                     }
                     if dx < 0 {
-                        guard controller.canPlayNext else { return }
+                        guard controller.playerCanSkip else { return }
                         Haptics.play(.skipNext)
                         controller.next()
                     } else {
-                        guard controller.canPlayPrevious else { return }
+                        guard controller.playerCanGoBack else { return }
                         Haptics.play(.skipPrevious)
                         controller.previous()
                     }
@@ -174,28 +174,28 @@ struct PlaybackPill: View {
                 pillButton("Previous", system: "backward.fill") {
                     controller.previous()
                 }
-                .disabled(!controller.canPlayPrevious)
+                .disabled(!controller.playerCanGoBack)
 
-                if controller.isBuffering {
+                if controller.playerBuffering {
                     ProgressView()
                         .controlSize(.small)
                         .frame(width: 32, height: 32)
                         .help("Loading")
                 } else {
                     pillButton(
-                        controller.isPlaying ? "Pause" : "Play",
-                        system: controller.isPlaying ? "pause.fill" : "play.fill",
+                        controller.playerPlaying ? "Pause" : "Play",
+                        system: controller.playerPlaying ? "pause.fill" : "play.fill",
                         glyph: 17
                     ) {
                         controller.togglePlayPause()
                     }
-                    .disabled(controller.current == nil)
+                    .disabled(controller.playerTrack == nil)
                 }
 
                 pillButton("Next", system: "forward.fill") {
                     controller.next()
                 }
-                .disabled(!controller.canPlayNext)
+                .disabled(!controller.playerCanSkip)
 
                 QueueModeMenu(controller: controller)
                     .frame(width: 32, height: 32)
@@ -309,9 +309,9 @@ struct PlaybackPill: View {
     @ViewBuilder
     private var artworkOrPlaceholder: some View {
         let side: CGFloat = inline ? 30 : 40
-        if controller.current != nil {
+        if controller.playerTrack != nil {
             VideoSurface(cornerRadius: 8) {
-                ArtworkView(entry: controller.current, side: side)
+                ArtworkView(entry: controller.playerTrack, side: side)
             }
             .frame(width: side, height: side)
             .clipShape(.rect(cornerRadius: 8, style: .continuous))
@@ -319,7 +319,7 @@ struct PlaybackPill: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .stroke(.white.opacity(0.10), lineWidth: 0.5)
                 }
-                .id(controller.current?.id)
+                .id(controller.playerTrack?.id)
         } else {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(.quaternary.opacity(0.6))
@@ -336,13 +336,13 @@ struct PlaybackPill: View {
 
     private var info: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(controller.current?.title ?? "Not Playing")
+            Text(controller.playerTrack?.title ?? "Not Playing")
                 .font(.callout.weight(.semibold))
-                .foregroundStyle(controller.current == nil ? .secondary : .primary)
+                .foregroundStyle(controller.playerTrack == nil ? .secondary : .primary)
                 .lineLimit(1)
             // Inline there is room for the title alone, as in Music.
             if !inline {
-                Text(controller.current?.artist ?? "Music you start appears here")
+                Text(controller.playerTrack?.artist ?? "Music you start appears here")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -415,16 +415,16 @@ struct PlaybackPill: View {
         Menu { playerActionItems } label: { playerActionLabel }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
-            .disabled(controller.current == nil)
+            .disabled(controller.playerTrack == nil)
         #else
         Menu { playerActionItems } label: { playerActionLabel }
-            .disabled(controller.current == nil)
+            .disabled(controller.playerTrack == nil)
         #endif
     }
 
     @ViewBuilder
     private var playerActionItems: some View {
-        if let current = controller.current {
+        if let current = controller.playerTrack, !controller.followsRoom {
             SongActionButtons(entry: current, showSleepTimer: false)
         }
     }
@@ -487,8 +487,8 @@ struct PlaybackPill: View {
     /// Progress hairline hugging the iOS mini-player's bottom edge.
     private var progressHairline: some View {
         GeometryReader { geo in
-            let progress = controller.duration > 0
-                ? controller.position / controller.duration
+            let progress = controller.playerDuration > 0
+                ? controller.playerPosition / controller.playerDuration
                 : 0
             Capsule()
                 .fill(.tertiary)
@@ -555,6 +555,23 @@ struct PlaybackPill: View {
     /// there cannot mean different things.
     @ViewBuilder
     private var quickQueueMenu: some View {
+        if controller.followsRoom {
+            let room = DirectListening.shared
+            ForEach(Array(room.songs.enumerated().dropFirst().prefix(4)), id: \.offset) { index, song in
+                Button(song.title) { room.jump(to: index, song: song) }
+                    .disabled(!room.canControl || !room.supportsSelection)
+            }
+            Button("Room queue", systemImage: "list.bullet") {
+                PlatformSettings.shared.putString(key: "last_player_screen", value: "QUEUE")
+                appModel.nowPlayingPresented = true
+            }
+        } else {
+            localQueueMenu
+        }
+    }
+
+    @ViewBuilder
+    private var localQueueMenu: some View {
         let start = controller.playingIndex + 1
         let upcoming: [(offset: Int, entry: QueueEntry)] = controller.queue.indices.contains(start)
             ? Array(controller.queue[start...].prefix(4).enumerated()).map { (offset: $0.offset, entry: $0.element) }
@@ -607,20 +624,20 @@ struct PlaybackPill: View {
     private var buttons: some View {
         HStack(spacing: inline ? 2 : 8) {
             Button {
-                Haptics.play(controller.isPlaying ? .pause : .resume)
+                Haptics.play(controller.playerPlaying ? .pause : .resume)
                 controller.togglePlayPause()
             } label: {
-                if controller.isBuffering {
+                if controller.playerBuffering {
                     ProgressView().controlSize(.small).frame(width: 22, height: 22)
                 } else {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
+                    Image(systemName: controller.playerPlaying ? "pause.fill" : "play.fill")
                         .scaledFont(size: 20, weight: .semibold)
                 }
             }
             .buttonStyle(.plain)
             .frame(width: inline ? 34 : 40, height: inline ? 34 : 40)
-            .disabled(controller.current == nil && !controller.isBuffering)
-            .accessibilityLabel(controller.isPlaying ? "Pause" : "Play")
+            .disabled(controller.playerLocked || (controller.playerTrack == nil && !controller.playerBuffering))
+            .accessibilityLabel(controller.playerPlaying ? "Pause" : "Play")
 
             Button {
                 Haptics.play(.skipNext)
@@ -634,7 +651,7 @@ struct PlaybackPill: View {
             .foregroundStyle(
                 PartyStore.shared.state.controlsLocked ? Color.primary.opacity(0.3) : Color.primary
             )
-            .disabled(!controller.canPlayNext || PartyStore.shared.state.controlsLocked)
+            .disabled(!controller.playerCanSkip || PartyStore.shared.state.controlsLocked)
             .accessibilityLabel("Next")
 
             if !inline {
@@ -647,7 +664,7 @@ struct PlaybackPill: View {
     private var padLeadingTransport: some View {
         HStack(spacing: 4) {
             Button {
-                guard controller.canPlayPrevious else { return }
+                guard controller.playerCanGoBack else { return }
                 Haptics.play(.skipPrevious)
                 controller.previous()
             } label: {
@@ -657,30 +674,30 @@ struct PlaybackPill: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .disabled(!controller.canPlayPrevious)
+            .disabled(!controller.playerCanGoBack)
             .accessibilityLabel("Previous")
 
-            if controller.isBuffering {
+            if controller.playerBuffering {
                 ProgressView()
                     .controlSize(.small)
                     .frame(width: 34, height: 34)
             } else {
                 Button {
-                    Haptics.play(controller.isPlaying ? .pause : .resume)
+                    Haptics.play(controller.playerPlaying ? .pause : .resume)
                     controller.togglePlayPause()
                 } label: {
-                    Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")
+                    Image(systemName: controller.playerPlaying ? "pause.fill" : "play.fill")
                         .scaledFont(size: 18, weight: .semibold)
                         .frame(width: 34, height: 34)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .disabled(controller.current == nil && !controller.isBuffering)
-                .accessibilityLabel(controller.isPlaying ? "Pause" : "Play")
+                .disabled(controller.playerLocked || (controller.playerTrack == nil && !controller.playerBuffering))
+                .accessibilityLabel(controller.playerPlaying ? "Pause" : "Play")
             }
 
             Button {
-                guard controller.canPlayNext else { return }
+                guard controller.playerCanSkip else { return }
                 Haptics.play(.skipNext)
                 controller.next()
             } label: {
@@ -693,7 +710,7 @@ struct PlaybackPill: View {
             .foregroundStyle(
                 PartyStore.shared.state.controlsLocked ? Color.primary.opacity(0.3) : Color.primary
             )
-            .disabled(!controller.canPlayNext || PartyStore.shared.state.controlsLocked)
+            .disabled(!controller.playerCanSkip || PartyStore.shared.state.controlsLocked)
             .accessibilityLabel("Next")
         }
         .foregroundStyle(.primary)
@@ -701,7 +718,7 @@ struct PlaybackPill: View {
 
     private var padTrailingControls: some View {
         HStack(spacing: 6) {
-            playerActionsButton
+            if !controller.followsRoom { playerActionsButton }
 
             Button {
                 appModel.nowPlayingPresented = true
@@ -717,6 +734,7 @@ struct PlaybackPill: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .accessibilityLabel("Lyrics")
+            .disabled(controller.followsRoom)
 
             queueButton
 

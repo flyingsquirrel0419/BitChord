@@ -5,7 +5,6 @@ struct DirectListeningSection: View {
     @Bindable private var room = DirectListening.shared
     @State private var confirmJoin = false
     @State private var consent: Consent?
-    @State private var adding = false
     private enum Consent: String, Identifiable {
         case host, offer
         var id: String { rawValue }
@@ -33,17 +32,6 @@ struct DirectListeningSection: View {
                     Button("Copy invite") { UIPasteboard.general.string = link }
                 }
                 if room.ready {
-                    RoomDeck(room: room)
-                        .listRowInsets(EdgeInsets())
-                    if !room.notice.isEmpty {
-                        Label(room.notice, systemImage: "info.circle")
-                            .font(.subheadline).accessibilityAddTraits(.updatesFrequently)
-                    }
-                    Button { adding = true } label: {
-                        Label("Add music", systemImage: "plus.circle.fill")
-                    }
-                    .disabled(!room.canControl)
-                    .sheet(isPresented: $adding) { RoomPicker(room: room) }
                     if room.hosting {
                         Toggle("Let listeners control playback", isOn: Binding(
                             get: { !room.locked }, set: { room.setLock(!$0) }
@@ -67,12 +55,6 @@ struct DirectListeningSection: View {
                     } else if !room.locked {
                         Button { consent = .offer } label: {
                             Label("Share my player", systemImage: "airplayaudio")
-                        }
-                    }
-                    if room.songs.count > 1 {
-                        Text("Up next").font(.headline)
-                        ForEach(Array(room.songs.dropFirst().enumerated()), id: \.offset) { _, song in
-                            RoomSongLine(song: song)
                         }
                     }
                 }

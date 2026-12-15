@@ -24,8 +24,14 @@ extension PlaybackController {
         boundedContext: Bool = false,
         continuationToken: String? = nil
     ) {
-        noteLocalIntent()
         guard entries.indices.contains(index) else { return }
+        #if os(iOS)
+        if DirectListening.shared.following && intentSuppression == 0 {
+            DirectListening.shared.playSelection(entries[index])
+            return
+        }
+        #endif
+        noteLocalIntent()
         let entry = entries[index]
         if boundedContext, current?.id == entry.id, playbackContextID == contextID,
            !shuffleStart, shuffleRequested == nil || shuffleRequested == shuffleEnabled,

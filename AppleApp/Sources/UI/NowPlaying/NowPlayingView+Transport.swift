@@ -35,10 +35,10 @@ extension NowPlayingView {
     func positionControls(showsStatus: Bool) -> some View {
         VStack(spacing: 6) {
             ThinSlider(
-                value: controller.position,
-                maximum: controller.duration,
-                mixing: controller.smartMixInProgress,
-                transitionWindow: controller.smartTransitionWindow.flatMap { w in
+                value: controller.playerPosition,
+                maximum: controller.playerDuration,
+                mixing: !controller.followsRoom && controller.smartMixInProgress,
+                transitionWindow: controller.followsRoom ? nil : controller.smartTransitionWindow.flatMap { w in
                     w.end > w.start ? w.start...w.end : nil
                 },
                 onEditingChanged: { controller.seek(to: $0) },
@@ -47,15 +47,16 @@ extension NowPlayingView {
                     if !dragging { lyricsControlActivity += 1 }
                 }
             )
+            .disabled(controller.playerLocked)
             .tint(.white)
 
             HStack(spacing: 8) {
                 // Equal-width time columns keep the caption on the true centre.
-                Text(Self.timestamp(controller.position))
+                Text(Self.timestamp(controller.playerPosition))
                     .frame(minWidth: 48, alignment: .leading)
                 Spacer(minLength: 0)
                 if showsStatus, showsPlaybackStatusLine, let status = songStatusLine {
-                    Button { showPipeline = true } label: { Text(status) }
+                    Button { if controller.followsRoom { showRoomSettings = true } else { showPipeline = true } } label: { Text(status) }
                         .buttonStyle(.plain)
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white.opacity(0.6))
@@ -74,8 +75,8 @@ extension NowPlayingView {
     }
 
     private var remainingLabel: String {
-        guard controller.duration > 0 else { return "-0:00" }
-        return "-\(Self.timestamp(max(0, controller.duration - controller.position)))"
+        guard controller.playerDuration > 0 else { return "-0:00" }
+        return "-\(Self.timestamp(max(0, controller.playerDuration - controller.playerPosition)))"
     }
 
     /// The iOS volume row: upstream `VolumeRow` in the hairline capsule style
@@ -179,22 +180,22 @@ extension NowPlayingView {
                     .playerGlyph()
             }
             .buttonStyle(.plain)
-            .disabled(!controller.canPlayPrevious)
+            .disabled(!controller.playerCanGoBack)
             .help("Previous")
             .accessibilityLabel("Previous track")
 
             Button {
-                Haptics.play(controller.isPlaying ? .pause : .resume)
+                Haptics.play(controller.playerPlaying ? .pause : .resume)
                 controller.togglePlayPause()
             } label: {
                 ZStack {
-                    if controller.isBuffering {
+                    if controller.playerBuffering {
                         ProgressView()
                             .controlSize(.regular)
                             .tint(.white)
                             .frame(width: 38, height: 38)
                     } else {
-                        Image(controller.isPlaying ? .bchTransportPause : .bchTransportPlay)
+                        Image(controller.playerPlaying ? .bchTransportPause : .bchTransportPlay)
                             .resizable()
                             .scaledToFit()
                             .frame(width: 74, height: 74)
@@ -205,9 +206,9 @@ extension NowPlayingView {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(controller.current == nil && !controller.isBuffering)
-            .help(controller.isPlaying ? "Pause" : "Play")
-            .accessibilityLabel(controller.isBuffering ? "Buffering" : (controller.isPlaying ? "Pause" : "Play"))
+            .disabled(controller.playerTrack == nil && !controller.playerBuffering)
+            .help(controller.playerPlaying ? "Pause" : "Play")
+            .accessibilityLabel(controller.playerBuffering ? "Buffering" : (controller.playerPlaying ? "Pause" : "Play"))
 
             Button {
                 Haptics.play(.skipNext)
@@ -221,10 +222,11 @@ extension NowPlayingView {
                     .playerGlyph()
             }
             .buttonStyle(.plain)
-            .disabled(!controller.canPlayNext)
+            .disabled(!controller.playerCanSkip)
             .help("Next")
             .accessibilityLabel("Next track")
         }
+        .disabled(controller.playerLocked)
         .foregroundStyle(.white)
     }
 
@@ -238,7 +240,7 @@ extension NowPlayingView {
 
     var moreMenu: some View {
         Menu {
-            if let current = controller.current {
+            if let current = controller.playerTrack {
                 SongActionButtons(entry: current, showSleepTimer: true, showDebugLog: true)
             }
             // The output route and live pipeline have their own player control;

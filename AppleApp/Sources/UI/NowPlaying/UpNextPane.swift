@@ -31,7 +31,15 @@ struct UpNextPane: View {
     /// layouts disagreed about what a queue is, so there is one now.
     @ViewBuilder
     var body: some View {
+        #if os(iOS)
+        if controller.followsRoom {
+            RoomQueue(room: .shared)
+        } else {
+            queueList
+        }
+        #else
         queueList
+        #endif
     }
 
     private var queueList: some View {
@@ -48,6 +56,9 @@ struct UpNextPane: View {
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.white)
                 Spacer()
+                #if os(iOS)
+                if DirectListening.shared.ready { AddRoomMusic(room: .shared) }
+                #endif
                 if !manualUpcoming.isEmpty || !autoplayUpcoming.isEmpty {
                     Button("Clear") { controller.clearUpcoming() }
                         .buttonStyle(.plain)

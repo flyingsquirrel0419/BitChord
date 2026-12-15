@@ -55,14 +55,14 @@ extension NowPlayingView {
                 )
                 let topExtension = edgeToEdge ? geo.safeAreaInsets.top : 0
                 ZStack {
-                    MeshBackdrop(seed: controller.current?.id.hashValue ?? 0, artwork: controller.current?.artworkData)
+                    MeshBackdrop(seed: controller.playerTrack?.id.hashValue ?? 0, artwork: controller.playerTrack?.artworkData)
                         .ignoresSafeArea()
                     if edgeToEdge {
-                        ArtworkContinuation(entry: controller.current, seam: geo.size.width)
+                        ArtworkContinuation(entry: controller.playerTrack, seam: geo.size.width)
                             .ignoresSafeArea(edges: .bottom)
                     }
                     if usesBlurredArtworkBackdrop(width: geo.size.width, height: geo.size.height) {
-                        FullArtworkBlurBackdrop(entry: controller.current)
+                        FullArtworkBlurBackdrop(entry: controller.playerTrack)
                             .ignoresSafeArea()
                             .transition(.opacity)
                     }
@@ -396,6 +396,7 @@ extension NowPlayingView {
                 Haptics.play(.expand)
                 pane = pane == .lyrics ? .main : .lyrics
             }
+            .disabled(controller.followsRoom)
             actionGlyph(.bchQueue, selected: pane == .queue, label: "Up Next") {
                 Haptics.play(.expand)
                 pane = pane == .queue ? .main : .queue

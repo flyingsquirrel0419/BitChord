@@ -34,6 +34,10 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var offerID: String?
     private(set) var requested = false
     private(set) var playing = false
+    private(set) var buffering = false
+    private(set) var hasPrevious = false
+    private(set) var hasNext = false
+    private(set) var supportsSelection = false
     private(set) var position = 0.0
     private(set) var duration = 0.0
     private(set) var notice = ""
@@ -45,6 +49,8 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         case "busy": notice = "Another add-on search is running. Try again shortly."
         case "missing": notice = "No matching song on the shared player’s add-ons."
         case "declined": notice = "Sharing request declined or another request is pending."
+        case "locked": notice = "The host has locked playback."
+        case "update": notice = "Update the shared player to select songs directly."
         case "local": notice = "Share your player first to add local music."
         default: return
         }
@@ -64,6 +70,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     @ObservationIgnored private var pump: Task<Void, Never>?
     @ObservationIgnored private var activation: Task<Void, Never>?
     @ObservationIgnored private var lookup: Task<Void, Never>?
+    @ObservationIgnored private var pendingPlayNow = false
     @ObservationIgnored private var receiver: DirectAudioPlayer?
     @ObservationIgnored private var lastPacket = Date.distantPast
 
@@ -110,9 +117,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     func leave() {
         stopAudio()
         broadcasting = false
-        playing = false
-        duration = 0
-        position = 0
+        show(DirectFrame(songs: [], playing: false, position: 0))
         locked = false
         offerID = nil
         requested = false
@@ -128,7 +133,6 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         active = false
         ready = false
         listeners = 0
-        songs = []
         message = ""
     }
 
@@ -244,6 +248,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         activation?.cancel()
         lookup?.cancel()
         lookup = nil
+        pendingPlayNow = false
         receiver?.stop()
         receiver = nil
         controller?.engine.setDirectAudio(enabled: false)
@@ -306,6 +311,10 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private func show(_ frame: DirectFrame) {
         if songs != frame.songs { songs = frame.songs }
         playing = frame.playing
+        buffering = frame.buffering ?? false
+        hasPrevious = frame.hasPrevious ?? !frame.songs.isEmpty
+        hasNext = frame.hasNext ?? (frame.songs.count > 1)
+        supportsSelection = frame.supportsSelection == true
         position = frame.position
         duration = frame.duration
     }
@@ -324,10 +333,12 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     }
 
     private func snapshot(_ player: PlaybackController) -> DirectFrame {
-        guard let current = player.current else { return DirectFrame(songs: [], playing: false, position: 0) }
+        guard let current = player.current else { return DirectFrame(songs: [], playing: false, position: 0, supportsSelection: true) }
         let next = player.queue.dropFirst(max(0, player.playingIndex+1)).prefix(7).map { song($0) }
         return DirectFrame(songs: [song(current)] + next, playing: player.isPlaying,
-                           position: min(604800, max(0, player.position)), duration: min(604800, max(0, player.duration)))
+                           position: min(604800, max(0, player.position)), duration: min(604800, max(0, player.duration)),
+                           buffering: player.isBuffering, hasPrevious: player.canPlayPrevious,
+                           hasNext: player.canPlayNext, supportsSelection: true)
     }
 
     func setLock(_ value: Bool) {
@@ -358,8 +369,22 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         route(RoomCommand(action: action, seconds: seconds))
     }
 
+    func jump(to offset: Int, song: DirectSong) {
+        guard supportsSelection else { return }
+        route(RoomCommand(action: .jump, song: song, offset: offset))
+    }
+
+    func playSelection(_ entry: QueueEntry) {
+        guard following else { return }
+        guard canControl else { announce("locked"); return }
+        let item = song(entry)
+        guard item.kind != .library else { announce("local"); return }
+        guard supportsSelection else { announce("update"); return }
+        route(RoomCommand(action: .playNow, song: item))
+    }
+
     func enqueue(_ entry: QueueEntry, next: Bool = false) {
-        guard canControl else { return }
+        guard canControl else { announce("locked"); return }
         if broadcasting {
             if next { controller?.playNext(entry) } else { controller?.addToQueue(entry) }
         } else {
@@ -375,8 +400,25 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         else { send(command, code: "control(value)") }
     }
 
+    private func insert(_ entry: QueueEntry, next: Bool, immediate: Bool) {
+        guard let player = controller else { return }
+        let wasEmpty = player.queue.isEmpty
+        enqueue(entry, next: next)
+        if immediate && !wasEmpty {
+            player.playQueueItem(at: player.playingIndex + 1)
+        } else if !immediate {
+            announce("queued")
+        }
+    }
+
     private func perform(_ command: RoomCommand) {
         guard broadcasting, let player = controller else { return }
+        // A newer transport choice supersedes a pending play-now search.
+        if pendingPlayNow && command.action != .add && command.action != .playNext {
+            pendingPlayNow = false
+            lookup?.cancel()
+            lookup = nil
+        }
         switch command.action {
         case .play:
             if !player.isPlaying && !player.isBuffering { player.togglePlayPause() }
@@ -385,20 +427,26 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         case .previous: player.previous()
         case .seek:
             if let target = command.seconds, player.duration > 0 { player.seek(to: min(player.duration, target)) }
-        case .add, .playNext:
+        case .jump:
+            guard let offset = command.selectedOffset(in: snapshot(player).songs) else { return }
+            player.playQueueItem(at: player.playingIndex + offset)
+        case .add, .playNext, .playNow:
             guard let item = command.song else { return }
-            let next = command.action == .playNext
+            let next = command.action != .add
+            let immediate = command.action == .playNow
             if item.kind == .youtube {
-                enqueue(.youtube(videoId: item.id, title: item.title, artist: item.artist,
-                                 thumbnailUrl: "https://i.ytimg.com/vi/\(item.id)/hqdefault.jpg"), next: next)
-                announce("queued")
+                insert(item.displayEntry, next: next, immediate: immediate)
             } else if item.kind == .addon {
                 guard lookup == nil else { announce("busy"); return }
                 // Resolve against the playing device's own enabled addons.
+                pendingPlayNow = immediate
+                let generation = player.playGeneration
                 lookup = Task { [weak self] in
                     let rows = try? await SourceSearch.shared.addons(item.title + " " + item.artist)
                     guard !Task.isCancelled, let self, self.broadcasting else { return }
                     self.lookup = nil
+                    self.pendingPlayNow = false
+                    guard !immediate || self.controller?.playGeneration == generation else { return }
                     guard let hit = rows?.first(where: {
                         $0.isTrack && $0.title.localizedCaseInsensitiveCompare(item.title) == .orderedSame &&
                         $0.resolvedArtist.localizedCaseInsensitiveCompare(item.artist) == .orderedSame
@@ -406,8 +454,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
                         self.announce("missing")
                         return
                     }
-                    self.enqueue(hit.asEntry(), next: next)
-                    self.announce("queued")
+                    self.insert(hit.asEntry(), next: next, immediate: immediate)
                 }
             }
         }

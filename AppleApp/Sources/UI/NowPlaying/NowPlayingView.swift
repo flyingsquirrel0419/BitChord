@@ -47,6 +47,7 @@ struct NowPlayingView: View {
     /// artwork, credits and controls; the lyrics pane is untouched.
     @AppStorage("player_lyric_line") var showsLyricLine = true
     @AppStorage("hide_status_bar_in_player") private var hideStatusBarInPlayer = false
+    @State var showRoomSettings = false
     @State var showPipeline = false
     @State var showLyricsOffset = false
     @State var showLyricsSources = false
@@ -73,6 +74,31 @@ struct NowPlayingView: View {
         }
         #if os(iOS)
         .statusBarHidden(hideStatusBarInPlayer)
+        .overlay(alignment: .top) {
+            let notice = DirectListening.shared.notice
+            if !notice.isEmpty {
+                Text(notice).font(.subheadline.weight(.medium))
+                    .multilineTextAlignment(.center)
+                    .padding(.vertical, 10).padding(.horizontal, 16)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(.horizontal, 24).padding(.top, 48)
+                    .allowsHitTesting(false)
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .sheet(isPresented: $showRoomSettings) {
+            NavigationStack {
+                ListenTogetherView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showRoomSettings = false }
+                        }
+                    }
+            }
+        }
+        .onChange(of: controller.followsRoom, initial: true) { _, following in
+            if following && pane == .lyrics { pane = .main }
+        }
         #endif
         .sheet(isPresented: $showPipeline) {
             AudioPipelineSheet()
@@ -113,7 +139,7 @@ struct NowPlayingView: View {
         }
         .onChange(of: appModel.lyricsRevealRequested) { _, requested in
             if requested {
-                withAnimation(.easeInOut(duration: 0.2)) { pane = .lyrics }
+                if !controller.followsRoom { withAnimation(.easeInOut(duration: 0.2)) { pane = .lyrics } }
                 appModel.lyricsRevealRequested = false
             }
         }
@@ -151,7 +177,7 @@ struct NowPlayingView: View {
     /// sleeve, as on Mac and iPad: the cover continued under the hero fought
     /// the video for contrast.
     var videoShowing: Bool {
-        showMusicVideos && VideoPlayback.shared.showsVideo
+        !controller.followsRoom && showMusicVideos && VideoPlayback.shared.showsVideo
     }
 
     /// A regular-width window: an iPad, or a Max phone on its side. The player
@@ -217,6 +243,12 @@ struct NowPlayingView: View {
     /// while a lossless lookup is still racing. Nil when hidden or unknown.
     var songStatusLine: String? {
         guard !hideSongStatus else { return nil }
+        #if os(iOS)
+        if controller.followsRoom {
+            let room = DirectListening.shared
+            return room.canControl ? "Music room · Live" : "Music room · Locked"
+        }
+        #endif
         var parts: [String] = []
         // Put the verified format first so long provider names cannot truncate it.
         let dolby = controller.dolbyRenderer?.info.flatMap { DolbySourceFormat(rawValue: $0.codec) }
@@ -237,6 +269,11 @@ struct NowPlayingView: View {
     /// The compact source caption that sits over upstream's full-bleed cover.
     /// Nerd statistics stay in the deck; they are not the origin of playback.
     var playbackOriginCaption: String? {
+        #if os(iOS)
+        if !hideSongStatus && DirectListening.shared.ready {
+            return DirectListening.shared.broadcasting ? "Sharing your player" : "Listening together"
+        }
+        #endif
         guard !hideSongStatus, let current = controller.current else { return nil }
         if controller.resolvedOrigin[current.id] == .substitute,
            let source = controller.playbackSourceName {

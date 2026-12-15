@@ -29,7 +29,7 @@ extension PlaybackController {
         #if os(iOS)
         let room = DirectListening.shared
         if room.following && intentSuppression == 0 {
-            room.command(room.playing ? .pause : .play)
+            room.command(room.playing || room.buffering ? .pause : .play)
             return
         }
         #endif

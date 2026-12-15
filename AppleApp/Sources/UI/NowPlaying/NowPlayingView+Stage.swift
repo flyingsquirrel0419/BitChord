@@ -150,13 +150,13 @@ extension NowPlayingView {
                 pane = .main
             } label: {
                 SleeveArt(
-                    entry: controller.current,
-                    canvasURL: controller.canvasURL,
-                    fallbackURL: controller.canvasFallbackURL,
-                    isPlaying: controller.isPlaying,
+                    entry: controller.playerTrack,
+                    canvasURL: controller.followsRoom ? nil : controller.canvasURL,
+                    fallbackURL: controller.followsRoom ? nil : controller.canvasFallbackURL,
+                    isPlaying: controller.playerPlaying,
                     side: side
                 )
-                .id(controller.current?.id)
+                .id(controller.playerTrack?.id)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back to player")
@@ -164,13 +164,13 @@ extension NowPlayingView {
             .padding(.bottom, 4)
         } else if hero {
             HeroArtwork(
-                entry: controller.current,
-                canvasURL: controller.canvasURL,
-                fallbackURL: controller.canvasFallbackURL,
-                isPlaying: controller.isPlaying,
+                entry: controller.playerTrack,
+                canvasURL: controller.followsRoom ? nil : controller.canvasURL,
+                fallbackURL: controller.followsRoom ? nil : controller.canvasFallbackURL,
+                isPlaying: controller.playerPlaying,
                 canvasActive: !VideoPlayback.shared.showsVideo
             )
-            .id(controller.current?.id)
+            .id(controller.playerTrack?.id)
             // Hero size is the actual viewport width, independent of the
             // remaining height above the controls.
             .frame(width: side, height: side)
@@ -185,22 +185,22 @@ extension NowPlayingView {
                 }
             }
             #endif
-            .accessibilityLabel(controller.current?.title ?? "Nothing playing")
+            .accessibilityLabel(controller.playerTrack?.title ?? "Nothing playing")
         } else {
             VideoSurface(cornerRadius: 12, announcesLoading: true, presentation: .card) {
                 SleeveArt(
-                    entry: controller.current,
-                    canvasURL: controller.canvasURL,
-                    fallbackURL: controller.canvasFallbackURL,
-                    isPlaying: controller.isPlaying,
+                    entry: controller.playerTrack,
+                    canvasURL: controller.followsRoom ? nil : controller.canvasURL,
+                    fallbackURL: controller.followsRoom ? nil : controller.canvasFallbackURL,
+                    isPlaying: controller.playerPlaying,
                     canvasActive: !VideoPlayback.shared.showsVideo,
                     side: side
                 )
             }
-            .id(controller.current?.id)
+            .id(controller.playerTrack?.id)
             .padding(.top, 12)
             .padding(.bottom, 20)
-            .accessibilityLabel(controller.current?.title ?? "Nothing playing")
+            .accessibilityLabel(controller.playerTrack?.title ?? "Nothing playing")
         }
     }
 

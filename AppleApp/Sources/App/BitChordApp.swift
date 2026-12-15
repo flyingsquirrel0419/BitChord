@@ -248,6 +248,10 @@ struct BitChordApp: App {
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
                 #if os(iOS)
+                .onChange(of: DirectListening.shared.notice) { _, notice in
+                    guard !notice.isEmpty, !appModel.nowPlayingPresented else { return }
+                    toast.show(notice, kind: .info)
+                }
                 .onChange(of: DirectListening.shared.failure) { _, issue in
                     guard let issue, !appModel.listenTogetherPresented else { return }
                     toast.show("Listen together · " + issue.title, kind: .failure)

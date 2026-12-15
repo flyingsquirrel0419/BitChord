@@ -84,7 +84,7 @@ extension NowPlayingView {
     var currentLyricStrip: some View {
         // Settings › Lyrics on Player. Hidden, nothing holds its place, so the
         // controls close up under the credits.
-        if showsLyricLine { lyricStripButton }
+        if showsLyricLine && !controller.followsRoom { lyricStripButton }
     }
 
     private var lyricStripButton: some View {

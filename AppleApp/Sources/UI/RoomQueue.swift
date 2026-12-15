@@ -18,84 +18,74 @@ private extension DirectSong.Kind {
     }
 }
 
-struct RoomSongLine: View {
-    let song: DirectSong
+struct RoomQueue: View {
+    let room: DirectListening
+
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: song.kind.symbol)
-                .foregroundStyle(.indigo)
-                .frame(width: 38, height: 38)
-                .background(.indigo.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityLabel(song.kind.label)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(song.title).font(.body.weight(.medium)).lineLimit(1)
-                Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Room queue").font(.title2.bold())
+                Spacer()
+                if !room.canControl { Image(systemName: "lock.fill").accessibilityLabel("Locked") }
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    if room.songs.isEmpty {
+                        Text("Waiting for music…").foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(room.songs.enumerated()), id: \.offset) { index, song in
+                        if index < 2 {
+                            Text(index == 0 ? "Now playing" : "Up next")
+                                .font(.headline).foregroundStyle(.white.opacity(0.7))
+                        }
+                        Button { room.jump(to: index, song: song) } label: {
+                            HStack(spacing: 12) {
+                                if song.kind == .youtube {
+                                    ArtworkView(entry: song.displayEntry, side: 44)
+                                        .frame(width: 44, height: 44)
+                                        .clipShape(.rect(cornerRadius: 8))
+                                } else {
+                                    Image(systemName: song.kind.symbol)
+                                        .accessibilityLabel(song.kind.label)
+                                        .frame(width: 44, height: 44)
+                                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                                }
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(song.title).font(.body.weight(.medium)).lineLimit(1)
+                                    Text(song.artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if index == 0 {
+                                    Image(systemName: room.playing ? "waveform" : "pause.fill").foregroundStyle(.mint)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(index == 0 || !room.canControl || !room.supportsSelection)
+                    }
+                }
             }
         }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 24)
     }
 }
 
-struct RoomDeck: View {
+struct AddRoomMusic: View {
     let room: DirectListening
-    @State private var drag: Double?
+    @State private var adding = false
+
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Label(room.broadcasting ? "Your player" : "Live audio", systemImage: "waveform")
-                    .font(.caption.bold()).foregroundStyle(.mint)
-                Spacer()
-                if let track = room.songs.first {
-                    Label(track.kind.label, systemImage: track.kind.symbol)
-                        .font(.caption.weight(.medium))
-                }
-            }
-            VStack(spacing: 4) {
-                Text(room.songs.first?.title ?? "Choose a song")
-                    .font(.title2.bold()).lineLimit(2).multilineTextAlignment(.center)
-                Text(room.songs.first?.artist ?? "Start playing in BitChord")
-                    .font(.subheadline).foregroundStyle(.white.opacity(0.8)).lineLimit(1)
-            }
-            if room.duration > 0 {
-                VStack(spacing: 0) {
-                    Slider(value: Binding(get: { min(room.duration, drag ?? room.position) }, set: { drag = $0 }),
-                           in: 0...max(1, room.duration), onEditingChanged: { editing in
-                        if !editing, let seconds = drag {
-                            room.command(.seek, seconds: seconds)
-                            drag = nil
-                        }
-                    })
-                    .disabled(!room.canControl)
-                    .accessibilityLabel("Room position")
-                    .tint(.mint)
-                    HStack {
-                        Text(QueueEntry.formatDuration(drag ?? room.position))
-                        Spacer()
-                        Text(QueueEntry.formatDuration(room.duration))
-                    }.font(.caption.monospacedDigit())
-                }
-            }
-            HStack(spacing: 22) {
-                Button { room.command(.previous) } label: {
-                    Image(systemName: "backward.fill").frame(width: 44, height: 44)
-                }.accessibilityLabel("Previous")
-                Button { room.command(room.playing ? .pause : .play) } label: {
-                    Image(systemName: room.playing ? "pause.fill" : "play.fill")
-                        .foregroundStyle(.black).frame(width: 56, height: 56)
-                        .background(.white, in: Circle())
-                }.accessibilityLabel(room.playing ? "Pause" : "Play")
-                Button { room.command(.next) } label: {
-                    Image(systemName: "forward.fill").frame(width: 44, height: 44)
-                }.accessibilityLabel("Next")
-            }
-            .buttonStyle(.plain).font(.title2)
-            .disabled(!room.canControl)
-            if !room.canControl { Label("Host controls playback", systemImage: "lock.fill").font(.caption) }
+        Button { adding = true } label: {
+            Image(systemName: "plus.circle.fill")
+                .font(.title2).frame(width: 44, height: 44)
+                .foregroundStyle(.mint)
         }
-        .padding(20).foregroundStyle(.white)
-        .background(LinearGradient(colors: [Color(red:0.16, green:0.12, blue:0.38),
-                                              Color(red:0.04, green:0.22, blue:0.26)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing))
-        .onChange(of: room.songs.first) { drag = nil }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add music to room")
+        .disabled(!room.canControl)
+        .sheet(isPresented: $adding) { RoomPicker(room: room) }
     }
 }
 

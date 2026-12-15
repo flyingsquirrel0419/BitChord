@@ -19,7 +19,7 @@ extension NowPlayingView {
         // title bold and white, the artist medium at 55% white, each crawling
         // when it overflows (the artist a beat behind a crawling title), and
         // the star and the menu beside them as two 34pt glyph discs.
-        let current = controller.current
+        let current = controller.playerTrack
         let scrolls = pane == .main
         let artistColor = Color.white.opacity(0.55)
         return HStack(alignment: .center, spacing: 0) {
@@ -54,7 +54,13 @@ extension NowPlayingView {
             .transition(.opacity)
             .animation(.easeInOut(duration: 0.3), value: current?.id)
             Spacer(minLength: 10)
-            if auth.signedIn, current?.videoId != nil {
+            #if os(iOS)
+            if !party.inParty && !controller.followsRoom {
+                roomButton
+                if DirectListening.shared.ready { AddRoomMusic(room: .shared) }
+            }
+            #endif
+            if !controller.followsRoom, auth.signedIn, current?.videoId != nil {
                 GlassCircleButton(
                     system: controller.isLiked ? "heart.fill" : "heart",
                     selected: controller.isLiked,
@@ -66,10 +72,32 @@ extension NowPlayingView {
                 .help(controller.isLiked ? "Remove from Liked Music" : "Like")
                 .padding(.trailing, 8)
             }
-            moreMenu
+            if !controller.followsRoom { moreMenu }
         }
         .padding(.horizontal, 24)
     }
+
+    #if os(iOS)
+    private var roomButton: some View {
+        let room = DirectListening.shared
+        return Button { showRoomSettings = true } label: {
+            Image(systemName: room.locked ? "lock.fill" : "person.2.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(room.active ? Color.black : Color.white)
+                .frame(width: 34, height: 34)
+                .background(room.active ? Color.mint : Color.white.opacity(0.18), in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if room.offerID != nil {
+                        Circle().fill(.orange).frame(width: 10, height: 10)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(room.offerID == nil ? "Listen together" : "Review sharing request")
+    }
+    #endif
 
     /// Below-volume pill, pane-reactive on every layout that carries one:
     /// the queue-modes pill (shuffle · repeat · AutoPlay · AutoMix) in the
@@ -80,7 +108,17 @@ extension NowPlayingView {
     /// iPad landscape or macOS.
     var actionRowPill: some View {
         Group {
-            if pane == .queue {
+            if controller.followsRoom {
+                #if os(iOS)
+                HStack(spacing: 4) {
+                    AirPlayRouteButton().frame(width: 44, height: 44)
+                    roomButton
+                    AddRoomMusic(room: .shared)
+                }
+                .padding(.horizontal, 6)
+                .background(.white.opacity(0.12), in: Capsule())
+                #endif
+            } else if pane == .queue {
                 queueModesPill
             } else {
                 outputPartyPill
@@ -106,6 +144,7 @@ extension NowPlayingView {
                         Haptics.play(.expand)
                         pane = pane == .lyrics ? .main : .lyrics
                     }
+                    .disabled(controller.followsRoom)
                     Spacer(minLength: 0)
                     // The queue pane swaps the output/party pill for the
                     // queue-modes pill (shuffle · repeat · AutoPlay · AutoMix).
@@ -272,7 +311,11 @@ extension NowPlayingView {
             if party.inParty {
                 appModel.partyMembersPresented = true
             } else {
+                #if os(iOS)
+                showRoomSettings = true
+                #else
                 appModel.listenTogetherPresented = true
+                #endif
             }
         } label: {
             Image(systemName: "person.fill")
@@ -362,6 +405,12 @@ extension NowPlayingView {
         // built-in speaker. Read it per render — the player re-renders on every
         // position tick, so a route change lands without any observer.
         #if os(iOS)
+        if DirectListening.shared.ready {
+            let room = DirectListening.shared
+            if room.offerID != nil { return "Sharing request · Open Listen together" }
+            if room.hosting { return "Music room · \(room.listeners + 1) listening" }
+            return room.message
+        }
         let port = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? ""
         let routeName = port.trimmingCharacters(in: .whitespacesAndNewlines)
         #else

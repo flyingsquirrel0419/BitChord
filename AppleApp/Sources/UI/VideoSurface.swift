@@ -636,6 +636,14 @@ struct VideoSurface<Fallback: View>: View {
     }
 
     var body: some View {
+        if controller.followsRoom {
+            fallback()
+        } else {
+            localVideo
+        }
+    }
+
+    private var localVideo: some View {
         ZStack {
             fallback()
                 // A reshaped card leaves the square around the picture empty:

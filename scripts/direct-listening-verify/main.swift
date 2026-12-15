@@ -30,3 +30,21 @@ precondition(DirectFailure(code: "socket-error", connected: false) == .signaling
 precondition(DirectFailure(code: room.link, connected: false).rawValue == "network")
 precondition(DirectFailure(code: "timeout", connected: true) == .timeout)
 print("Direct failure mapping checks passed")
+
+let jump = RoomCommand(action: .jump, song: local, offset: 1)
+precondition(jump.selectedOffset(in: [track, local]) == 1)
+precondition(jump.selectedOffset(in: [track, track]) == nil)
+precondition(jump.selectedOffset(in: [track]) == nil)
+for index in [-1, 0, 8, Int.max] {
+    precondition(!RoomCommand(action: .jump, song: track, offset: index).valid)
+}
+precondition(RoomCommand(action: .playNow, song: track).valid)
+precondition(!RoomCommand(action: .playNow, song: local).valid)
+let legacy = Data(#"{"songs":[],"playing":false,"position":0,"duration":0}"#.utf8)
+let decoded = try JSONDecoder().decode(DirectFrame.self, from: legacy)
+precondition(decoded.valid && decoded.supportsSelection == nil)
+let current = DirectFrame(songs: [track, local], playing: false, position: 10, duration: 100,
+                          buffering: true, hasPrevious: false, hasNext: true, supportsSelection: true)
+let updated = try JSONDecoder().decode(DirectFrame.self, from: JSONEncoder().encode(current))
+precondition(updated.valid && updated.buffering == true && updated.hasNext == true && updated.hasPrevious == false)
+print("Room queue selection and legacy snapshot checks passed")

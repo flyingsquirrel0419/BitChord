@@ -4,6 +4,8 @@ Use build 65 or later on all devices. In **Listen together**, choose **Host a di
 
 The room streams live Opus stereo audio from one BitChord native player. Try YouTube, a local track or an add-on. Separate playback paths such as the Apple Dolby player are outside the capture path. Audio may lag the player by several hundred milliseconds. Only share music you have permission to share.
 
+On build 66, tap the people button in Now Playing to manage the room. Use the regular mini player or full player to pause, resume and skip. Scrub in Now Playing. Tap + to add a song and open Up Next to see the current song and up to seven upcoming songs. The sharing device must also run build 66 to support direct selection from the queue or search. A listener’s local lyrics and video are hidden while following.
+
 Listeners can control playback, seek and add songs. The sharing device resolves add-on requests with its enabled sources using the title and artist. To play music stored only on your phone, choose **Share my player** and wait for the host to approve. Each player keeps its own queue. The host can take playback back or disable listener control.
 
 ## Connectivity and privacy

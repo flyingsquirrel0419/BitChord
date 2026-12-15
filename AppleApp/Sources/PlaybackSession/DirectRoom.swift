@@ -50,6 +50,11 @@ struct DirectFrame: Codable {
     let playing: Bool
     let position: Double
     var duration: Double = 0
+    // Optional for compatibility with build 65.
+    var buffering: Bool? = nil
+    var hasPrevious: Bool? = nil
+    var hasNext: Bool? = nil
+    var supportsSelection: Bool? = nil
 
     var valid: Bool {
         songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
@@ -58,15 +63,25 @@ struct DirectFrame: Codable {
 }
 
 struct RoomCommand: Codable {
-    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext }
+    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext, playNow, jump }
     let action: Action
     var seconds: Double? = nil
     var song: DirectSong? = nil
+    var offset: Int? = nil
+
+    func selectedOffset(in songs: [DirectSong]) -> Int? {
+        guard action == .jump, valid, let offset, songs.indices.contains(offset),
+              songs[offset] == song else { return nil }
+        return offset
+    }
 
     var valid: Bool {
         switch action {
         case .seek: return seconds.map { (0...604800).contains($0) } == true
-        case .add, .playNext:
+        case .jump:
+            guard let offset, let song else { return false }
+            return (1...7).contains(offset) && song.valid
+        case .add, .playNext, .playNow:
             guard let song else { return false }
             return song.valid && song.kind != .library
         default: return song == nil && seconds == nil
