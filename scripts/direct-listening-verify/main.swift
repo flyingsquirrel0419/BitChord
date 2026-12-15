@@ -61,3 +61,18 @@ precondition(afterSeek.position(at: anchor + 1.25, seconds: 2, duration: 0, runn
 precondition(!DirectFrame(songs: [track], playing: true, position: 10, rate: .nan).valid)
 precondition(!DirectFrame(songs: [track], playing: true, position: 10, rate: 3).valid)
 print("Room lyric clock checks passed")
+
+precondition(!room.isPublic)
+let openRoom = DirectInvite(isPublic: true)
+precondition(DirectInvite(openRoom.link) == openRoom && openRoom.isPublic)
+func listing(_ invite: DirectInvite, count: Int, limit: Int) -> PublicRoom {
+    PublicRoom(id: invite.room, name: "같이 듣기", link: invite.link, count: count, limit: limit)
+}
+precondition(listing(openRoom, count: 99, limit: 99).valid)
+precondition(!listing(room, count: 1, limit: 99).valid)
+precondition(!listing(openRoom, count: 1, limit: 100).valid)
+precondition(!listing(openRoom, count: 3, limit: 2).valid)
+precondition(!PublicRoom(id: room.room, name: "Test", link: openRoom.link, count: 1, limit: 2).valid)
+precondition(!PublicRoom.validName(" \n"))
+precondition(DirectFailure(code: "full", connected: false) == .full)
+print("Party discovery and capacity checks passed")

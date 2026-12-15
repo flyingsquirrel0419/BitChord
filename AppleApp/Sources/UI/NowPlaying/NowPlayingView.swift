@@ -243,7 +243,7 @@ struct NowPlayingView: View {
         #if os(iOS)
         if controller.followsRoom {
             let room = DirectListening.shared
-            return room.canControl ? "Music room · Live" : "Music room · Locked"
+            return room.canControl ? "Party · Live" : "Party · Locked"
         }
         #endif
         var parts: [String] = []

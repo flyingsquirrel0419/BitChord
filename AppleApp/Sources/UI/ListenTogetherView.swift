@@ -6,7 +6,7 @@ import UIKit
 import AppKit
 #endif
 
-/// Listen together: one party, one code, up to ten devices.
+/// Listen together: direct parties and custom server support.
 ///
 /// # The shape, and where it comes from
 ///
@@ -50,6 +50,7 @@ struct ListenTogetherView: View {
     @State private var joiningServer: String?
     /// Set by a link, so the code cell is pre-filled rather than the sheet opening blank.
     @State private var codeFromLink: String?
+    @State private var customServer = false
     @State private var serverEditorPresented = false
     /// Sign-in, presented here rather than through the root's sheet: this
     /// screen is usually already a sheet, and SwiftUI will not raise a second
@@ -78,18 +79,32 @@ struct ListenTogetherView: View {
                     activitySection(entries)
                 }
             } else {
-                if !auth.signedIn {
-                    // Upstream shows a sign-in group instead of party controls
-                    // when signed out (ListenTogetherScreen.kt:487): hosting is
-                    // an account act — the party rides the host's YouTube
-                    // identity, and a member's presence has to be attributable.
-                    signInSection
-                }
                 #if os(iOS)
-                DirectListeningSection()
-                    .disabled(party.busy)
-                if !DirectListening.shared.active { landingSection }
+                DirectListeningSection { input in
+                    if input.hasPrefix("bitchord://direct/") { return false }
+                    if input.range(of: "^[A-Za-z0-9]{6}$", options: .regularExpression) != nil {
+                        customServer = true
+                        arrive(code: input.uppercased())
+                    } else if JamInviteLink.shared.parseInvite(value: input) != nil {
+                        customServer = true
+                        arrive(withInvite: input)
+                    } else { return false }
+                    return true
+                }.disabled(party.busy)
+                if !DirectListening.shared.active {
+                    Section {
+                        DisclosureGroup("Advanced · Custom server", isExpanded: $customServer) {
+                            Text("Use a server for existing party codes. Its membership limits may vary.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                    }
+                    if customServer {
+                        if !auth.signedIn { signInSection }
+                        landingSection
+                    }
+                }
                 #else
+                if !auth.signedIn { signInSection }
                 landingSection
                 #endif
             }
@@ -105,7 +120,7 @@ struct ListenTogetherView: View {
                 }
             }
             #if os(iOS)
-            if !DirectListening.shared.active { serverSection }
+            if party.inParty || (customServer && !DirectListening.shared.active) { serverSection }
             #else
             serverSection
             #endif
@@ -468,7 +483,7 @@ struct ListenTogetherView: View {
                 .multilineTextAlignment(.center)
             StepperStep(
                 symbol: "plus",
-                enabled: party.state.maxMembers < 10,
+                enabled: party.state.maxMembers < 99,
                 action: { party.setMaxMembers(party.state.maxMembers + 1) }
             )
         }
@@ -1054,7 +1069,7 @@ enum PartyCopy {
 
     static let createSubtitle = "Pick how you’ll show up"
     static let createNicknamePlaceholder = "Nickname for this party"
-    static let createSizeSubtitle = "Choose 2–10 listeners"
+    static let createSizeSubtitle = "Choose 2–99 people"
     static let joinCodeHint = "Six letters or digits"
     static let joinPreviewFooter = "People in the party will see your name and profile picture."
     static let inviteFooter = "Anyone with BitChord can open this link. The party server travels with it, so they do not need to have set one up."

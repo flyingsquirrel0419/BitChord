@@ -7,6 +7,7 @@ const pack = bytes => btoa(String.fromCharCode(...bytes));
 const unpack = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 let peer, key, host, outgoing, health;
 const listeners = new Set();
+let capacity=99, isPublic=false;
 let source = null, locked = false, permission;
 const random = () => pack(crypto.getRandomValues(new Uint8Array(16)));
 async function seal(value, direction) {
@@ -26,6 +27,7 @@ function fail(reason) {
     const old = peer;
     peer = null;
     clearInterval(health);
+    stopListing?.();
     old.destroy();
     notify({event:"failed", reason});
 }
@@ -126,14 +128,24 @@ function receive(c,type,value) {
             if (value && (!permission || permission !== value)) { returnSource(); return; }
             permission = null;
             notify({event:"source",local:!!value});
-        } else if (type === "locked" || type === "control" || type === "state" || type === "audio" || type === "notice") {
+        } else if (type === "count" || type === "locked" || type === "control" || type === "state" || type === "audio" || type === "notice") {
             notify({event:type,value});
         }
     }
 }
+function occupancy() {
+    return 1+[...listeners].filter(c=>c.verified).length;
+}
+function updateCount() {
+    broadcast("count",{count:occupancy(),limit:capacity});
+    if (source) send(source,"count",{count:occupancy(),limit:capacity});
+}
 function wireRoom(c) {
     if (host) {
-        if (listeners.size >= 9) { c.close(); return; }
+        if (listeners.size >= capacity-1) {
+            c.on("open",()=>{ c.send("full"); setTimeout(()=>c.close(),500); });
+            return;
+        }
         listeners.add(c);
     } else outgoing = c;
     const slot=random();
@@ -150,7 +162,7 @@ function wireRoom(c) {
         clearInterval(watchdog);
         listeners.delete(c);
         if (source === c) switchSource("");
-        if (host && c.verified) notify({event:"left",id:slot});
+        if (host && c.verified) { notify({event:"left",id:slot}); updateCount(); }
         c.close();
         if (!host) fail(reason);
     }
@@ -166,6 +178,7 @@ function wireRoom(c) {
         if (++waiting > 80) return drop("invalid");
         rx=rx.then(async () => {
             if (closed) return;
+            if (!host && !c.session && wire==="full") return drop("full");
             if (!c.session) {
                 if (host) {
                     const guest=await openPacket(wire,"hello");
@@ -189,16 +202,24 @@ function wireRoom(c) {
                 c.verified=true;
                 notify({event:"joined"});
                 send(c,"locked",locked);
+                updateCount();
             } else if (type!=="ping") receive(c,type,value);
         }).catch(()=>drop("invalid")).finally(()=>waiting--);
     });
 }
-async function start(room, secret, hosting) {
+async function start(room, secret, hosting, limit=99, name="", link="") {
+    capacity=Number.isInteger(limit)?Math.min(99,Math.max(2,limit)):99;
+    isPublic=room.startsWith("open-");
+    locked=isPublic;
     host = hosting;
     key = await crypto.subtle.importKey("raw",unpack(secret),"AES-GCM",false,["encrypt","decrypt"]);
-    const options = {secure:true, config:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]}};
+    const options=peerOptions();
     peer = new Peer(host ? room : "bc-"+crypto.randomUUID(),options);
-    peer.on("error", error => fail(error.type));
+    peer.on("error", error => {
+        // A failed outbound directory connection must never end a live room.
+        if (host && isPublic && ["peer-unavailable","webrtc"].includes(error.type)) return;
+        fail(error.type);
+    });
     peer.on("close", () => fail("socket-closed"));
     peer.on("disconnected",() => {
         if (!host && outgoing?.open) return;
@@ -206,7 +227,10 @@ async function start(room, secret, hosting) {
     });
     peer.on("connection",c => host ? wireRoom(c) : c.close());
     peer.on("open",() => {
-        if (host) notify({event:"ready"});
+        if (host) {
+            notify({event:"ready"});
+            if (isPublic && !stopListing) advertiseRoom(peer,()=>({name,link,limit:capacity,count:occupancy()}));
+        }
         else if (!outgoing) {
             notify({event:"connecting"});
             wireRoom(peer.connect(room,{serialization:"json",reliable:true}));

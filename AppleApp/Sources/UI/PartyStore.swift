@@ -335,7 +335,7 @@ final class PartyStore {
     func next() { PartyCoordinator.shared.next() }
     func previous() { PartyCoordinator.shared.previous() }
     func seek(toMs ms: Int64) { PartyCoordinator.shared.seek(positionMs: ms) }
-    func setMaxMembers(_ count: Int32) { PartyCoordinator.shared.setMaxMembers(count: count) }
+    func setMaxMembers(_ count: Int32) { PartyCoordinator.shared.setMaxMembers(count: min(99, max(2, count))) }
     func setHostOnlyControl(_ on: Bool) { PartyCoordinator.shared.setHostOnlyControl(enabled: on) }
     func kick(_ memberId: String) { PartyCoordinator.shared.kick(memberId: memberId) }
     func addToPartyQueue(_ entry: QueueEntry) { PartyCoordinator.shared.queueAdd(tracks: [entry.asPartyTrack()], playNext: false) }

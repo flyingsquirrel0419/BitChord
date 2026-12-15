@@ -46,7 +46,12 @@ extension SettingsView {
     var listenTogetherSubtitle: String {
         let party = PartyStore.shared
         if party.inParty { return "In a party · \(party.code)" }
+        #if os(iOS)
+        if DirectListening.shared.active { return DirectListening.shared.isPublic ? "Public party" : "Private party" }
+        return "Start a party or browse public parties"
+        #else
         return "Share a code and play the same music, in time"
+        #endif
     }
 
     /// How many are listening, when it is more than one person.
@@ -55,6 +60,10 @@ extension SettingsView {
     /// they already know — so the badge appears only once somebody else is there.
     var partyBadge: String? {
         let party = PartyStore.shared
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.active && room.listeners > 0 { return String(room.listeners + 1) }
+        #endif
         let count = party.state.members.count
         return party.inParty && count > 1 ? "\(count)" : nil
     }

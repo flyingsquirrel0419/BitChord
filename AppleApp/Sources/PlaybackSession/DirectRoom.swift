@@ -4,8 +4,10 @@ struct DirectInvite: Equatable {
     let room: String
     let secret: String
 
-    init() {
-        room = "jam-" + UUID().uuidString.lowercased()
+    var isPublic: Bool { room.hasPrefix("open-") }
+
+    init(isPublic: Bool = false) {
+        room = (isPublic ? "open-" : "jam-") + UUID().uuidString.lowercased()
         secret = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
     }
 
@@ -17,15 +19,32 @@ struct DirectInvite: Equatable {
 
     init?(_ input: String) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let prefix = "bitchord://direct/jam-"
+        let kind = text.hasPrefix("bitchord://direct/open-") ? "open-" : "jam-"
+        let prefix = "bitchord://direct/" + kind
         guard text.hasPrefix(prefix), text.utf8.count == prefix.utf8.count + 80 else { return nil }
         let parts = text.dropFirst(prefix.count).split(separator: "#")
         guard parts.count == 2, parts[0].count == 36, UUID(uuidString: String(parts[0])) != nil else { return nil }
-        room = "jam-" + parts[0]
+        room = kind + parts[0]
         secret = parts[1].replacingOccurrences(of: "_", with: "/")
             .replacingOccurrences(of: "-", with: "+") + "="
         guard let data = Data(base64Encoded: secret), data.count == 32,
               data.base64EncodedString() == secret, link == text else { return nil }
+    }
+}
+
+struct PublicRoom: Decodable, Identifiable {
+    let id, name, link: String
+    let count, limit: Int
+
+    static func validName(_ name: String) -> Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        name.utf16.count <= 80 && name.count <= 40 &&
+        name.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
+    }
+
+    var valid: Bool {
+        guard let invite = DirectInvite(link), invite.isPublic, invite.room == id else { return false }
+        return Self.validName(name) && (2...99).contains(limit) && (1...limit).contains(count)
     }
 }
 
@@ -92,10 +111,11 @@ struct RoomCommand: Codable {
 
 /// Only fixed codes cross into diagnostics. Peer errors can contain invite data.
 enum DirectFailure: String {
-    case audio, invite, startup, signaling, missing, network, refused, lost, timeout, invalid, interrupted
+    case full, audio, invite, startup, signaling, missing, network, refused, lost, timeout, invalid, interrupted
 
     init(code: String?, connected: Bool) {
         switch code {
+        case "full": self = .full
         case "peer-unavailable": self = .missing
         case "network", "server-error", "socket-error", "socket-closed", "unavailable-id": self = .signaling
         case "browser-incompatible", "startup": self = .startup
@@ -108,6 +128,7 @@ enum DirectFailure: String {
 
     var title: String {
         switch self {
+        case .full: return "Party full"
         case .audio: return "Room audio stopped"
         case .invite: return "Incomplete invite"
         case .startup: return "Direct listening couldn’t start"
@@ -124,6 +145,7 @@ enum DirectFailure: String {
 
     var hint: String {
         switch self {
+        case .full: return "Try again when someone leaves or choose another party."
         case .audio: return "Check your audio output and rejoin the room."
         case .invite: return "Copy the whole link from the host, including everything after #."
         case .startup: return "Reopen BitChord and try again. If this continues, send the app diagnostic report."

@@ -304,6 +304,14 @@ extension NowPlayingView {
             .background(.white.opacity(controller.repeatMode != .off || controller.autoplayEnabled ? 0.14 : 0))
     }
 
+    private var listeningTogether: Bool {
+        #if os(iOS)
+        party.inParty || DirectListening.shared.active
+        #else
+        party.inParty
+        #endif
+    }
+
     private func partyButton(width: CGFloat) -> some View {
         Button {
             Haptics.play(.tap)
@@ -319,14 +327,14 @@ extension NowPlayingView {
         } label: {
             Image(systemName: "person.fill")
                 .scaledFont(size: 22, weight: .regular)
-                .foregroundStyle(.white.opacity(party.inParty ? 1 : 0.75))
+                .foregroundStyle(.white.opacity(listeningTogether ? 1 : 0.75))
                 .frame(width: width, height: 44)
-                .background(.white.opacity(party.inParty ? 0.14 : 0))
+                .background(.white.opacity(listeningTogether ? 0.14 : 0))
                 .contentShape(Rectangle())
-                .holdToName(party.inParty ? "People listening" : "Listen Together")
+                .holdToName(listeningTogether ? "People listening" : "Listen Together")
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(party.inParty ? "People listening" : "Listen Together")
+        .accessibilityLabel(listeningTogether ? "People listening" : "Listen Together")
     }
 
     private var outputPartyButtonWidth: CGFloat {
@@ -407,7 +415,7 @@ extension NowPlayingView {
         if DirectListening.shared.ready {
             let room = DirectListening.shared
             if room.offerID != nil { return "Sharing request · Open Listen together" }
-            if room.hosting { return "Music room · \(room.listeners + 1) listening" }
+            if room.hosting { return "Party · \(room.listeners + 1) listening" }
             return room.message
         }
         let port = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? ""

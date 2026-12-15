@@ -70,7 +70,7 @@ struct CreatePartySheet: View {
                             .font(.title3.monospacedDigit())
                             .frame(minWidth: 32)
                             .multilineTextAlignment(.center)
-                        StepperStep(symbol: "plus", enabled: maxMembers < 10) {
+                        StepperStep(symbol: "plus", enabled: maxMembers < 99) {
                             maxMembers += 1
                         }
                     }

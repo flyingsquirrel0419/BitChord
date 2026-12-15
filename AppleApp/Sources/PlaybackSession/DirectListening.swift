@@ -11,6 +11,10 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var active = false
     private(set) var ready = false
     private(set) var listeners = 0
+    private(set) var isPublic = false
+    private(set) var publicName = ""
+    private(set) var listed = false
+    private(set) var capacity = 0
     private(set) var songs: [DirectSong] = []
     private(set) var message = ""
     private(set) var failure: DirectFailure?
@@ -81,13 +85,13 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
 
     func attach(_ player: PlaybackController) { controller = player }
 
-    func start(host: Bool) {
+    func start(host: Bool, publicly: Bool = false, name: String = "", limit: Int = 99) {
         guard !active, PartyCoordinator.shared.membership == nil else { return }
         failure = nil
         hosting = host
         stage = "start"
         guard controller != nil else { failed(.startup); return }
-        guard let room = host ? DirectInvite() : DirectInvite(input) else {
+        guard let room = host ? DirectInvite(isPublic: publicly) : DirectInvite(input) else {
             failed(.invite)
             return
         }
@@ -96,6 +100,11 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
             return
         }
         if host { input = "" }
+        if host && publicly && !PublicRoom.validName(name) { failed(.startup); return }
+        isPublic = room.isPublic
+        locked = isPublic
+        publicName = isPublic ? name : ""
+        capacity = host ? min(99, max(2, limit)) : 0
         invite = room
         active = true
         progress("loading", "Starting…")
@@ -132,8 +141,12 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         timeout?.cancel()
         web?.configuration.userContentController.removeScriptMessageHandler(forName: "direct")
         web?.navigationDelegate = nil
-        web?.evaluateJavaScript("if (peer) peer.destroy()")
+        web?.evaluateJavaScript("stopListing?.(); if (peer) peer.destroy()")
         web = nil
+        isPublic = false
+        publicName = ""
+        capacity = 0
+        listed = false
         invite = nil
         hosting = false
         active = false
@@ -175,11 +188,20 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         case "channel" where !hosting: progress("channel", "Waiting for playback…")
         case "loaded":
             progress("signaling", hosting ? "Opening room…" : "Finding room…")
-            view.callAsyncJavaScript("await start(room,secret,hosting)",
-                arguments: ["room":invite.room, "secret":invite.secret, "hosting":hosting],
+            view.callAsyncJavaScript("await start(room,secret,hosting,limit,name,link)",
+                arguments: ["room":invite.room, "secret":invite.secret, "hosting":hosting,
+                            "limit":capacity, "name":publicName, "link":hosting && isPublic ? invite.link : ""],
                 in: nil, in: .page) { [weak self, weak view] result in
                     if case .failure = result, let view, self?.web === view { self?.failed(.startup) }
                 }
+        case "listing" where hosting && isPublic:
+            listed = body["value"] as? Bool ?? false
+        case "count" where !hosting:
+            guard let value = body["value"] as? [String: Any],
+                  let limit = value["limit"] as? Int, (2...99).contains(limit),
+                  let count = value["count"] as? Int, (1...limit).contains(count) else { return }
+            listeners = count - 1
+            capacity = limit
         case "ready" where hosting:
             timeout?.cancel()
             ready = true
