@@ -12,6 +12,7 @@ void BCRestore(const char *refresh);
 void BCUnlink(const char *refresh);
 void BCStop(void);
 int BCPump(void);
+int BCExchangeStatus(void);
 const char *BCPendingRefresh(void);
 void BCAcknowledgeRefresh(void);
 void BCShare(const char *title, const char *artist, const char *art,

@@ -42,6 +42,17 @@ final class DiscordPresence {
         return lookupID
     }
 
+    private var reconnect: Task<Void, Never>?
+    private var failures = 0
+    private var saveAttempts = 0
+    private var saveAfter = Date.distantPast
+
+    private func log(_ event: String) {
+        #if !DISCORD_TEST
+        PlaybackDebugLog.shared.record("Discord " + event)
+        #endif
+    }
+
     private var awaitingUnlock = false
     private var lastCheck = Date.distantPast
     private var nextPublish = Date.distantPast
@@ -57,25 +68,36 @@ final class DiscordPresence {
         player = controller
         guard pump == nil, phase == BCIdle else { return }
         linked = defaults.bool(forKey: enabled)
+        log("startup linked=\(linked)")
         awaitingUnlock = linked
         resume()
     }
 
     func connect() {
         guard phase == BCIdle else { return }
+        failures = 0
+        attemptConnection()
+    }
+
+    private func attemptConnection() {
+        reconnect?.cancel()
+        reconnect = nil
         awaitingUnlock = false
         if linked {
             let saved = Keychain.read(key)
             guard saved.available else {
+                log("restore keychain unavailable")
                 awaitingUnlock = true
                 message = "Unlock this device and try again."
                 return
             }
             if let value = saved.value, !value.isEmpty {
+                log("restore started")
                 BCRestore(value)
                 begin(BCConnecting, "Connecting…", timeout: 45)
                 return
             }
+            log("restore keychain item missing")
             defaults.removeObject(forKey: enabled)
             linked = false
             message = "Please connect to Discord again."
@@ -86,13 +108,17 @@ final class DiscordPresence {
     }
 
     func disconnect() {
+        reconnect?.cancel()
+        reconnect = nil
+        awaitingUnlock = false
+        log("disconnect requested")
         artistLookup?.cancel()
         let saved = Keychain.get(key)
         defaults.removeObject(forKey: enabled)
         linked = false
         let deleted = Keychain.clear(key)
-        if let saved, !saved.isEmpty {
-            BCUnlink(saved)
+        if BCPendingRefresh() != nil || saved?.isEmpty == false {
+            BCUnlink(saved ?? "")
             begin(BCRevoking, "Disconnecting…", timeout: 15)
         } else {
             stop("Disconnected. Review Authorized Apps in Discord.")
@@ -111,6 +137,10 @@ final class DiscordPresence {
     func cancel() { if !linked && !revoking { stop("Connection cancelled.") } }
 
     private func stop(_ text: String) {
+        reconnect?.cancel()
+        reconnect = nil
+        saveAttempts = 0
+        saveAfter = .distantPast
         artistLookup?.cancel()
         lookupName = nil
         lookupID = nil
@@ -138,11 +168,24 @@ final class DiscordPresence {
 
     func tick(now: Date = Date()) {
         let state = Int(BCPump())
-        if let raw = BCPendingRefresh() {
+        if !revoking, let raw = BCPendingRefresh() {
+            // A successful refresh invalidates the old value. Keep the SDK's
+            // pending replacement until the Keychain confirms the write.
+            guard now >= saveAfter else { return }
             guard Keychain.put(key, String(cString: raw)) else {
-                stop("Could not save the connection. Review Authorized Apps in Discord.")
+                saveAttempts += 1
+                if saveAttempts == 1 { log("keychain write deferred") }
+                message = "Could not save the connection. Unlock your device to retry."
+                saveAfter = now.addingTimeInterval(saveAttempts < 4 ? 1 : 15)
+                if !linked && now > deadline {
+                    stop("Could not save the connection. Review Authorized Apps in Discord.")
+                }
                 return
             }
+            log("keychain write succeeded")
+            if saveAttempts > 0 && phase == BCReady { message = "Connected" }
+            saveAttempts = 0
+            saveAfter = .distantPast
             BCAcknowledgeRefresh()
             defaults.removeObject(forKey: "discord.oauth.deletePending")
             defaults.set(true, forKey: enabled)
@@ -154,7 +197,26 @@ final class DiscordPresence {
             return
         }
         if state == BCFailed || (state != BCReady && now > deadline) {
+            let status = BCExchangeStatus()
+            log("connection failed phase=\(phase) http=\(status) timeout=\(state != BCFailed)")
             stop("Could not connect. Retry or disconnect and link again.")
+            guard linked else { return }
+            if (400..<500).contains(status) && status != 408 {
+                message = status == 429 ? "Discord is busy. Retry later." :
+                    "Discord declined the connection. Disconnect and link again."
+                return
+            }
+            let delays = [2, 8, 30]
+            guard failures < delays.count else { return }
+            let delay = delays[failures]
+            failures += 1
+            log("retry scheduled delay=\(delay)s")
+            message = "Connection interrupted. Retrying in \(delay)s…"
+            reconnect = Task { @MainActor [weak self] in
+                do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+                guard !Task.isCancelled, let self, self.linked, self.phase == BCIdle else { return }
+                self.attemptConnection()
+            }
             return
         }
         if state != phase {
@@ -167,6 +229,8 @@ final class DiscordPresence {
                 deadline = .distantFuture
                 previous = nil
                 nextPublish = .distantPast
+                failures = 0
+                log("connected")
                 message = "Connected"
             }
         }
