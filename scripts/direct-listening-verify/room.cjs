@@ -16,7 +16,7 @@ async function test() {
     try {
         const secret = randomBytes(32).toString("base64");
         const room = "bc-" + randomUUID();
-        async function open(host, key) {
+        async function open(host, key, target = room) {
             const page = await browser.newPage();
             await page.evaluateOnNewDocument(useCloud => {
                 window.events = [];
@@ -37,12 +37,16 @@ async function test() {
             }, cloud);
             if (!cloud) await page.setBypassCSP(true);
             await page.goto(url);
-            await page.evaluate((room,key,host) => start(room,key,host), room,key,host);
+            await page.evaluate((room,key,host) => start(room,key,host), target,key,host);
             return page;
         }
         const wait = (page, name, count = 1) => page.waitForFunction(
             (name,n) => events.filter(m => m.event === name).length >= n,
             {polling:100, timeout:25000}, name, count);
+        const missing = await open(false, secret, "bc-" + randomUUID());
+        await wait(missing, "failed");
+        assert.equal(await missing.evaluate(() => events.find(m => m.event === "failed").reason), "peer-unavailable");
+        await missing.close();
         const host = await open(true, secret);
         await wait(host, "ready");
         const guest = await open(false, secret);
@@ -53,8 +57,11 @@ async function test() {
         await wait(wrong, "failed");
         assert(!await wrong.evaluate(() => events.some(m => m.event === "state")));
         assert.equal(await host.evaluate(() => events.filter(m => m.event === "joined").length), 1);
+        assert(await guest.evaluate(() => events.some(m => m.event === "connecting") &&
+            events.some(m => m.event === "channel")));
         await host.close();
         await wait(guest, "failed");
+        assert(["closed","timeout","webrtc"].includes(await guest.evaluate(() => events.find(m => m.event === "failed").reason)));
         console.log("WebRTC room checks passed", cloud ? "(PeerJS Cloud)" : "(loopback)");
     } finally {
         await browser.close();
