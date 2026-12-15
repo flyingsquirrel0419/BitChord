@@ -609,7 +609,7 @@ struct PartyLanding: View {
 /// than a pattern: the listener's picture is the subject, and a field of shapes around
 /// it — the obvious thing to reach for — competes with the one element that is
 /// actually about them.
-private struct GlowingPartyAvatar: View {
+struct GlowingPartyAvatar: View {
     let url: String?
     var size: CGFloat = 104
 
@@ -643,8 +643,17 @@ private struct GlowingPartyAvatar: View {
                     reduceMotion ? nil : .easeInOut(duration: 2.6).repeatForever(autoreverses: true),
                     value: breathing
                 )
-            PartyAvatar(url: url, name: "", size: size)
-                .overlay { Circle().strokeBorder(.white.opacity(0.12), lineWidth: 2) }
+            if let url, !url.isEmpty {
+                PartyAvatar(url: url, name: "", size: size)
+                    .overlay { Circle().strokeBorder(.white.opacity(0.12), lineWidth: 2) }
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: size, height: size)
+                    .background(Color.accentColor.gradient, in: Circle())
+                    .accessibilityHidden(true)
+            }
         }
         .frame(width: size * 2.1, height: size * 2.1)
         .onAppear {

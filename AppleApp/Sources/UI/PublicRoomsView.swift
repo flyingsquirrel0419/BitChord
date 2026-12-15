@@ -11,39 +11,72 @@ struct PublicRoomsView: View {
     @State private var offline = false
     @State private var selection: PublicRoom?
 
+    private func refresh() {
+        request = UUID()
+        loading = true
+    }
+
+    @ViewBuilder private var status: some View {
+        if loading {
+            ProgressView("Finding public parties…")
+        } else if offline || rooms.isEmpty {
+            ContentUnavailableView {
+                Label(offline ? "Directory unavailable" : "No public parties yet",
+                      systemImage: offline ? "wifi.exclamationmark" : "music.note.list")
+            } description: {
+                Text(offline ? "Check your connection and try again." : "When someone starts a public party, refresh to see it here.")
+            } actions: {
+                Button(action: refresh) {
+                    Label("Refresh", systemImage: "arrow.clockwise")
+                        .font(.headline).padding(.horizontal, 12)
+                }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+            }
+        } else {
+            ContentUnavailableView {
+                Label("No matching parties", systemImage: "magnifyingglass")
+            } description: {
+                Text("Try another party name.")
+            } actions: {
+                Button("Clear search") { query = "" }.buttonStyle(.bordered)
+            }
+        }
+    }
+
     var body: some View {
+        let matches = rooms.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
         NavigationStack {
             List {
-                if loading {
-                    HStack { ProgressView(); Text("Finding public parties…") }
-                } else if offline || rooms.isEmpty {
-                    ContentUnavailableView(offline ? "Directory unavailable" : "No public parties found",
-                        systemImage: offline ? "wifi.exclamationmark" : "music.note.list",
-                        description: Text("Refresh to check again or join with an invite."))
-                } else {
-                    ForEach(rooms.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { row in
+                if !loading && !offline {
+                    ForEach(matches) { row in
                         Button { selection = row } label: {
-                            HStack {
-                                Image(systemName: "waveform.circle.fill").font(.title).foregroundStyle(.teal)
-                                Text(row.name).font(.headline).lineLimit(2)
+                            HStack(spacing: 14) {
+                                Image(systemName: "waveform").font(.headline)
+                                    .foregroundStyle(.white).frame(width: 42, height: 42)
+                                    .background(Color.accentColor.gradient, in: Circle())
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(row.name).font(.headline).lineLimit(2).foregroundStyle(.primary)
+                                    Label("\(row.count) / \(row.limit)", systemImage: "person.2.fill")
+                                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                }
                                 Spacer()
-                                Text(row.count == row.limit ? "Full" : "\(row.count) / \(row.limit)")
-                                    .monospacedDigit().foregroundStyle(.secondary)
-                            }
+                                PartyBadge(text: row.count == row.limit ? "Full" : "Join")
+                            }.padding(.vertical, 4)
                         }
                         .disabled(row.count >= row.limit)
                     }
                 }
+            }
+            .overlay {
+                if loading || offline || matches.isEmpty { status }
             }
             .navigationTitle("Public parties")
             .searchable(text: $query, prompt: "Find a party by name")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Refresh", systemImage: "arrow.clockwise") {
-                        request = UUID()
-                        loading = true
-                    }.disabled(loading)
+                    Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
+                        .disabled(loading)
                 }
             }
             .background {

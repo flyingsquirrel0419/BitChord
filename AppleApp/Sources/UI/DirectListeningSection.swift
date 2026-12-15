@@ -2,11 +2,14 @@
 import SwiftUI
 
 struct DirectListeningSection: View {
+    @Environment(PartyStore.self) private var party
+    let onBrowse: () -> Void
     let joinServer: (String) -> Bool
     @State private var publicly = false
     @State private var name = ""
     @State private var limit = 99
-    @State private var browse = false
+    @State private var attemptedStart = false
+    @FocusState private var editingName: Bool
     private var title: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     @Bindable private var room = DirectListening.shared
@@ -23,22 +26,7 @@ struct DirectListeningSection: View {
         Group {
             Section {
                 if room.active {
-                    HStack(spacing: 12) {
-                        if room.ready {
-                            Image(systemName: "waveform.circle.fill")
-                                .font(.title).foregroundStyle(.teal)
-                        } else {
-                            ProgressView().tint(.indigo)
-                        }
-                        Text(room.message).font(.headline)
-                            .accessibilityAddTraits(.updatesFrequently)
-                    }
-                    .padding(.vertical, 5)
-                    Label(room.isPublic ? "Public" : "Private", systemImage: room.isPublic ? "globe" : "lock.fill")
-                    if !room.publicName.isEmpty { Text(room.publicName).font(.headline) }
-                    if room.ready && room.capacity > 0 {
-                        LabeledContent("People", value: "\(room.listeners + 1) / \(room.capacity)")
-                    }
+                    partyHeader
                     if let link = room.inviteLink {
                         if room.isPublic {
                             Text(room.listed ? "Listed in public parties" : "Connecting to the directory…")
@@ -84,31 +72,18 @@ struct DirectListeningSection: View {
                             .listRowSeparator(.hidden)
                             .transition(.opacity)
                     }
-                    Picker("Visibility", selection: $publicly) {
-                        Text("Private").tag(false)
-                        Text("Public").tag(true)
-                    }.pickerStyle(.segmented)
-                    if publicly {
-                        TextField("Party name (up to 40 characters)", text: $name)
-                        Text("Anyone can find and join. Only you control playback at first.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        Text("Only people with the invite can join.").font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Picker("People including you", selection: $limit) {
-                        ForEach(2...99, id: \.self) { number in Text(String(number)).tag(number) }
-                    }
-                    Button { editingInvite = false; consent = .host } label: {
-                        Label("Start party", systemImage: "plus.circle.fill")
-                    }.disabled(publicly && !PublicRoom.validName(title))
+                    partyHeader
+                    createControls
                 }
-            } header: {
-                Text(room.active ? "Your party" : "Create a party")
             }
             if !room.active {
                 Section {
-                    Button { editingInvite = false; browse = true } label: {
-                        Label("Browse public parties", systemImage: "globe")
+                    Button { editingInvite = false; editingName = false; onBrowse() } label: {
+                        HStack {
+                            Label("Browse public parties", systemImage: "globe").font(.headline)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.secondary)
+                        }.padding(.vertical, 5)
                     }
                     TextField("Paste an invite or enter a party code", text: $room.input)
                         .focused($editingInvite)
@@ -132,7 +107,6 @@ struct DirectListeningSection: View {
                 } footer: {
                     Text("PeerJS and Google STUN help devices connect. Browsing and joining can expose your IP address to peers. Keep BitChord open. Hosting more people uses more upload bandwidth.")
                 }
-                .sheet(isPresented: $browse) { PublicRoomsView() }
             }
         }
         .alert(item: $consent) { choice in
@@ -142,7 +116,7 @@ struct DirectListeningSection: View {
                   message: Text("\(audience) You share local and add-on audio and the next seven songs. Peers may see your IP address. Only share music you have permission to share. Your microphone stays off."),
                   primaryButton: .default(Text(choice == .host ? "Start party" : "Ask host")) {
                       if choice == .host {
-                          guard !publicly || PublicRoom.validName(title) else { return }
+                          guard !publicly || PublicRoom.validName(title) else { prepareHost(); return }
                           room.start(host: true, publicly: publicly, name: title, limit: limit)
                           publicly = false
                           name = ""
@@ -150,6 +124,101 @@ struct DirectListeningSection: View {
                   }, secondaryButton: .cancel())
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: room.failure)
+    }
+
+    private var partyHeader: some View {
+        VStack(spacing: 7) {
+            GlowingPartyAvatar(url: party.avatarUrl, size: 76)
+                .frame(height: 106)
+                .overlay(alignment: .bottomTrailing) {
+                    if room.active {
+                        Image(systemName: room.isPublic ? "globe" : "lock.fill")
+                            .font(.subheadline.bold()).padding(9)
+                            .background(.regularMaterial, in: Circle()).offset(x: -28, y: -8)
+                    }
+                }
+            Text(room.active ? (room.publicName.isEmpty ? (room.isPublic ? "Public party" : "Private party") : room.publicName) : PartyCopy.landingTitle)
+                .font(.title.bold()).multilineTextAlignment(.center)
+            if room.active {
+                HStack {
+                    if !room.ready { ProgressView().controlSize(.small) }
+                    Text(room.message).accessibilityAddTraits(.updatesFrequently)
+                    if room.ready && room.capacity > 0 {
+                        PartyBadge(text: "\(room.listeners + 1) / \(room.capacity)")
+                    }
+                }.font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                Text("Listen together and let friends add songs in real time.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .listRowSeparator(.hidden)
+    }
+
+    private func prepareHost() {
+        editingInvite = false
+        attemptedStart = true
+        if publicly, let error = PublicRoom.nameError(title) {
+            editingName = true
+            UIAccessibility.post(notification: .announcement, argument: error)
+            return
+        }
+        editingName = false
+        attemptedStart = false
+        consent = .host
+    }
+
+    @ViewBuilder private var createControls: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Visibility", selection: $publicly) {
+                Text("Private").tag(false)
+                Text("Public").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: publicly) { _, _ in attemptedStart = false }
+            if publicly {
+                let error = attemptedStart ? PublicRoom.nameError(title) : nil
+                HStack {
+                    Image(systemName: "music.note").foregroundStyle(.secondary)
+                    TextField("Party name (required)", text: $name)
+                        .focused($editingName)
+                        .submitLabel(.done)
+                        .onSubmit { prepareHost() }
+                    Text("\(title.count)/40").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                .padding(12)
+                .background(Color.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(error == nil ? Color.clear : Color.red) }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle.fill")
+                        .font(.footnote.weight(.medium)).foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Label(publicly ? "Anyone can find and join. You control playback at first." : "Only people with the invite can join.",
+                  systemImage: publicly ? "globe" : "lock.fill")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }.padding(.vertical, 6)
+        Picker(selection: $limit) {
+            ForEach(2...99, id: \.self) { number in Text(String(number)).tag(number) }
+        } label: {
+            Label {
+                VStack(alignment: .leading) {
+                    Text("Party size")
+                    Text("Including you").font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: { Image(systemName: "person.2.fill") }
+        }
+        Button(action: prepareHost) {
+            Label("Start party", systemImage: "play.fill")
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 28)
+        }
+        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
+        .padding(.vertical, 6).listRowSeparator(.hidden)
     }
 
     private func errorCard(_ issue: DirectFailure) -> some View {
@@ -184,7 +253,7 @@ struct DirectListeningSection: View {
                 if issue == .invite {
                     editingInvite = true
                 } else if room.retryHost {
-                    consent = .host
+                    prepareHost()
                 } else {
                     confirmJoin = true
                 }

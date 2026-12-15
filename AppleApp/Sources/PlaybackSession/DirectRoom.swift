@@ -36,11 +36,19 @@ struct PublicRoom: Decodable, Identifiable {
     let id, name, link: String
     let count, limit: Int
 
-    static func validName(_ name: String) -> Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        name.utf16.count <= 80 && name.count <= 40 &&
-        name.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
+    static func nameError(_ name: String) -> String? {
+        if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Enter a name for your public party."
+        }
+        if name.count > 40 { return "Use 40 characters or fewer." }
+        if name.utf16.count > 80 { return "Shorten the name or use fewer emojis." }
+        if name.rangeOfCharacter(from: .controlCharacters.union(.newlines)) != nil {
+            return "Use a single line without control characters."
+        }
+        return nil
     }
+
+    static func validName(_ name: String) -> Bool { nameError(name) == nil }
 
     var valid: Bool {
         guard let invite = DirectInvite(link), invite.isPublic, invite.room == id else { return false }

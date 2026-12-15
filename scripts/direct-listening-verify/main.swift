@@ -76,3 +76,12 @@ precondition(!PublicRoom(id: room.room, name: "Test", link: openRoom.link, count
 precondition(!PublicRoom.validName(" \n"))
 precondition(DirectFailure(code: "full", connected: false) == .full)
 print("Party discovery and capacity checks passed")
+
+for empty in ["", "   ", "\n\t", "\u{3000}"] {
+    precondition(PublicRoom.nameError(empty) == "Enter a name for your public party.")
+}
+precondition(PublicRoom.nameError(String(repeating: "밤", count: 40)) == nil)
+precondition(PublicRoom.nameError(String(repeating: "밤", count: 41)) != nil)
+precondition(PublicRoom.nameError("two\nlines") != nil)
+precondition(PublicRoom.nameError("밤 산책 🎧") == nil)
+print("Party name feedback checks passed")

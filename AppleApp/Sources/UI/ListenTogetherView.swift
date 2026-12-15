@@ -80,7 +80,7 @@ struct ListenTogetherView: View {
                 }
             } else {
                 #if os(iOS)
-                DirectListeningSection { input in
+                DirectListeningSection(onBrowse: { sheet = .publicParties }) { input in
                     if input.hasPrefix("bitchord://direct/") { return false }
                     if input.range(of: "^[A-Za-z0-9]{6}$", options: .regularExpression) != nil {
                         customServer = true
@@ -165,6 +165,10 @@ struct ListenTogetherView: View {
         }
         .sheet(item: $sheet) { item in
             switch item {
+            #if os(iOS)
+            case .publicParties:
+                PublicRoomsView()
+            #endif
             case .create:
                 CreatePartySheet { created() }
             case .joinCode:
@@ -873,6 +877,9 @@ struct ServerConnectionLine: View {
 
 /// The sheet model. See `ListenTogetherView.sheet` for why it is one value.
 enum PartySheetCase: String, Identifiable {
+    #if os(iOS)
+    case publicParties
+    #endif
     case create
     case joinCode
     case confirm
