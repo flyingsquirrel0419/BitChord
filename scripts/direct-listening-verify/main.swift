@@ -1,0 +1,27 @@
+import Foundation
+
+let room = DirectInvite()
+precondition(DirectInvite(room.link) == room)
+precondition(DirectInvite("  " + room.link + "\n") == room)
+precondition(DirectInvite(room.link + "x") == nil)
+precondition(DirectInvite(room.link.replacingOccurrences(of: "bitchord:", with: "https:")) == nil)
+precondition(DirectInvite(String(room.link.split(separator:"#")[0])) == nil)
+precondition(DirectInvite().link != room.link)
+
+let track = DirectSong(id: "abcD012_-56", title: "Title", artist: "Artist")
+precondition(track.valid)
+precondition(!DirectSong(id: "a/path/file", title: "Title", artist: "Artist").valid)
+let frame = DirectFrame(songs: [track], playing: true, position: 12)
+precondition(frame.target(rtt: 200) == 12.1)
+precondition(frame.target(rtt: 3001) == nil)
+precondition(DirectFrame(songs: [track], playing: false, position: 7).target(rtt: 800) == 7)
+precondition(DirectFrame(songs: [track], playing: true, position: .nan).target(rtt: 5) == nil)
+precondition(DirectFrame(songs: Array(repeating: track, count: 7), playing: true, position: 0).target(rtt: 0) == nil)
+
+var drift = DirectDrift()
+precondition(!drift.needsSeek(target: 10, actual: 9.9, now: 0))
+precondition(!drift.needsSeek(target: 10, actual: 9, now: 1))
+precondition(drift.needsSeek(target: 11, actual: 10, now: 2))
+precondition(!drift.needsSeek(target: 33, actual: 10, now: 3))
+precondition(drift.needsSeek(target: 34, actual: 10, now: 5))
+print("Direct invite, frame and drift checks passed")
