@@ -28,15 +28,44 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     }
     var inviteLink: String? { hosting && ready ? invite?.link : nil }
 
-    var following: Bool { active && !hosting && followed != nil }
+    var following: Bool { active && ready && !broadcasting }
+    private(set) var broadcasting = false
+    private(set) var locked = false
+    private(set) var offerID: String?
+    private(set) var requested = false
+    private(set) var playing = false
+    private(set) var position = 0.0
+    private(set) var duration = 0.0
+    private(set) var notice = ""
+    @ObservationIgnored private var hideNotice: Task<Void, Never>?
+
+    private func announce(_ code: String) {
+        switch code {
+        case "queued": notice = "Song added to the queue."
+        case "busy": notice = "Another add-on search is running. Try again shortly."
+        case "missing": notice = "No matching song on the shared player’s add-ons."
+        case "declined": notice = "Sharing request declined or another request is pending."
+        case "local": notice = "Share your player first to add local music."
+        default: return
+        }
+        if broadcasting { call("publish('notice',value)", ["value": code]) }
+        hideNotice?.cancel()
+        hideNotice = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            self?.notice = ""
+        }
+    }
+
+    var canControl: Bool { hosting || broadcasting || !locked }
     private var invite: DirectInvite?
     @ObservationIgnored private weak var controller: PlaybackController?
     @ObservationIgnored private var web: WKWebView?
     @ObservationIgnored private var timeout: Task<Void, Never>?
-    @ObservationIgnored private var drift = DirectDrift()
-    @ObservationIgnored private var followed: String?
-    @ObservationIgnored private var hostPaused = false
-    @ObservationIgnored private var lastLoad = -Double.infinity
+    @ObservationIgnored private var pump: Task<Void, Never>?
+    @ObservationIgnored private var activation: Task<Void, Never>?
+    @ObservationIgnored private var lookup: Task<Void, Never>?
+    @ObservationIgnored private var receiver: DirectAudioPlayer?
+    @ObservationIgnored private var lastPacket = Date.distantPast
 
     func attach(_ player: PlaybackController) { controller = player }
 
@@ -79,6 +108,14 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     }
 
     func leave() {
+        stopAudio()
+        broadcasting = false
+        playing = false
+        duration = 0
+        position = 0
+        locked = false
+        offerID = nil
+        requested = false
         failure = nil
         stage = "idle"
         timeout?.cancel()
@@ -93,10 +130,6 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         listeners = 0
         songs = []
         message = ""
-        followed = nil
-        hostPaused = false
-        lastLoad = -.infinity
-        drift = DirectDrift()
     }
 
     private func failed(_ reason: DirectFailure) {
@@ -140,79 +173,244 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
             timeout?.cancel()
             ready = true
             progress("ready", "Room open")
-        case "joined" where hosting: listeners += 1
-        case "left" where hosting: listeners = max(0, listeners - 1)
-        case "request" where hosting:
-            guard let id = body["id"] as? String, let nonce = body["nonce"] as? String,
-                  let bytes = try? JSONEncoder().encode(snapshot(controller)),
-                  let frame = try? JSONSerialization.jsonObject(with: bytes) else { return }
-            view.callAsyncJavaScript("await reply(id,nonce,frame)", arguments: ["id":id,"nonce":nonce,"frame":frame],
-                                     in: nil, in: .page, completionHandler: nil)
-        case "state" where !hosting:
-            guard let object = body["snapshot"] as? [String:Any], let rtt = body["rtt"] as? Double,
-                  let data = try? JSONSerialization.data(withJSONObject: object),
-                  let frame = try? JSONDecoder().decode(DirectFrame.self, from: data),
-                  let target = frame.target(rtt: rtt) else { failed(.invalid); return }
-            if !ready {
-                progress("ready", "Connected")
-                if input == invite.link || DirectInvite(input) == invite { input = "" }
-            }
-            armTimeout(15)
+            setSource(local: true)
+        case "joined" where hosting:
+            listeners += 1
+        case "joined":
             ready = true
-            if songs != frame.songs { songs = frame.songs }
-            controller.withLocalIntentSuppressed { follow(frame, target: target, player: controller) }
+            input = ""
+            progress("ready", "Connected")
+            setSource(local: false)
+        case "left" where hosting:
+            listeners = max(0, listeners - 1)
+            if offerID == (body["id"] as? String) { offerID = nil }
+        case "withdraw" where hosting:
+            if offerID == (body["id"] as? String) { offerID = nil }
+        case "notice" where following:
+            if let code = body["value"] as? String { announce(code) }
+        case "declined":
+            announce("declined")
+            requested = false
+        case "locked" where !hosting:
+            locked = body["value"] as? Bool ?? true
+        case "offer" where hosting && !locked:
+            offerID = body["id"] as? String
+        case "source":
+            guard let local = body["local"] as? Bool else { return }
+            if local && !hosting && !requested { return }
+            offerID = nil
+            requested = false
+            setSource(local: local)
+        case "state" where following:
+            guard let frame: DirectFrame = decode(body["value"]), frame.valid else { failed(.invalid); return }
+            armTimeout(18)
+            show(frame)
+            let text = frame.playing && Date().timeIntervalSince(lastPacket) > 4 ? "Waiting for audio…" : "Listening live"
+            if message != text { message = text }
+        case "audio" where following:
+            guard let receiver, let value = body["value"] as? String, value.utf8.count <= 3200,
+                  let data = Data(base64Encoded: value), !data.isEmpty else { return }
+            lastPacket = Date()
+            do { try receiver.append(controller.engine.decodeDirectPacket(packet: data)) }
+            catch { failed(.audio) }
+        case "control" where broadcasting:
+            guard let command: RoomCommand = decode(body["value"]), command.valid else { return }
+            perform(command)
         case "failed": failed(DirectFailure(code: body["reason"] as? String, connected: ready))
         default: break
         }
     }
 
-    private func snapshot(_ player: PlaybackController) -> DirectFrame {
-        func song(_ entry: QueueEntry) -> DirectSong? {
-            guard !entry.isLocal, entry.source.hasPrefix("yt:"), let id = entry.videoId else { return nil }
-            let item = DirectSong(id: id, title: String(decoding: entry.title.utf8.prefix(252), as: UTF8.self),
-                                  artist: String(decoding: entry.artist.utf8.prefix(252), as: UTF8.self))
-            return item.valid ? item : nil
-        }
-        guard let current = player.current, let track = song(current) else {
-            return DirectFrame(songs: [], playing: false, position: 0)
-        }
-        let next = player.queue.dropFirst(max(0, player.playingIndex+1)).prefix(5).compactMap(song)
-        return DirectFrame(songs: [track] + next, playing: player.isPlaying, position: max(0, player.position))
+    private func decode<T: Decodable>(_ value: Any?) -> T? {
+        guard let object = value as? [String: Any],
+              let bytes = try? JSONSerialization.data(withJSONObject: object) else { return nil }
+        return try? JSONDecoder().decode(T.self, from: bytes)
     }
 
-    private func follow(_ frame: DirectFrame, target: Double, player: PlaybackController) {
-        guard !player.wasInterrupted else { failed(.interrupted); return }
-        let now = ProcessInfo.processInfo.systemUptime
-        guard let track = frame.songs.first, frame.playing else {
-            hostPaused = true
-            if followed != nil, player.isPlaying || player.isBuffering { player.togglePlayPause() }
-            message = frame.songs.isEmpty ? "Waiting for a YouTube track" : "Host paused"
-            return
-        }
-        if followed != track.id || player.current?.source != "yt:" + track.id {
-            guard followed != track.id || now - lastLoad > 10 else { return }
-            hostPaused = false
-            followed = track.id
-            lastLoad = now
-            drift = DirectDrift()
-            message = "Loading…"
-            let entry = QueueEntry.youtube(videoId: track.id, title: track.title, artist: track.artist,
-                                          thumbnailUrl: "https://i.ytimg.com/vi/\(track.id)/hqdefault.jpg")
-            player.play([entry], at: 0)
-            return
-        }
-        guard !player.isBuffering else { return }
-        if !player.isPlaying {
-            guard hostPaused else {
-                if now - lastLoad > 5 { message = "Playback stopped. Leave and rejoin to retry." }
-                return
+    private func call(_ code: String, _ args: [String: Any] = [:]) {
+        web?.callAsyncJavaScript(code, arguments: args, in: nil, in: .page, completionHandler: nil)
+    }
+
+    private func send<T: Encodable>(_ model: T, code: String) {
+        guard let data = try? JSONEncoder().encode(model),
+              let value = try? JSONSerialization.jsonObject(with: data) else { return }
+        call(code, ["value":value])
+    }
+
+    private func stopAudio() {
+        hideNotice?.cancel()
+        notice = ""
+        pump?.cancel()
+        activation?.cancel()
+        lookup?.cancel()
+        lookup = nil
+        receiver?.stop()
+        receiver = nil
+        controller?.engine.setDirectAudio(enabled: false)
+        _ = controller?.engine.decodeDirectPacket(packet: Data())
+    }
+
+    private func setSource(local: Bool) {
+        guard let player = controller else { return }
+        stopAudio()
+        timeout?.cancel()
+        PlaybackDebugLog.shared.record("Direct listening audio source local=\(local)")
+        broadcasting = local
+        show(DirectFrame(songs: [], playing: false, position: 0))
+        if !local {
+            player.withLocalIntentSuppressed { player.pauseForBackground() }
+            armTimeout(18)
+            message = "Waiting for audio…"
+            lastPacket = .distantPast
+            activation = Task { [weak self] in
+                do {
+                    _ = try await AudioSessionManager.activate()
+                    guard !Task.isCancelled else { return }
+                    self?.receiver = DirectAudioPlayer()
+                } catch {
+                    if !Task.isCancelled { self?.failed(.audio) }
+                }
             }
-            player.togglePlayPause()
-        } else if drift.needsSeek(target: target, actual: player.position, now: now) {
-            player.seek(to: target)
+            return
         }
-        hostPaused = false
-        if message != "Following host" { message = "Following host" }
+        message = "Sharing this device"
+        let engine = player.engine
+        pump = Task { [weak self] in
+            var nextUpdate = Date.distantPast
+            var enabled = false
+            while !Task.isCancelled {
+                guard let self, self.broadcasting, let player = self.controller else { return }
+                let shouldSend = (!self.hosting || self.listeners > 0) && player.isPlaying
+                if enabled != shouldSend {
+                    engine.setDirectAudio(enabled: shouldSend)
+                    enabled = shouldSend
+                }
+                if Date() >= nextUpdate {
+                    let frame = self.snapshot(player)
+                    self.show(frame)
+                    self.send(frame, code: "publish('state',value)")
+                    nextUpdate = Date().addingTimeInterval(0.55)
+                }
+                if enabled {
+                    let data = await Task.detached(priority: .userInitiated) { engine.directPacket() }.value
+                    guard !Task.isCancelled else { return }
+                    if !data.isEmpty {
+                        self.call("publish('audio',value)", ["value":data.base64EncodedString()])
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(enabled ? 24 : 120))
+            }
+        }
+    }
+
+    private func show(_ frame: DirectFrame) {
+        if songs != frame.songs { songs = frame.songs }
+        playing = frame.playing
+        position = frame.position
+        duration = frame.duration
+    }
+
+    private func song(_ entry: QueueEntry) -> DirectSong {
+        func short(_ text: String) -> String { String(decoding: text.utf8.prefix(176), as: UTF8.self) }
+        let title = short(entry.title.isEmpty || entry.title.contains("://") || entry.title.hasPrefix("/") ? "Audio" : entry.title)
+        let artist = short(entry.artist.contains("://") || entry.artist.hasPrefix("/") ? "" : entry.artist)
+        if !entry.isLocal, entry.source.hasPrefix("yt:"), let id = entry.videoId {
+            let item = DirectSong(id: id, title: title, artist: artist)
+            if item.valid { return item }
+        }
+        // No path, provider key, URL, headers or artwork leaves this device.
+        let addon = entry.source.hasPrefix("src:") || entry.source.hasPrefix("saavn:")
+        return DirectSong(id: "", title: title, artist: artist, kind: addon ? .addon : .library)
+    }
+
+    private func snapshot(_ player: PlaybackController) -> DirectFrame {
+        guard let current = player.current else { return DirectFrame(songs: [], playing: false, position: 0) }
+        let next = player.queue.dropFirst(max(0, player.playingIndex+1)).prefix(7).map { song($0) }
+        return DirectFrame(songs: [song(current)] + next, playing: player.isPlaying,
+                           position: min(604800, max(0, player.position)), duration: min(604800, max(0, player.duration)))
+    }
+
+    func setLock(_ value: Bool) {
+        guard hosting else { return }
+        locked = value
+        if value { offerID = nil }
+        call("setLocked(value)", ["value":value])
+    }
+
+    func offerPlayer() {
+        guard following, !hosting, !locked else { return }
+        requested = true
+        call("offer()")
+    }
+
+    func respond(accept: Bool) {
+        guard hosting, let id = offerID else { return }
+        offerID = nil
+        call(accept ? "switchSource(id)" : "decline(id)", ["id":id])
+    }
+
+    func returnPlayer() {
+        requested = false
+        call("returnSource()")
+    }
+
+    func command(_ action: RoomCommand.Action, seconds: Double? = nil) {
+        route(RoomCommand(action: action, seconds: seconds))
+    }
+
+    func enqueue(_ entry: QueueEntry, next: Bool = false) {
+        guard canControl else { return }
+        if broadcasting {
+            if next { controller?.playNext(entry) } else { controller?.addToQueue(entry) }
+        } else {
+            let item = song(entry)
+            guard item.kind != .library else { announce("local"); return }
+            route(RoomCommand(action: next ? .playNext : .add, song: item))
+        }
+    }
+
+    private func route(_ command: RoomCommand) {
+        guard ready, canControl, command.valid else { return }
+        if broadcasting { perform(command) }
+        else { send(command, code: "control(value)") }
+    }
+
+    private func perform(_ command: RoomCommand) {
+        guard broadcasting, let player = controller else { return }
+        switch command.action {
+        case .play:
+            if !player.isPlaying && !player.isBuffering { player.togglePlayPause() }
+        case .pause: player.pauseForBackground()
+        case .next: player.next()
+        case .previous: player.previous()
+        case .seek:
+            if let target = command.seconds, player.duration > 0 { player.seek(to: min(player.duration, target)) }
+        case .add, .playNext:
+            guard let item = command.song else { return }
+            let next = command.action == .playNext
+            if item.kind == .youtube {
+                enqueue(.youtube(videoId: item.id, title: item.title, artist: item.artist,
+                                 thumbnailUrl: "https://i.ytimg.com/vi/\(item.id)/hqdefault.jpg"), next: next)
+                announce("queued")
+            } else if item.kind == .addon {
+                guard lookup == nil else { announce("busy"); return }
+                // Resolve against the playing device's own enabled addons.
+                lookup = Task { [weak self] in
+                    let rows = try? await SourceSearch.shared.addons(item.title + " " + item.artist)
+                    guard !Task.isCancelled, let self, self.broadcasting else { return }
+                    self.lookup = nil
+                    guard let hit = rows?.first(where: {
+                        $0.isTrack && $0.title.localizedCaseInsensitiveCompare(item.title) == .orderedSame &&
+                        $0.resolvedArtist.localizedCaseInsensitiveCompare(item.artist) == .orderedSame
+                    }) else {
+                        self.announce("missing")
+                        return
+                    }
+                    self.enqueue(hit.asEntry(), next: next)
+                    self.announce("queued")
+                }
+            }
+        }
     }
 }
 #endif

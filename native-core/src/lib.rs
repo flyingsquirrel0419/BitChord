@@ -22,6 +22,7 @@ pub mod transition_filter;
 
 mod api;
 mod callback;
+mod direct_audio;
 mod engine;
 mod loudness;
 mod output;

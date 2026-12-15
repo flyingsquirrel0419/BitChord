@@ -26,6 +26,13 @@ extension PlaybackController {
     }
 
     func togglePlayPause() {
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.following && intentSuppression == 0 {
+            room.command(room.playing ? .pause : .play)
+            return
+        }
+        #endif
         // A manual Play supersedes interruption recovery. Otherwise the later
         // interruption-ended event can toggle already resumed audio back off.
         wasInterrupted = false
@@ -253,6 +260,13 @@ extension PlaybackController {
     }
 
     func next() {
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.following && intentSuppression == 0 {
+            room.command(.next)
+            return
+        }
+        #endif
         advanceToNext(userInitiated: true)
     }
 
@@ -332,6 +346,13 @@ extension PlaybackController {
     }
 
     func previous() {
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.following && intentSuppression == 0 {
+            room.command(.previous)
+            return
+        }
+        #endif
         noteLocalIntent()
         if position > Self.backRestartsAfter {
             seek(to: 0)
@@ -375,6 +396,13 @@ extension PlaybackController {
     }
 
     func seek(to requestedSeconds: Double) {
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.following && intentSuppression == 0 {
+            room.command(.seek, seconds: requestedSeconds)
+            return
+        }
+        #endif
         guard requestedSeconds.isFinite else { return }
         var seconds = max(0, requestedSeconds)
         if duration > 0, duration.isFinite { seconds = min(seconds, duration) }

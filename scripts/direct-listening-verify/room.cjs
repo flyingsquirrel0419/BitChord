@@ -30,9 +30,7 @@ async function test() {
                             }
                         };
                     }
-                    if (m.event === "request") {
-                        reply(m.id, m.nonce, {playing:true, position:32, songs:[]});
-                    }
+
                 }}}};
             }, cloud);
             if (!cloud) await page.setBypassCSP(true);
@@ -50,9 +48,36 @@ async function test() {
         const host = await open(true, secret);
         await wait(host, "ready");
         const guest = await open(false, secret);
-        await wait(guest, "state", 3);
-        assert(await guest.evaluate(() => events.filter(m => m.event === "state")
-            .every(m => m.snapshot.position === 32 && m.snapshot.playing && m.rtt >= 0)));
+        await wait(host, "joined");
+        await host.evaluate(() => {
+            publish("state", {playing:true, position:32, songs:[]});
+            for(let i=0;i<3;i++) publish("audio",String(i));
+        });
+        await wait(guest, "audio", 3);
+        assert.deepEqual(await guest.evaluate(() => events.filter(m=>m.event==="audio").map(m=>m.value)),["0","1","2"]);
+        assert(await guest.evaluate(() => events.some(m => m.event==="state" && m.value.position===32)));
+        await guest.evaluate(() => control({action:"next"}));
+        await wait(host,"control");
+        await host.evaluate(() => setLocked(true));
+        await wait(guest,"locked",2);
+        await guest.evaluate(() => control({action:"previous"}));
+        await new Promise(r=>setTimeout(r,300));
+        assert.equal(await host.evaluate(()=>events.filter(m=>m.event==="control").length),1);
+        await host.evaluate(() => setLocked(false));
+        await wait(guest,"locked",3);
+        await guest.evaluate(() => offer());
+        await wait(host,"offer");
+        await host.evaluate(() => switchSource(events.find(m=>m.event==="offer").id));
+        await wait(guest,"source");
+        assert(await guest.evaluate(()=>events.find(m=>m.event==="source").local));
+        await guest.evaluate(()=>publish("audio","guest"));
+        await wait(host,"audio");
+        await guest.evaluate(()=>publish("notice","missing"));
+        await wait(host,"notice");
+        await host.evaluate(()=>control({action:"pause"}));
+        await wait(guest,"control");
+        await guest.evaluate(()=>returnSource());
+        await wait(host,"source",2);
         const wrong = await open(false, randomBytes(32).toString("base64"));
         await wait(wrong, "failed");
         assert(!await wrong.evaluate(() => events.some(m => m.event === "state")));

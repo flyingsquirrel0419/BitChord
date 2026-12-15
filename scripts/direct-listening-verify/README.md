@@ -1,16 +1,16 @@
 # Direct listening beta on iPhone and iPad
 
-In **Listen together**, choose **Host a direct room**, play a YouTube track, and share the invite privately. The host can close the sheet and continue using BitChord. Keep the app open on both devices during testing.
+Use build 65 or later on all devices. In **Listen together**, choose **Host a direct room**, confirm sharing and share the invite privately. Keep BitChord open. Join with **Join direct room**. Joining pauses your player and leaves its queue intact.
 
-Open the link on a second device or paste the whole link into **Paste a direct invite**. Choose **Join direct room** and confirm. A playing track replaces your current queue. To take back control, use **Leave direct room** or press play, pause, skip or seek yourself. Leaving stops synchronization and leaves the current audio under local control. Ending the room invalidates its link.
+The room streams live Opus stereo audio from one BitChord native player. Try YouTube, a local track or an add-on. Separate playback paths such as the Apple Dolby player are outside the capture path. Audio may lag the player by several hundred milliseconds. Only share music you have permission to share.
 
-The host controls playback. The guest sees a preview of up to five upcoming YouTube songs. The guest loads each song independently when the host changes tracks. Source availability, buffering, audio output latency and different recordings can affect synchronization. This mode does not synchronize audio samples or AutoMix effects. The existing server mode remains available for collaborative queue editing.
+Listeners can control playback, seek and add songs. The sharing device resolves add-on requests with its enabled sources using the title and artist. To play music stored only on your phone, choose **Share my player** and wait for the host to approve. Each player keeps its own queue. The host can take playback back or disable listener control.
 
 ## Connectivity and privacy
 
 - No BitChord server is required. PeerJS Cloud handles signaling and Google STUN helps devices discover network addresses. Peers may learn one another's IP address. There is no TURN fallback. Some mobile, hotel or corporate networks may prevent a connection.
 - Treat the full link as private. It contains a random room identifier and a 256-bit key in the fragment. BitChord passes only the identifier to PeerJS for routing. Anyone with the link can follow the room. End the room and create a new one to change the key.
-- A WebRTC data channel carries AES-GCM encrypted requests and replies. Each guest requests a snapshot every 750 ms with a fresh challenge. The guest discards stale replies and estimates one-way delay using half the round trip time. The host sends YouTube IDs, titles, artist names, playback position and play/pause state. Audio files, stream URLs, cookies and local library tracks are excluded.
+- The WebRTC data channel carries encrypted audio, playback state, control requests and up to eight songs including the current song. Each channel uses a handshake and sequenced AES-GCM messages. No microphone audio, file paths, stream URLs or provider credentials are required. The host relays an approved guest’s stream to other guests.
 - A room supports up to nine guest connections. There is no host migration. Background suspension, interruptions and network changes can end a session. Rejoin with the same invite if the host is still connected.
 - The bundled client is peerjs 1.5.5 from npm. The app runs the copy in DirectListening without downloading client scripts.
 
@@ -33,4 +33,4 @@ node scripts/direct-listening-verify/room.cjs
 node scripts/direct-listening-verify/room.cjs --cloud
 ```
 
-For device testing, use two iPhones on separate networks. Check a mid-song join, pause and resume, seeking in both directions, changing songs, switching to a local file, and leaving. Confirm that private tracks do not appear on the guest. Check the legacy server flow separately.
+For device testing, use two iPhones on separate networks. Check a mid-song join, pause and resume, seeking in both directions, changing songs, switching to a local file, and leaving. Check add-on matching, host locking, handoff, leaving and rejoining. Confirm that the guest hears the local track without receiving a file path. Check the legacy server flow separately.

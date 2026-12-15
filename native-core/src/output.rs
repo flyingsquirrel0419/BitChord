@@ -28,6 +28,7 @@ impl Drop for OutputHold<'_> {
 
 #[derive(Clone)]
 pub(super) struct OutputControl {
+    pub(super) direct: Arc<crate::direct_audio::DirectAudio>,
     pub(super) shutdown: Arc<AtomicBool>,
     pub(super) commands: crossbeam_channel::Sender<Command>,
     pub(super) stream: Arc<Mutex<Option<cpal::Stream>>>,
@@ -1028,6 +1029,7 @@ pub(super) fn open_output_stream(
     let paused = control.output_paused.clone();
     let holds = control.output_holds.clone();
     let err_ctrl = control.clone();
+    let mut tap = control.direct.tap(sample_rate, channels);
     if bit_perfect_depth == 16 {
         let mut scratch = vec![0f32; (sample_rate as usize * channels).max(8192)];
         return device
@@ -1053,6 +1055,7 @@ pub(super) fn open_output_stream(
                         &paused,
                         &mut scratch[..data.len()],
                     );
+                    tap.capture(&scratch[..data.len()]);
                     for (out, sample) in data.iter_mut().zip(&scratch) {
                         *out = exact_f32_to_i16(
                             *sample * f32::from_bits(sleep_gain.load(Ordering::Relaxed)),
@@ -1089,6 +1092,7 @@ pub(super) fn open_output_stream(
                         &paused,
                         &mut scratch[..data.len()],
                     );
+                    tap.capture(&scratch[..data.len()]);
                     for (out, sample) in data.iter_mut().zip(&scratch) {
                         *out = cpal::I24::new_unchecked(exact_f32_to_i24(
                             *sample * f32::from_bits(sleep_gain.load(Ordering::Relaxed)),
@@ -1153,6 +1157,7 @@ pub(super) fn open_output_stream(
                         channels,
                         frames,
                     );
+                    tap.capture(frames);
                     for (out, s) in data.iter_mut().zip(frames.iter()) {
                         *out = clamp16_from_float(*s);
                     }
@@ -1195,6 +1200,7 @@ pub(super) fn open_output_stream(
                         channels,
                         data,
                     );
+                    tap.capture(data);
                 },
                 move |err| err_ctrl.on_stream_error(err),
                 None,

@@ -464,6 +464,13 @@ extension PlaybackController {
     /// the collection's first track: the array lands whole at the playing
     /// slot, so `loadCurrent` picks index 0 of it.
     func playNext(_ entries: [QueueEntry]) {
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.following && intentSuppression == 0 {
+            for entry in entries.reversed() { room.enqueue(entry, next: true) }
+            return
+        }
+        #endif
         guard !entries.isEmpty else { return }
         noteLocalIntent()
         let wasEmpty = queue.isEmpty
@@ -553,6 +560,13 @@ extension PlaybackController {
     /// playing one — and with nothing playing there is no such item. The song
     /// then simply sat there until Next was pressed.
     func addToQueue(_ entry: QueueEntry) {
+        #if os(iOS)
+        let room = DirectListening.shared
+        if room.following && intentSuppression == 0 {
+            room.enqueue(entry)
+            return
+        }
+        #endif
         noteLocalIntent()
         let wasEmpty = queue.isEmpty
         var entry = entry

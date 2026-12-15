@@ -150,7 +150,7 @@ struct BitChordApp: App {
                         binding?.onLocalIntent()
                         #if os(iOS)
                         let direct = DirectListening.shared
-                        if direct.active && !direct.hosting { direct.leave() }
+                        if direct.following { direct.leave() }
                         #endif
                     }
                     // Offer what is playing to the listener's other devices. The

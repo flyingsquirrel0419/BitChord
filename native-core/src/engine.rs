@@ -24,6 +24,7 @@ use std::sync::{Arc, Mutex};
 
 #[derive(uniffi::Object)]
 pub struct PlayerEngine {
+    direct: Arc<crate::direct_audio::DirectAudio>,
     pub(super) commands: crossbeam_channel::Sender<Command>,
     pub(super) command_rx: Mutex<Option<crossbeam_channel::Receiver<Command>>>,
     pub(super) events: Arc<SharedEvents>,
@@ -102,10 +103,21 @@ pub struct PlayerEngine {
 
 #[uniffi::export]
 impl PlayerEngine {
+    pub fn set_direct_audio(&self, enabled: bool) {
+        self.direct.enable(enabled);
+    }
+    pub fn direct_packet(&self) -> Vec<u8> {
+        self.direct.packet()
+    }
+    pub fn decode_direct_packet(&self, packet: Vec<u8>) -> Vec<u8> {
+        self.direct.decode(&packet)
+    }
+
     #[uniffi::constructor]
     pub fn new() -> Arc<Self> {
         let (tx, rx) = crossbeam_channel::unbounded::<Command>();
         Arc::new(Self {
+            direct: Arc::default(),
             commands: tx,
             command_rx: Mutex::new(Some(rx)),
             events: Arc::new(SharedEvents::default()),
@@ -261,6 +273,7 @@ impl PlayerEngine {
             .map_err(|e| EngineError::StreamInit(e.to_string()))?;
 
         let control = OutputControl {
+            direct: self.direct.clone(),
             shutdown: self.shutdown.clone(),
             commands: self.commands.clone(),
             stream: self.stream.clone(),

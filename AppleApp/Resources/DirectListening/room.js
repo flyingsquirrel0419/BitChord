@@ -1,13 +1,14 @@
 // Signalling sees the room identifier, never the invitation key.
-// Guests request fresh snapshots; a random challenge binds each response
-// to one outstanding request even across app launches and clock changes.
+// A two-sided nonce binds each encrypted packet to a single channel.
 "use strict";
 const notify = data => window.webkit.messageHandlers.direct.postMessage(data);
 const encode = text => new TextEncoder().encode(text);
 const pack = bytes => btoa(String.fromCharCode(...bytes));
 const unpack = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
-let peer, key, host, outgoing, poll, health, lastReply;
-const listeners = new Set(), pending = new Map();
+let peer, key, host, outgoing, health;
+const listeners = new Set();
+let source = null, locked = false, permission;
+const random = () => pack(crypto.getRandomValues(new Uint8Array(16)));
 async function seal(value, direction) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const bytes = await crypto.subtle.encrypt({name:"AES-GCM", iv, additionalData:encode(direction)},
@@ -24,73 +25,172 @@ function fail(reason) {
     if (!peer) return;
     const old = peer;
     peer = null;
-    clearInterval(poll);
     clearInterval(health);
     old.destroy();
     notify({event:"failed", reason});
 }
-function accept(c) {
-    if (!host || listeners.size >= 9) { c.close(); return; }
-    listeners.add(c);
-    let verified = false, last = -Infinity;
-    const timeout = setTimeout(() => drop(), 12000);
-    function drop() {
-        if (!listeners.delete(c)) return;
-        clearTimeout(timeout);
-        c.close();
-        if (verified) notify({event:"left"});
+// Serialize encryption and decryption so commands cannot overtake one another.
+// Drop late audio instead of letting it delay controls indefinitely.
+function send(c, type, value) {
+    if (!c?.open || !c.session || (host && !c.verified)) return;
+    if (type === "audio" && (c.queued > 4 || c.dataChannel?.bufferedAmount > 24000)) return;
+    c.queued++;
+    const seq = ++c.sent;
+    c.tx = c.tx.then(async () => {
+        if (!c.open) return;
+        c.send(await seal({seq,type,value},(host ? "down" : "up")+c.session));
+    }).catch(() => c.close()).finally(() => c.queued--);
+}
+function broadcast(type, value) {
+    for (const c of listeners) if (c !== source) send(c,type,value);
+}
+function switchSource(id) {
+    if (!host) return;
+    const next = id ? [...listeners].find(c => c.slot === id && c.requested) : null;
+    if (id && !next) return;
+    source = next;
+    notify({event:"source",local:!source});
+    for (const c of listeners) {
+        const token = c === source ? c.requested : "";
+        c.requested = null;
+        send(c,"source",token);
     }
-    c.on("close", drop);
-    c.on("error", drop);
-    c.on("data", async wire => {
-        try {
-            if (performance.now() - last < 150) return;
-            last = performance.now();
-            const nonce = await openPacket(wire,"request");
-            if (!c.open || typeof nonce !== "string" || nonce.length !== 24) return drop();
-            if (!verified) {
-                clearTimeout(timeout);
-                verified = true;
-                notify({event:"joined"});
+}
+function decline(id) {
+    const c = [...listeners].find(c => c.slot === id);
+    if (c) {
+        c.requested = null;
+        send(c,"declined",true);
+    }
+}
+function setLocked(value) {
+    if (!host) return;
+    locked = value;
+    if (locked && source) switchSource("");
+    for (const c of listeners) {
+        if (locked && c.requested) decline(c.slot);
+        send(c,"locked",locked);
+    }
+}
+function offer() {
+    if (host) return;
+    permission = random();
+    send(outgoing,"offer",permission);
+}
+function returnSource() {
+    if (host) switchSource("");
+    else { permission = null; send(outgoing,"return",true); }
+}
+function control(value) {
+    if (host) {
+        if (source) send(source,"control",value);
+        else notify({event:"control",value});
+    } else send(outgoing,"control",value);
+}
+function publish(type,value) {
+    if (host) {
+        if (!source) broadcast(type,value);
+    } else send(outgoing,type,value);
+}
+function receive(c,type,value) {
+    if (host) {
+        if (type === "offer" && typeof value === "string" && value.length === 24) {
+            if (locked || [...listeners].some(other => other.requested)) {
+                send(c,"declined",true);
+                return;
             }
-            // Ask Swift for the current position only when a listener needs it.
-            notify({event:"request", id:c.connectionId, nonce});
-        } catch { drop(); }
-    });
+            c.requested=value;
+            notify({event:"offer",id:c.slot});
+        } else if (type === "return") {
+            c.requested=null;
+            if (source === c) switchSource("");
+            else notify({event:"withdraw",id:c.slot});
+        }
+        else if (type === "control" && !locked && c !== source) {
+            const now = performance.now();
+            if (now - c.lastControl >= 1000) {
+                c.lastControl = now;
+                c.controls = 0;
+            }
+            if (++c.controls > 12) return;
+            control(value);
+        } else if (c === source && (type === "audio" || type === "state" || type === "notice")) {
+            notify({event:type,value});
+            broadcast(type,value);
+        }
+    } else {
+        if (type === "declined") {
+            permission=null;
+            notify({event:"declined"});
+        } else if (type === "source") {
+            if (value && (!permission || permission !== value)) { returnSource(); return; }
+            permission = null;
+            notify({event:"source",local:!!value});
+        } else if (type === "locked" || type === "control" || type === "state" || type === "audio" || type === "notice") {
+            notify({event:type,value});
+        }
+    }
 }
-async function reply(id, nonce, snapshot) {
-    const c = [...listeners].find(x => x.connectionId === id);
-    if (!c?.open) return;
-    const wire = await seal({nonce, snapshot},"state");
-    if (c.open) c.send(wire);
-}
-function follow(c) {
-    outgoing = c;
-    c.on("error", () => fail("webrtc"));
-    c.on("close", () => fail("closed"));
-    c.on("open", () => {
-        notify({event:"channel"});
-        lastReply = performance.now();
-        const request = async () => {
-            if (!peer || !c.open || performance.now()-lastReply > 12000) return fail("timeout");
-            const nonce = pack(crypto.getRandomValues(new Uint8Array(16)));
-            pending.set(nonce,performance.now());
-            try { c.send(await seal(nonce,"request")); } catch { fail("webrtc"); }
-        };
-        poll = setInterval(request,750);
-        request();
+function wireRoom(c) {
+    if (host) {
+        if (listeners.size >= 9) { c.close(); return; }
+        listeners.add(c);
+    } else outgoing = c;
+    const slot=random();
+    Object.assign(c,{slot,tx:Promise.resolve(),queued:0,sent:0,received:0,lastControl:-Infinity});
+    let rx=Promise.resolve(),closed=false,waiting=0;
+    let seen=performance.now();
+    const watchdog=setInterval(() => {
+        if (performance.now()-seen > 15000) drop("timeout");
+        else if (c.session) send(c,"ping",0);
+    },3000);
+    function drop(reason) {
+        if (closed) return;
+        closed=true;
+        clearInterval(watchdog);
+        listeners.delete(c);
+        if (source === c) switchSource("");
+        if (host && c.verified) notify({event:"left",id:slot});
+        c.close();
+        if (!host) fail(reason);
+    }
+    c.on("close",()=>drop("closed"));
+    c.on("error",()=>drop("webrtc"));
+    c.on("open",async () => {
+        if (!host) {
+            notify({event:"channel"});
+            try { c.send(await seal(slot,"hello")); } catch { drop("invalid"); }
+        }
     });
-    c.on("data", async wire => {
-        try {
-            const {nonce,snapshot} = await openPacket(wire,"state");
-            const start = pending.get(nonce);
-            if (start === undefined) return;
-            for (const [n,t] of pending) if (t <= start) pending.delete(n);
-            const rtt = performance.now()-start;
-            if (rtt > 3000) return;
-            lastReply = performance.now();
-            notify({event:"state",snapshot,rtt});
-        } catch { fail("invalid"); }
+    c.on("data", wire => {
+        if (++waiting > 80) return drop("invalid");
+        rx=rx.then(async () => {
+            if (closed) return;
+            if (!c.session) {
+                if (host) {
+                    const guest=await openPacket(wire,"hello");
+                    if (typeof guest !== "string" || guest.length!==24 || closed) return drop("invalid");
+                    c.send(await seal(slot,"welcome"+guest));
+                    c.session=guest+slot;
+                } else {
+                    const server=await openPacket(wire,"welcome"+slot);
+                    if (typeof server !== "string" || server.length!==24 || closed) return drop("invalid");
+                    c.session=slot+server;
+                    send(c,"ack",true);
+                    notify({event:"joined"});
+                }
+                return;
+            }
+            const {seq,type,value}=await openPacket(wire,(host?"up":"down")+c.session);
+            if (closed || seq !== ++c.received) return drop("invalid");
+            seen=performance.now();
+            if (host && !c.verified) {
+                if (type !== "ack") return drop("invalid");
+                c.verified=true;
+                notify({event:"joined"});
+                send(c,"locked",locked);
+            } else if (type!=="ping") receive(c,type,value);
+        }).catch(()=>drop("invalid")).finally(()=>waiting--);
     });
 }
 async function start(room, secret, hosting) {
@@ -104,12 +204,12 @@ async function start(room, secret, hosting) {
         if (!host && outgoing?.open) return;
         if (peer) peer.reconnect();
     });
-    peer.on("connection",accept);
+    peer.on("connection",c => host ? wireRoom(c) : c.close());
     peer.on("open",() => {
         if (host) notify({event:"ready"});
         else if (!outgoing) {
             notify({event:"connecting"});
-            follow(peer.connect(room,{serialization:"json",reliable:true}));
+            wireRoom(peer.connect(room,{serialization:"json",reliable:true}));
         }
     });
     health = setInterval(() => {

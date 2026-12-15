@@ -49,6 +49,7 @@ lofty = "0.25"
 ureq = { version = "2", features = ["native-tls"] }
 
 # Mixer plumbing: control→render commands and the real-time output ring.
+opusic-sys = "0.7.5"
 crossbeam-channel = "0.5"
 rtrb = "0.3"
 

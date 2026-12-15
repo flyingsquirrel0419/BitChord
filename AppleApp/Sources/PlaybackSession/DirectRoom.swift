@@ -5,7 +5,7 @@ struct DirectInvite: Equatable {
     let secret: String
 
     init() {
-        room = "bc-" + UUID().uuidString.lowercased()
+        room = "jam-" + UUID().uuidString.lowercased()
         secret = Data((0..<32).map { _ in UInt8.random(in: 0...255) }).base64EncodedString()
     }
 
@@ -17,11 +17,11 @@ struct DirectInvite: Equatable {
 
     init?(_ input: String) {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let prefix = "bitchord://direct/bc-"
+        let prefix = "bitchord://direct/jam-"
         guard text.hasPrefix(prefix), text.utf8.count == prefix.utf8.count + 80 else { return nil }
         let parts = text.dropFirst(prefix.count).split(separator: "#")
         guard parts.count == 2, parts[0].count == 36, UUID(uuidString: String(parts[0])) != nil else { return nil }
-        room = "bc-" + parts[0]
+        room = "jam-" + parts[0]
         secret = parts[1].replacingOccurrences(of: "_", with: "/")
             .replacingOccurrences(of: "-", with: "+") + "="
         guard let data = Data(base64Encoded: secret), data.count == 32,
@@ -30,14 +30,18 @@ struct DirectInvite: Equatable {
 }
 
 struct DirectSong: Codable, Equatable {
+    enum Kind: String, Codable { case youtube, addon, library }
     let id: String
     let title: String
     let artist: String
+    var kind: Kind = .youtube
 
     var valid: Bool {
-        id.utf8.count == 11 && id.utf8.allSatisfy {
+        guard title.utf8.count <= 180, artist.utf8.count <= 180 else { return false }
+        if kind != .youtube { return id.isEmpty && !title.isEmpty }
+        return id.utf8.count == 11 && id.utf8.allSatisfy {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0 == 45 || $0 == 95
-        } && title.utf8.count <= 256 && artist.utf8.count <= 256
+        }
     }
 }
 
@@ -45,31 +49,34 @@ struct DirectFrame: Codable {
     let songs: [DirectSong]
     let playing: Bool
     let position: Double
+    var duration: Double = 0
 
-    func target(rtt: Double) -> Double? {
-        guard songs.count <= 6, songs.allSatisfy({ $0.valid }),
-              (0...86400).contains(position), (0...3000).contains(rtt) else { return nil }
-        return position + (playing ? rtt / 2000 : 0)
+    var valid: Bool {
+        songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
+            (0...604800).contains(position) && (0...604800).contains(duration)
     }
 }
 
-struct DirectDrift {
-    private var previousMiss = false
-    private var lastSeek = -Double.infinity
+struct RoomCommand: Codable {
+    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext }
+    let action: Action
+    var seconds: Double? = nil
+    var song: DirectSong? = nil
 
-    mutating func needsSeek(target: Double, actual: Double, now: Double) -> Bool {
-        let delta = abs(target - actual)
-        guard delta > 0.45, now - lastSeek >= 3 else { previousMiss = false; return false }
-        guard previousMiss || delta > 2 else { previousMiss = true; return false }
-        previousMiss = false
-        lastSeek = now
-        return true
+    var valid: Bool {
+        switch action {
+        case .seek: return seconds.map { (0...604800).contains($0) } == true
+        case .add, .playNext:
+            guard let song else { return false }
+            return song.valid && song.kind != .library
+        default: return song == nil && seconds == nil
+        }
     }
 }
 
 /// Only fixed codes cross into diagnostics. Peer errors can contain invite data.
 enum DirectFailure: String {
-    case invite, startup, signaling, missing, network, refused, lost, timeout, invalid, interrupted
+    case audio, invite, startup, signaling, missing, network, refused, lost, timeout, invalid, interrupted
 
     init(code: String?, connected: Bool) {
         switch code {
@@ -85,6 +92,7 @@ enum DirectFailure: String {
 
     var title: String {
         switch self {
+        case .audio: return "Room audio stopped"
         case .invite: return "Incomplete invite"
         case .startup: return "Direct listening couldn’t start"
         case .signaling: return "Can’t reach the room service"
@@ -100,6 +108,7 @@ enum DirectFailure: String {
 
     var hint: String {
         switch self {
+        case .audio: return "Check your audio output and rejoin the room."
         case .invite: return "Copy the whole link from the host, including everything after #."
         case .startup: return "Reopen BitChord and try again. If this continues, send the app diagnostic report."
         case .signaling: return "Check your internet connection and try again in a moment."
