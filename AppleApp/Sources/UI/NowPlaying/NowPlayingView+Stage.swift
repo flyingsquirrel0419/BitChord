@@ -107,7 +107,7 @@ extension NowPlayingView {
     var artworkSwipe: some Gesture {
         DragGesture(minimumDistance: 30).onEnded { value in
             #if os(iOS)
-            let phone = !NowPlayingTakeover.usesTabletCover
+            let phone = !NowPlayingTakeover.usesTabletControls
             #else
             let phone = false
             #endif
@@ -174,6 +174,7 @@ extension NowPlayingView {
             // Hero size is the actual viewport width, independent of the
             // remaining height above the controls.
             .frame(width: side, height: side)
+            #if os(macOS)
             .overlay(alignment: .top) {
                 if let caption = playbackOriginCaption {
                     Text(caption)
@@ -183,6 +184,7 @@ extension NowPlayingView {
                         .padding(.top, 22)
                 }
             }
+            #endif
             .accessibilityLabel(controller.current?.title ?? "Nothing playing")
         } else {
             VideoSurface(cornerRadius: 12, announcesLoading: true, presentation: .card) {

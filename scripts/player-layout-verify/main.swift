@@ -29,6 +29,17 @@ check("tablet queue and lyrics keep their existing position",
 check("tablet artwork keeps its existing position",
       PlayerLayout.portraitHeaderInset(showsCloseButton: false, onMain: true) == 0)
 
+func extendsTop(_ size: CGSize = CGSize(width: 402, height: 750),
+                tablet: Bool = false, main: Bool = true, full: Bool = true, video: Bool = false) -> Bool {
+    PlayerLayout.extendsArtworkToTop(size: size, tablet: tablet, onMain: main, fullBleed: full, video: video)
+}
+check("phone portrait fills the status bar area", extendsTop())
+check("phone queue and lyrics respect the top safe area", !extendsTop(main: false))
+check("contained artwork stays below status bar", !extendsTop(full: false))
+check("video keeps its safe area", !extendsTop(video: true))
+check("narrow iPad retains its tablet header", !extendsTop(tablet: true))
+check("landscape retains two-column insets", !extendsTop(CGSize(width: 844, height: 390)))
+
 func landscape(_ label: String, _ width: CGFloat, _ height: CGFloat, _ want: Bool) {
     let got = PlayerLayout.takesLandscapeShape(width: width, height: height)
     check(

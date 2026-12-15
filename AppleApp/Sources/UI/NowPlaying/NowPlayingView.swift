@@ -13,10 +13,8 @@ import AppKit
 
 /// Full Now Playing (UI spec §3.3). On macOS this *is* the window: traffic
 /// lights stay, back / volume / AirPlay live in the real toolbar, and the
-/// wash shows through a hidden title. On iPhone it is a swipe-to-dismiss
-/// sheet that zooms from the mini player; on iPad a full-screen cover with
-/// Music's grabber-plus-swipe dismissal (a sheet can no longer be trusted
-/// full-screen — `.page` sizing presented as a floating card on iPadOS 27).
+/// wash shows through a hidden title. On iOS the full-screen player zooms from the mini
+/// player. Swipe down on the iPhone artwork or the iPad grabber to dismiss.
 struct NowPlayingView: View {
     @Environment(PlaybackController.self) var controller
     @Environment(AppModel.self) var appModel

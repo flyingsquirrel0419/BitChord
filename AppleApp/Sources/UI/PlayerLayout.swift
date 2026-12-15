@@ -21,7 +21,15 @@ import Foundation
 enum PlayerLayout {
     static let closeButtonSide: CGFloat = 44
 
-    // The artwork already leaves room for the floating sheet controls.
+    /// Only the main portrait cover can extend behind the status bar.
+    static func extendsArtworkToTop(size: CGSize, tablet: Bool, onMain: Bool,
+                                    fullBleed: Bool, video: Bool) -> Bool {
+        !tablet && onMain && !video &&
+            !takesLandscapeShape(width: size.width, height: size.height) &&
+            usesFullBleedArtwork(width: size.width, preferenceEnabled: fullBleed)
+    }
+
+    // Keep queue and lyrics content below the floating close button.
     static func portraitHeaderInset(showsCloseButton: Bool, onMain: Bool) -> CGFloat {
         showsCloseButton && !onMain ? closeButtonSide : 0
     }
