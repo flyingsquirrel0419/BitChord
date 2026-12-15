@@ -247,6 +247,12 @@ struct BitChordApp: App {
                 // `MacTransportKeys`.
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
+                #if os(iOS)
+                .onChange(of: DirectListening.shared.failure) { _, issue in
+                    guard let issue, !appModel.listenTogetherPresented else { return }
+                    toast.show("Listen together · " + issue.title, kind: .failure)
+                }
+                #endif
                 .onOpenURL { url in
                     #if os(iOS)
                     if url.scheme?.lowercased() == "bitchord", url.host?.lowercased() == "direct" {

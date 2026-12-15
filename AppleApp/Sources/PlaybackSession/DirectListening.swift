@@ -13,7 +13,19 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var listeners = 0
     private(set) var songs: [DirectSong] = []
     private(set) var message = ""
-    var input = ""
+    private(set) var failure: DirectFailure?
+    private(set) var retryHost = false
+    private(set) var stage = "idle"
+    var input = "" {
+        didSet { if oldValue != input && !active { failure = nil } }
+    }
+    func dismissFailure() { failure = nil }
+
+    private func progress(_ name: String, _ text: String) {
+        stage = name
+        message = text
+        PlaybackDebugLog.shared.record("Direct listening role=\(hosting ? "host" : "guest") stage=\(name)")
+    }
     var inviteLink: String? { hosting && ready ? invite?.link : nil }
 
     var following: Bool { active && !hosting && followed != nil }
@@ -29,20 +41,23 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     func attach(_ player: PlaybackController) { controller = player }
 
     func start(host: Bool) {
-        guard !active, controller != nil, PartyCoordinator.shared.membership == nil else { return }
+        guard !active, PartyCoordinator.shared.membership == nil else { return }
+        failure = nil
+        hosting = host
+        stage = "start"
+        guard controller != nil else { failed(.startup); return }
         guard let room = host ? DirectInvite() : DirectInvite(input) else {
-            message = "Paste the full direct invite, including the part after #."
+            failed(.invite)
             return
         }
         guard let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "DirectListening") else {
-            message = "Direct listening is unavailable in this build."
+            failed(.startup)
             return
         }
-        input = ""
+        if host { input = "" }
         invite = room
-        hosting = host
         active = true
-        message = "Connecting…"
+        progress("loading", "Starting…")
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.preferences.inactiveSchedulingPolicy = .none
@@ -58,11 +73,14 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         timeout?.cancel()
         timeout = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(seconds)) } catch { return }
-            self?.failed()
+            guard let self, self.active else { return }
+            self.failed(self.stage == "loading" ? .startup : .timeout)
         }
     }
 
     func leave() {
+        failure = nil
+        stage = "idle"
         timeout?.cancel()
         web?.configuration.userContentController.removeScriptMessageHandler(forName: "direct")
         web?.navigationDelegate = nil
@@ -81,14 +99,26 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         drift = DirectDrift()
     }
 
-    private func failed() {
-        guard active else { return }
+    private func failed(_ reason: DirectFailure) {
+        let host = hosting
+        let link = invite?.link
+        PlaybackDebugLog.shared.record("Direct listening role=\(host ? "host" : "guest") stage=\(stage) error=\(reason.rawValue)")
         leave()
-        message = "Could not stay connected. Check the invite and try another network."
+        if !host, let link, input.isEmpty { input = link }
+        retryHost = host
+        failure = reason
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        if webView === web { failed() }
+        if webView === web { failed(.interrupted) }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if webView === web { failed(.startup) }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if webView === web { failed(.startup) }
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive event: WKScriptMessage) {
@@ -97,16 +127,19 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
               let controller, let invite else { return }
         guard PartyCoordinator.shared.membership == nil else { leave(); return }
         switch kind {
+        case "connecting" where !hosting: progress("peer", "Connecting to host…")
+        case "channel" where !hosting: progress("channel", "Waiting for playback…")
         case "loaded":
+            progress("signaling", hosting ? "Opening room…" : "Finding room…")
             view.callAsyncJavaScript("await start(room,secret,hosting)",
                 arguments: ["room":invite.room, "secret":invite.secret, "hosting":hosting],
                 in: nil, in: .page) { [weak self, weak view] result in
-                    if case .failure = result, self?.web === view { self?.failed() }
+                    if case .failure = result, let view, self?.web === view { self?.failed(.startup) }
                 }
         case "ready" where hosting:
             timeout?.cancel()
             ready = true
-            message = "Room open"
+            progress("ready", "Room open")
         case "joined" where hosting: listeners += 1
         case "left" where hosting: listeners = max(0, listeners - 1)
         case "request" where hosting:
@@ -119,12 +152,16 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
             guard let object = body["snapshot"] as? [String:Any], let rtt = body["rtt"] as? Double,
                   let data = try? JSONSerialization.data(withJSONObject: object),
                   let frame = try? JSONDecoder().decode(DirectFrame.self, from: data),
-                  let target = frame.target(rtt: rtt) else { failed(); return }
+                  let target = frame.target(rtt: rtt) else { failed(.invalid); return }
+            if !ready {
+                progress("ready", "Connected")
+                if input == invite.link || DirectInvite(input) == invite { input = "" }
+            }
             armTimeout(15)
             ready = true
             if songs != frame.songs { songs = frame.songs }
             controller.withLocalIntentSuppressed { follow(frame, target: target, player: controller) }
-        case "failed": failed()
+        case "failed": failed(DirectFailure(code: body["reason"] as? String, connected: ready))
         default: break
         }
     }
@@ -144,7 +181,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     }
 
     private func follow(_ frame: DirectFrame, target: Double, player: PlaybackController) {
-        guard !player.wasInterrupted else { leave(); return }
+        guard !player.wasInterrupted else { failed(.interrupted); return }
         let now = ProcessInfo.processInfo.systemUptime
         guard let track = frame.songs.first, frame.playing else {
             hostPaused = true

@@ -20,14 +20,14 @@ async function openPacket(wire, direction) {
         additionalData:encode(direction)}, key, unpack(wire.slice(16)));
     return JSON.parse(new TextDecoder().decode(data));
 }
-function fail() {
+function fail(reason) {
     if (!peer) return;
     const old = peer;
     peer = null;
     clearInterval(poll);
     clearInterval(health);
     old.destroy();
-    notify({event:"failed"});
+    notify({event:"failed", reason});
 }
 function accept(c) {
     if (!host || listeners.size >= 9) { c.close(); return; }
@@ -66,15 +66,16 @@ async function reply(id, nonce, snapshot) {
 }
 function follow(c) {
     outgoing = c;
-    c.on("error", fail);
-    c.on("close", fail);
+    c.on("error", () => fail("webrtc"));
+    c.on("close", () => fail("closed"));
     c.on("open", () => {
+        notify({event:"channel"});
         lastReply = performance.now();
         const request = async () => {
-            if (!peer || !c.open || performance.now()-lastReply > 12000) return fail();
+            if (!peer || !c.open || performance.now()-lastReply > 12000) return fail("timeout");
             const nonce = pack(crypto.getRandomValues(new Uint8Array(16)));
             pending.set(nonce,performance.now());
-            try { c.send(await seal(nonce,"request")); } catch { fail(); }
+            try { c.send(await seal(nonce,"request")); } catch { fail("webrtc"); }
         };
         poll = setInterval(request,750);
         request();
@@ -89,7 +90,7 @@ function follow(c) {
             if (rtt > 3000) return;
             lastReply = performance.now();
             notify({event:"state",snapshot,rtt});
-        } catch { fail(); }
+        } catch { fail("invalid"); }
     });
 }
 async function start(room, secret, hosting) {
@@ -97,8 +98,8 @@ async function start(room, secret, hosting) {
     key = await crypto.subtle.importKey("raw",unpack(secret),"AES-GCM",false,["encrypt","decrypt"]);
     const options = {secure:true, config:{iceServers:[{urls:"stun:stun.l.google.com:19302"}]}};
     peer = new Peer(host ? room : "bc-"+crypto.randomUUID(),options);
-    peer.on("error",fail);
-    peer.on("close",fail);
+    peer.on("error", error => fail(error.type));
+    peer.on("close", () => fail("socket-closed"));
     peer.on("disconnected",() => {
         if (!host && outgoing?.open) return;
         if (peer) peer.reconnect();
@@ -106,10 +107,13 @@ async function start(room, secret, hosting) {
     peer.on("connection",accept);
     peer.on("open",() => {
         if (host) notify({event:"ready"});
-        else if (!outgoing) follow(peer.connect(room,{serialization:"json",reliable:true}));
+        else if (!outgoing) {
+            notify({event:"connecting"});
+            follow(peer.connect(room,{serialization:"json",reliable:true}));
+        }
     });
     health = setInterval(() => {
-        if (host && peer?.disconnected) fail();
+        if (host && peer?.disconnected) fail("socket-closed");
     },15000);
 }
 notify({event:"loaded"});

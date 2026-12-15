@@ -66,3 +66,50 @@ struct DirectDrift {
         return true
     }
 }
+
+/// Only fixed codes cross into diagnostics. Peer errors can contain invite data.
+enum DirectFailure: String {
+    case invite, startup, signaling, missing, network, refused, lost, timeout, invalid, interrupted
+
+    init(code: String?, connected: Bool) {
+        switch code {
+        case "peer-unavailable": self = .missing
+        case "network", "server-error", "socket-error", "socket-closed", "unavailable-id": self = .signaling
+        case "browser-incompatible", "startup": self = .startup
+        case "timeout": self = .timeout
+        case "invalid": self = .invalid
+        case "closed": self = connected ? .lost : .refused
+        default: self = connected ? .lost : .network
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .invite: return "Incomplete invite"
+        case .startup: return "Direct listening couldn’t start"
+        case .signaling: return "Can’t reach the room service"
+        case .missing: return "Room not found"
+        case .network: return "Direct connection failed"
+        case .refused: return "Couldn’t join the room"
+        case .lost: return "Connection lost"
+        case .timeout: return "Connection timed out"
+        case .invalid: return "Couldn’t read playback updates"
+        case .interrupted: return "Direct listening interrupted"
+        }
+    }
+
+    var hint: String {
+        switch self {
+        case .invite: return "Copy the whole link from the host, including everything after #."
+        case .startup: return "Reopen BitChord and try again. If this continues, send the app diagnostic report."
+        case .signaling: return "Check your internet connection and try again in a moment."
+        case .missing: return "Ask the host to open the room and share the latest invite."
+        case .network: return "This network may block direct connections. Switch between Wi-Fi and mobile data."
+        case .refused: return "Check that the room has space and you have the latest invite."
+        case .lost: return "Check that the host still has BitChord open, then rejoin."
+        case .timeout: return "Keep BitChord open on both devices. If it happens again, try another network."
+        case .invalid: return "Check the invite and make sure both devices use the latest build."
+        case .interrupted: return "Return to BitChord and reconnect when you’re ready."
+        }
+    }
+}
