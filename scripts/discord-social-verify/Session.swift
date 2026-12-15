@@ -1,8 +1,14 @@
 import Foundation
 
+enum DiscordArtistLookup {
+    static func channel(_ artist: String) async -> String? { nil }
+}
 struct QueueEntry {
     var id = "track", title = "song", artist = "artist"
-    var thumbnailUrl: String?
+    var thumbnailUrl: String? = "https://lh3.ggpht.com/cover=w80-h80"
+    var source = "yt:7CTJcHjkq0E"
+    var videoId: String? = "7CTJcHjkq0E"
+    var artistId: String? = "UCCF_6PwrZf1u70yghKms3Mw"
     var isLocal = false
 }
 @MainActor final class PlaybackController {
@@ -50,11 +56,15 @@ struct PlatformSettings {
         let now = Date()
         service.tick(now: now)
         precondition(service.linked && publications() == 1)
+        rejectCover()
         player.position = 6
         service.tick(now: now.addingTimeInterval(6))
-        precondition(publications() == 1)
+        precondition(publications() == 2)
+        player.position = 12
+        service.tick(now: now.addingTimeInterval(12))
+        precondition(publications() == 2)
         player.isPlaying = false
-        service.tick(now: now.addingTimeInterval(8))
+        service.tick(now: now.addingTimeInterval(14))
         precondition(publications() == 0)
         simulate(Int32(BCFailed))
         service.tick()

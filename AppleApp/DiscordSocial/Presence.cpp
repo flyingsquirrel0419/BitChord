@@ -121,10 +121,22 @@ void BCClear() {
     if (phase == BCReady) client->ClearRichPresence();
 }
 
-void BCShare(const char *title, const char *artist, const char *art, uint64_t start, uint64_t end) {
+void BCShare(const char *title, const char *artist, const char *art,
+             const char *songURL, const char *artistURL, uint64_t start, uint64_t end) {
     if (phase != BCReady) return;
     Activity activity;
     activity.SetType(ActivityTypes::Listening);
+    activity.SetName("YT Music");
+    activity.SetStatusDisplayType(StatusDisplayTypes::Name);
+    auto addLink = [&](const char *label, const char *url) {
+        if (!*url) return;
+        ActivityButton button;
+        button.SetLabel(label);
+        button.SetUrl(url);
+        activity.AddButton(button);
+    };
+    addLink("Play Song", songURL);
+    addLink("View Artist", artistURL);
     activity.SetDetails(std::string(title));
     if (*artist) activity.SetState(std::string(artist));
     if (*art) {

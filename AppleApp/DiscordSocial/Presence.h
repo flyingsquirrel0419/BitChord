@@ -14,7 +14,8 @@ void BCStop(void);
 int BCPump(void);
 const char *BCPendingRefresh(void);
 void BCAcknowledgeRefresh(void);
-void BCShare(const char *title, const char *artist, const char *art, uint64_t start, uint64_t end);
+void BCShare(const char *title, const char *artist, const char *art,
+             const char *songURL, const char *artistURL, uint64_t start, uint64_t end);
 void BCClear(void);
 int BCShareFailed(void);
 #ifdef __cplusplus

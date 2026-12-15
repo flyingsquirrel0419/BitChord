@@ -15,6 +15,33 @@ final class DiscordPresence {
     private weak var player: PlaybackController?
     private var pump: Task<Void, Never>?
     private var previous: ListeningActivity?
+    private var coverAttempt = 0
+    private var retryAfter = Date.distantPast
+    private var artistLookup: Task<Void, Never>?
+    private var lookupName: String?
+    private var lookupID: String?
+
+    private func channel(for song: QueueEntry) -> String? {
+        if let id = song.artistId, id.hasPrefix("UC") { return id }
+        guard song.source.hasPrefix("yt:"), !song.isLocal, !song.artist.isEmpty else { return nil }
+        let name = song.artist
+        if name != lookupName {
+            artistLookup?.cancel()
+            lookupName = name
+            lookupID = nil
+            artistLookup = Task { @MainActor [weak self] in
+                // Avoid a search per tap while skipping rapidly.
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, self?.player?.isPlaying == true,
+                      self?.player?.current?.artist == name else { return }
+                let id = await DiscordArtistLookup.channel(name)
+                guard !Task.isCancelled, self?.lookupName == name else { return }
+                self?.lookupID = id
+            }
+        }
+        return lookupID
+    }
+
     private var awaitingUnlock = false
     private var lastCheck = Date.distantPast
     private var nextPublish = Date.distantPast
@@ -59,6 +86,7 @@ final class DiscordPresence {
     }
 
     func disconnect() {
+        artistLookup?.cancel()
         let saved = Keychain.get(key)
         defaults.removeObject(forKey: enabled)
         linked = false
@@ -83,6 +111,9 @@ final class DiscordPresence {
     func cancel() { if !linked && !revoking { stop("Connection cancelled.") } }
 
     private func stop(_ text: String) {
+        artistLookup?.cancel()
+        lookupName = nil
+        lookupID = nil
         pump?.cancel()
         pump = nil
         BCStop()
@@ -144,7 +175,8 @@ final class DiscordPresence {
         guard let player, player.isPlaying, let song = player.current,
               let current = ListeningActivity(
                 id: song.id, title: song.title, artist: song.artist, thumbnail: song.thumbnailUrl,
-                local: song.isLocal, position: player.position, duration: player.duration,
+                local: song.isLocal, videoID: song.source.hasPrefix("yt:") ? song.videoId : nil,
+                artistID: channel(for: song), position: player.position, duration: player.duration,
                 speed: Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)),
                 now: now.timeIntervalSince1970
               ) else {
@@ -155,9 +187,17 @@ final class DiscordPresence {
         let failed = BCShareFailed() != 0
         let status = failed ? "Connected · Update failed" : "Connected"
         if message != status { message = status }
-        guard now >= nextPublish, failed || current.changed(from: previous) else { return }
-        BCShare(current.title, current.artist, failed ? "" : current.art, current.start, current.end)
+        guard now >= nextPublish, current.changed(from: previous) || (failed && now >= retryAfter) else { return }
+        if previous?.id != current.id || previous?.art != current.art {
+            coverAttempt = 0
+        } else if failed {
+            coverAttempt = min(coverAttempt + 1, 2)
+        }
+        let image = coverAttempt == 0 ? current.art : (coverAttempt == 1 ? current.fallbackArt : "")
+        BCShare(current.title, current.artist, image, current.songURL, current.artistURL,
+                current.start, current.end)
         previous = current
-        nextPublish = now.addingTimeInterval(failed ? 30 : 5)
+        retryAfter = now.addingTimeInterval(coverAttempt == 2 ? 30 : 5)
+        nextPublish = now.addingTimeInterval(5)
     }
 }

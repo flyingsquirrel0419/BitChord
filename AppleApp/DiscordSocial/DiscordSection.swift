@@ -33,3 +33,14 @@ struct DiscordSection: View {
         }
     }
 }
+
+@MainActor
+enum DiscordArtistLookup {
+    static func channel(_ artist: String) async -> String? {
+        let name = ArtistCreditName.cleaned(artist)
+        guard !name.isEmpty,
+              let hits = try? await InnertubeSearch.shared.search(name, scope: "artists")
+        else { return nil }
+        return AppModel.artistMatch(name, in: hits)?.browseId
+    }
+}
