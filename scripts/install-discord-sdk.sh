@@ -6,13 +6,26 @@ tmp=$(mktemp -d)
 trap 'status=$?; rm -rf "$tmp"; exit "$status"' EXIT
 archive=${1:-"$HOME/SDKs/Discord/DiscordSocialSdk-1.11.25595.zip"}
 if [[ ! -f "$archive" ]]; then
-    if [[ -z "${DISCORD_SDK_URL:-}" ]]; then
-        echo "Supply a Discord Social SDK 1.11.25595 archive or a fresh download URL" >&2
+    if [[ -z "${DISCORD_SDK_1_11_25595_KEY:-}" ]]; then
+        echo "Supply the Discord Social SDK 1.11.25595 archive or configure the build key" >&2
         exit 1
     fi
     archive="$tmp/sdk.zip"
-    # Do not expose signed URL parameters in command arguments or logs.
-    printf 'url = "%s"\n' "$DISCORD_SDK_URL" | curl --proto '=https' -fsS --retry 2 -K - -o "$archive"
+    # Repository writers can read this draft. Pin the ciphertext before decrypting.
+    gh api -H 'Accept: application/octet-stream' \
+        repos/flyingsquirrel0419/BitChord/releases/assets/883699384 > "$tmp/sdk.enc"
+    encrypted=d1e3f649d682a0f6da71d92cf75bd3c68094344482adc959e7c7d22b88cda72c
+    [[ "$(shasum -a 256 "$tmp/sdk.enc" | cut -d ' ' -f1)" == "$encrypted" ]] || {
+        echo "Discord SDK asset checksum mismatch" >&2
+        exit 1
+    }
+    ssl=openssl
+    if [[ "$(uname -s)" == Darwin ]]; then
+        ssl="$(brew --prefix openssl@3)/bin/openssl"
+    fi
+    "$ssl" enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 \
+        -in "$tmp/sdk.enc" -out "$archive" -pass env:DISCORD_SDK_1_11_25595_KEY
+    unset DISCORD_SDK_1_11_25595_KEY
 fi
 expected=812828ee2d213c5abe59c4ecf7b008a5c94995fc542392e1ae3249556020d5e2
 [[ "$(shasum -a 256 "$archive" | cut -d ' ' -f1)" == "$expected" ]] || {

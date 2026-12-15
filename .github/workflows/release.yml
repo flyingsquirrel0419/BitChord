@@ -11,7 +11,7 @@ on:
         options: [build, draft, prerelease, publish]
         default: draft
       discord_sdk:
-        description: Include Discord Social SDK (requires the pinned archive or DISCORD_SDK_URL)
+        description: Include Discord Social SDK from the encrypted build archive
         type: boolean
         default: true
       prerelease_number:
@@ -66,7 +66,7 @@ jobs:
       - name: Prepare Discord Social SDK
         if: inputs.discord_sdk
         env:
-          DISCORD_SDK_URL: ${{ secrets.DISCORD_SDK_URL }}
+          DISCORD_SDK_1_11_25595_KEY: ${{ secrets.DISCORD_SDK_1_11_25595_KEY }}
         run: |
           scripts/install-discord-sdk.sh
           test -s AppleApp/Frameworks/discord_partner_sdk.xcframework/ios-arm64/discord_partner_sdk.framework/Headers/discordpp.h
