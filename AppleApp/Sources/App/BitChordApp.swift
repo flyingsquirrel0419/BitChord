@@ -116,6 +116,9 @@ struct BitChordApp: App {
                     PlaybackCodecCapabilities.shared.setAppleDolbyAvailable(value: AppleDolbyRenderer.available)
                     SecretStoreWiring.install()
                     LegacyDiscordCleanup.clearLoginData()
+                    #if DISCORD_SOCIAL_SDK
+                    DiscordPresence.shared.start(controller)
+                    #endif
                     AddonAuthKeysWiring.install()
                     ModuleEngineWiring.install()
                     PartySocket.register()
@@ -196,7 +199,12 @@ struct BitChordApp: App {
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { LegacyDiscordCleanup.retryIfNeeded() }
+                    if phase == .active {
+                        LegacyDiscordCleanup.retryIfNeeded()
+                        #if DISCORD_SOCIAL_SDK
+                        DiscordPresence.shared.resume()
+                        #endif
+                    }
                     appModel.scenePhase = phase
                     LoadingMonitor.shared.setActive(phase == .active)
                     if phase == .background {
@@ -233,6 +241,10 @@ struct BitChordApp: App {
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
                 .onOpenURL { url in
+                    #if DISCORD_SOCIAL_SDK
+                    // Discord SDK owns its callback. Never pass authorization URLs to the player.
+                    if url.scheme?.lowercased() == "discord-1582260861999906929" { return }
+                    #endif
                     if SettingsDeepLink.handle(url) {
                         #if os(iOS)
                         appModel.settingsPresented = true

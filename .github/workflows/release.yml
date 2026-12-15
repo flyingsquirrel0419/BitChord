@@ -10,6 +10,10 @@ on:
         type: choice
         options: [build, draft, prerelease, publish]
         default: draft
+      discord_sdk:
+        description: Include Discord Social SDK (requires the pinned archive or DISCORD_SDK_URL)
+        type: boolean
+        default: true
       prerelease_number:
         description: Optional preview number (e.g. 2); only for prerelease mode
         required: false
@@ -59,6 +63,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+      - name: Prepare Discord Social SDK
+        if: inputs.discord_sdk
+        env:
+          DISCORD_SDK_URL: ${{ secrets.DISCORD_SDK_URL }}
+        run: scripts/install-discord-sdk.sh
       - name: Install build tools
         run: |
           rustup target add aarch64-apple-darwin aarch64-apple-ios
@@ -76,8 +85,16 @@ jobs:
         run: |
           NATIVE_TARGETS="aarch64-apple-darwin aarch64-apple-ios" scripts/build-native-core.sh
           CONFIG=release scripts/build-shared-framework.sh
-          (cd AppleApp && xcodegen generate --spec project.yml)
+          spec=project.yml
+          if [[ "${{ inputs.discord_sdk }}" == true ]]; then
+            scripts/check-discord-social.sh
+            spec=project-discord.yml
+          fi
+          (cd AppleApp && xcodegen generate --spec "$spec")
           BITCHORD_BUILD_REVISION="$(git rev-parse --short=12 HEAD)" scripts/package-ios-ipa.sh "$VERSION" --output-dir build/release
+          if [[ "${{ inputs.discord_sdk }}" == true ]]; then
+            python3 scripts/verify-discord-ipa.py build/release/*.ipa
+          fi
           args=(--version "$VERSION" --output-dir build/release)
           if [[ "$MODE" == publish || "$MODE" == draft ]]; then
             args+=(--stable-repository "$GITHUB_REPOSITORY")

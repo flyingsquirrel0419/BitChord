@@ -114,9 +114,13 @@ struct AccountIntegrationsView: View {
                 }
             }
 
+            #if DISCORD_SOCIAL_SDK
+            DiscordSection()
+            #else
             Section("Discord Rich Presence") {
                 Text("Music sharing is paused. BitChord no longer uses Discord account tokens. To end a previous session, open Devices in Discord settings.")
             }
+            #endif
 
             Section {
                 Toggle(isOn: $listenEnabled) {

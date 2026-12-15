@@ -37,3 +37,14 @@ python3 scripts/prepare-ios-release.py --version "$VERSION" --output-dir build/r
 ```
 
 Verify that each subscription URL returns the new version and that the IPA size and SHA-256 match the version entry.
+
+## Discord Social SDK builds
+
+The base project works without the proprietary SDK. Its Discord login stays disabled. For an SDK-enabled iOS build, configure the public client for app `1582260861999906929` with the mobile redirect `discord-1582260861999906929:/authorize/callback` and enable Social SDK in the Discord developer portal. No client secret is used.
+
+1. Download Discord Social SDK for C++ version 1.11.25595 from the portal. Keep the archive outside the checkout.
+2. Run `scripts/install-discord-sdk.sh /path/to/DiscordSocialSdk-1.11.25595.zip`. The installer checks the pinned SHA-256 and copies only the release XCFramework into the ignored Frameworks directory.
+3. Run `scripts/check-discord-cleanup.sh` and `scripts/check-discord-social.sh`. Generate the project with `(cd AppleApp && xcodegen generate --spec project-discord.yml)` after preparing the normal shared and native frameworks.
+4. After packaging, run `python3 scripts/verify-discord-ipa.py path/to/file.ipa` to check the original BitChord scheme, Discord callback scheme and embedded SDK.
+
+For GitHub Actions select `discord_sdk=true`. Provision the runner at `~/SDKs/Discord/DiscordSocialSdk-1.11.25595.zip` or use a fresh, temporary `DISCORD_SDK_URL` Actions secret. Remove the secret after the SDK preparation step. Never commit the archive, binaries or signed URL. Test the OAuth round trip on device before promoting an SDK-enabled preview.

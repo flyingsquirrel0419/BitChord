@@ -1,0 +1,22 @@
+# Generate with xcodegen --spec project-discord.yml after installing the iOS SDK.
+include:
+  - project.yml
+targets:
+  BitChord:
+    settings:
+      base:
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DISCORD_SOCIAL_SDK"
+        SWIFT_OBJC_BRIDGING_HEADER: DiscordSocial/Presence.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+    sources:
+      - path: DiscordSocial
+    dependencies:
+      - framework: Frameworks/discord_partner_sdk.xcframework
+        embed: true
+        codeSign: true
+    info:
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: app.bitchord.BitChord.discord
+            CFBundleURLSchemes: [discord-1582260861999906929]
+        LSApplicationQueriesSchemes: [discord]

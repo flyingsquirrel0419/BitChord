@@ -1,0 +1,3 @@
+#include "Presence.h"
+void simulate(int value);
+int publications(void);
