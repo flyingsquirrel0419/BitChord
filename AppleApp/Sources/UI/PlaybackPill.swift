@@ -565,6 +565,10 @@ struct PlaybackPill: View {
                 PlatformSettings.shared.putString(key: "last_player_screen", value: "QUEUE")
                 appModel.nowPlayingPresented = true
             }
+            Button("Lyrics", systemImage: "quote.bubble") {
+                PlatformSettings.shared.putString(key: "last_player_screen", value: "LYRICS")
+                appModel.nowPlayingPresented = true
+            }
         } else {
             localQueueMenu
         }
@@ -734,7 +738,6 @@ struct PlaybackPill: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .accessibilityLabel("Lyrics")
-            .disabled(controller.followsRoom)
 
             queueButton
 

@@ -19,7 +19,17 @@ extension PlaybackController {
         lyricsAlignedLocally = nil
     }
 
+    /// Local engine callbacks can still arrive while listening to a room.
     func fetchLyrics(for entry: QueueEntry, refresh: Bool = false) {
+        guard !followsRoom else { return }
+        lookupLyrics(for: entry, refresh: refresh)
+    }
+
+    func reloadPlayerLyrics(refresh: Bool = false) {
+        lookupLyrics(for: playerTrack, refresh: refresh)
+    }
+
+    private func lookupLyrics(for track: QueueEntry?, refresh: Bool) {
         cancelLyricsAlignment()
         lyricsRequestGeneration &+= 1
         let requestGeneration = lyricsRequestGeneration
@@ -30,7 +40,10 @@ extension PlaybackController {
         // map whenever a new lookup begins.
         lyricsProviderStates = [:]
         lyricsProviderResults = [:]
-        lyricsProviderChoice = Self.storedProviderChoice(for: entry.id)
+        lyricTrackID = track?.id
+        lyricsProviderChoice = track.flatMap { entry in
+            followsRoom && entry.isLocal ? nil : Self.storedProviderChoice(for: entry.id)
+        }
         // Cleared rather than set: a new track has not been looked up yet, and a
         // stale "there are none" from the previous one would say so about this
         // one before anyone had asked.
@@ -39,6 +52,8 @@ extension PlaybackController {
         // a track change would show one song's words over another's music, which is
         // worse than having no translation at all.
         lyricsTranslator.reset()
+        lyricsLoading = false
+        guard let entry = track else { return }
         // A remote library's file is "local" in the sense that it needs no download,
         // but its `source` is an `https` address and cannot be opened for tags. Asking
         // again here is what keeps a remote row from trying to read a URL as a file.
@@ -50,16 +65,14 @@ extension PlaybackController {
             // Not a search that found nothing — a search that was never going to
             // be made, because the listener has lyrics off. "Unavailable" would
             // be a lie; the strip says nothing was looked for.
-            lyricsLoading = false
-            attemptedLyrics = true
             return
         }
         lyricsLoading = true
         // Compare provider timelines with the decoded audio that is playing.
         // Queue metadata can describe a longer video upload or another edition.
-        let knownDuration = duration > 0 ? duration : entry.durationSeconds
+        let knownDuration = playerDuration > 0 ? playerDuration : entry.durationSeconds
         let durationMs = Swift.Int64(knownDuration * 1000)
-        lyricsNeedsDurationRefresh = durationMs <= 0
+        lyricsNeedsDurationRefresh = !followsRoom && durationMs <= 0
         LyricsBridge.shared.fetchWithSourceStates(
             title: entry.title,
             artist: entry.artist,
@@ -71,7 +84,7 @@ extension PlaybackController {
             callback: AttributedLyricsAdapter { [weak self] _, label, lines in
                 Task { @MainActor in
                     guard let self,
-                          self.current?.id == entry.id,
+                          self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
                     // The listener's choice outranks the race: when both the
@@ -89,7 +102,7 @@ extension PlaybackController {
             onSourceState: SourceStateAdapter { [weak self] source, label, state, lines in
                 Task { @MainActor in
                     guard let self,
-                          self.current?.id == entry.id,
+                          self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
                     self.lyricsProviderStates[source] = LyricsSourceState(state)
@@ -117,6 +130,8 @@ extension PlaybackController {
         // The search finished either way, which is what the deck's
         // strip reads to tell "none" apart from "looking".
         attemptedLyrics = true
+        // The paused local decoder does not contain the room audio.
+        guard !followsRoom else { return }
         alignFetchedLyricsIfNeeded(
             lines,
             for: entry,
@@ -129,9 +144,10 @@ extension PlaybackController {
     /// remembers the choice for this track across devices.
     func selectLyricsProvider(named source: String) {
         guard let lines = lyricsProviderResults[source], !lines.isEmpty,
-              let entry = current else { return }
+              let entry = playerTrack else { return }
         lyricsProviderChoice = source
-        Self.storeProviderChoice(source, for: entry.id)
+        // A room’s synthetic library ID contains display metadata.
+        if !followsRoom || !entry.isLocal { Self.storeProviderChoice(source, for: entry.id) }
         lyricsRequestGeneration &+= 1
         applyLyrics(lines, label: source, entry: entry, generation: lyricsRequestGeneration)
     }
@@ -202,7 +218,7 @@ extension PlaybackController {
                 playhead: { [weak self] in self?.position ?? 0 },
                 onUpdate: { [weak self] updated in
                     guard !Task.isCancelled, let self,
-                          self.current?.id == entry.id,
+                          self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
                     self.lyrics = updated
@@ -210,7 +226,7 @@ extension PlaybackController {
             )
             MemoryRelief.soon()
             guard !Task.isCancelled, let self,
-                  self.current?.id == entry.id,
+                  self.playerTrack?.id == entry.id,
                   self.lyricsRequestGeneration == requestGeneration
             else { return }
             self.lyricsAligning = false

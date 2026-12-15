@@ -17,30 +17,31 @@ extension NowPlayingView {
             LyricsPane(
                 lines: controller.displayedLyrics,
                 originalLines: controller.lyrics,
-                loading: controller.lyricsLoading,
+                loading: controller.playerLyricsLoading,
+                lyricsOff: !controller.attemptedLyrics && !controller.playerLyricsLoading,
                 clock: lyricsClock,
-                hasTrack: controller.current != nil,
+                hasTrack: controller.playerTrack != nil,
                 sourceLabel: controller.lyricsSourceLabel,
                 alignmentInProgress: controller.lyricsAligning,
                 alignedLocally: controller.lyricsAlignedLocally,
                 onChooseSource: { showLyricsSources = true },
-                onSeek: { controller.seek(to: $0) },
+                onSeek: controller.playerLocked ? nil : { controller.seek(to: $0) },
                 translator: controller.lyricsTranslator,
-                trackId: controller.current?.id ?? "",
+                trackId: controller.playerTrack?.id ?? "",
                 offsetMs: lyricsOffsetMs,
                 sourceVisible: true,
                 onChangeSource: { showLyricsSources = true },
                 onRevealControls: {},
                 onFocusLyrics: {},
-                trackTitle: controller.current?.title ?? "",
-                trackArtist: controller.current?.artist ?? "",
-                artworkData: controller.current?.artworkData,
-                artworkUrl: controller.current?.thumbnailUrl
+                trackTitle: controller.playerTrack?.title ?? "",
+                trackArtist: controller.playerTrack?.artist ?? "",
+                artworkData: controller.playerTrack?.artworkData,
+                artworkUrl: controller.playerTrack?.thumbnailUrl
             )
     }
 
     var lyricsClock: LyricsClock {
-        LyricsClock(playing: controller.isPlaying) { [controller] in controller.livePosition(at: $0) }
+        LyricsClock(playing: controller.playerPlaying) { [controller] in controller.playerLyricPosition(at: $0) }
     }
 
     /// Everything above the deck: the artwork, or whichever panel is open.
@@ -220,16 +221,17 @@ extension NowPlayingView {
             LyricsPane(
                 lines: controller.displayedLyrics,
                 originalLines: controller.lyrics,
-                loading: controller.lyricsLoading,
+                loading: controller.playerLyricsLoading,
+                lyricsOff: !controller.attemptedLyrics && !controller.playerLyricsLoading,
                 clock: lyricsClock,
-                hasTrack: controller.current != nil,
+                hasTrack: controller.playerTrack != nil,
                 sourceLabel: controller.lyricsSourceLabel,
                 alignmentInProgress: controller.lyricsAligning,
                 alignedLocally: controller.lyricsAlignedLocally,
                 onChooseSource: { showLyricsSources = true },
-                onSeek: { controller.seek(to: $0) },
+                onSeek: controller.playerLocked ? nil : { controller.seek(to: $0) },
                 translator: controller.lyricsTranslator,
-                trackId: controller.current?.id ?? "",
+                trackId: controller.playerTrack?.id ?? "",
                 offsetMs: lyricsOffsetMs,
                 sourceVisible: lyricsControlsOpen,
                 sharePicking: sharePicking,
@@ -237,10 +239,10 @@ extension NowPlayingView {
                 onChangeSource: { showLyricsSources = true },
                 onRevealControls: { revealLyricsControls() },
                 onFocusLyrics: { hideLyricsControls() },
-                trackTitle: controller.current?.title ?? "",
-                trackArtist: controller.current?.artist ?? "",
-                artworkData: controller.current?.artworkData,
-                artworkUrl: controller.current?.thumbnailUrl
+                trackTitle: controller.playerTrack?.title ?? "",
+                trackArtist: controller.playerTrack?.artist ?? "",
+                artworkData: controller.playerTrack?.artworkData,
+                artworkUrl: controller.playerTrack?.thumbnailUrl
             )
         case .queue:
             UpNextPane(

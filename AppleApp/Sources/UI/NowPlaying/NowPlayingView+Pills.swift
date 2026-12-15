@@ -60,16 +60,16 @@ extension NowPlayingView {
                 if DirectListening.shared.ready { AddRoomMusic(room: .shared) }
             }
             #endif
-            if !controller.followsRoom, auth.signedIn, current?.videoId != nil {
+            if auth.signedIn, current?.videoId != nil {
                 GlassCircleButton(
-                    system: controller.isLiked ? "heart.fill" : "heart",
-                    selected: controller.isLiked,
-                    label: controller.isLiked ? "Remove from Liked" : "Like"
+                    system: controller.playerLiked ? "heart.fill" : "heart",
+                    selected: controller.playerLiked,
+                    label: controller.playerLiked ? "Remove from Liked" : "Like"
                 ) {
                     Haptics.play(.tap)
-                    controller.toggleLike()
+                    controller.togglePlayerLike()
                 }
-                .help(controller.isLiked ? "Remove from Liked Music" : "Like")
+                .help(controller.playerLiked ? "Remove from Liked Music" : "Like")
                 .padding(.trailing, 8)
             }
             if !controller.followsRoom { moreMenu }
@@ -144,7 +144,6 @@ extension NowPlayingView {
                         Haptics.play(.expand)
                         pane = pane == .lyrics ? .main : .lyrics
                     }
-                    .disabled(controller.followsRoom)
                     Spacer(minLength: 0)
                     // The queue pane swaps the output/party pill for the
                     // queue-modes pill (shuffle · repeat · AutoPlay · AutoMix).

@@ -55,9 +55,10 @@ struct DirectFrame: Codable {
     var hasPrevious: Bool? = nil
     var hasNext: Bool? = nil
     var supportsSelection: Bool? = nil
+    var rate: Double? = nil
 
     var valid: Bool {
-        songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
+        (0.5...2).contains(rate ?? 1) && songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
             (0...604800).contains(position) && (0...604800).contains(duration)
     }
 }
@@ -135,5 +136,19 @@ enum DirectFailure: String {
         case .invalid: return "Check the invite and make sure both devices use the latest build."
         case .interrupted: return "Return to BitChord and reconnect when you’re ready."
         }
+    }
+}
+
+/// Advance between room snapshots, but never keep singing indefinitely
+/// when the sender stops updating. A seek replaces the anchor immediately.
+struct RoomLyricsClock {
+    var anchor = Date.distantPast
+    var rate = 1.0
+
+    func position(at now: Date, seconds: Double, duration: Double, running: Bool) -> Double {
+        guard running else { return seconds }
+        let elapsed = min(0.75, max(0, now.timeIntervalSince(anchor)))
+        let projected = seconds + elapsed * rate
+        return duration > 0 ? min(duration, projected) : projected
     }
 }

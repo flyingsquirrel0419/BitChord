@@ -96,9 +96,6 @@ struct NowPlayingView: View {
                     }
             }
         }
-        .onChange(of: controller.followsRoom, initial: true) { _, following in
-            if following && pane == .lyrics { pane = .main }
-        }
         #endif
         .sheet(isPresented: $showPipeline) {
             AudioPipelineSheet()
@@ -139,7 +136,7 @@ struct NowPlayingView: View {
         }
         .onChange(of: appModel.lyricsRevealRequested) { _, requested in
             if requested {
-                if !controller.followsRoom { withAnimation(.easeInOut(duration: 0.2)) { pane = .lyrics } }
+                withAnimation(.easeInOut(duration: 0.2)) { pane = .lyrics }
                 appModel.lyricsRevealRequested = false
             }
         }

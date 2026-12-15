@@ -295,8 +295,7 @@ extension PlaybackController {
     /// picker for this; re-running with the settings the listener just changed
     /// is the part that makes those settings mean something.
     func refetchLyrics() {
-        guard let entry = current else { return }
-        fetchLyrics(for: entry, refresh: true)
+        reloadPlayerLyrics(refresh: true)
     }
 
     func handleError(_ message: String) {

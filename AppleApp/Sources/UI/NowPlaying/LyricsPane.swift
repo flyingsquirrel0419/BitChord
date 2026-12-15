@@ -12,11 +12,47 @@ import Photos
 import AppKit
 #endif
 
+/// One pulse for the entire verse. Static with Reduce Motion enabled.
+struct LyricsSkeleton: View {
+    var compact = false
+    var fontSize: CGFloat = 26
+    @State private var bright = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let widths: [CGFloat] = [0.62, 0.88, 0.73, 0.46, 0.81, 0.67, 0.9, 0.55]
+
+    var body: some View {
+        GeometryReader { geo in
+            let height = compact ? CGFloat(10) : fontSize * 0.76
+            let spacing = fontSize * 1.16
+            let count = compact ? 1 : max(1, min(12, Int((geo.size.height + spacing) / (height + spacing))))
+            VStack(alignment: .leading, spacing: spacing) {
+                ForEach(0..<count, id: \.self) { row in
+                    let width = compact ? min(166, geo.size.width * 0.56) : geo.size.width * widths[row % widths.count]
+                    Capsule()
+                        .fill(.white.opacity(compact || row == 1 ? 0.48 : 0.26))
+                        .frame(width: width, height: height)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: compact ? .center : .leading)
+        }
+        .padding(.horizontal, compact ? 0 : LyricStyle.rowInset + 2)
+        .padding(.vertical, compact ? 0 : 20)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.9).repeatForever(autoreverses: true)) {
+            $0.opacity(reduceMotion || bright ? 1 : 0.55)
+        }
+        .onAppear { bright = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading lyrics")
+    }
+}
+
 struct LyricsPane: View {
     var lines: [LyricLineDto]
     /// Original lines for the share card.
     var originalLines: [LyricLineDto]? = nil
     var loading: Bool
+    var lyricsOff = false
     /// The transport clock. Only the ticker and the line being sung read it,
     /// so the list itself redraws once per line rather than once per frame.
     var clock: LyricsClock
@@ -211,15 +247,13 @@ struct LyricsPane: View {
                     .font(.title3)
                     .foregroundStyle(.white.opacity(0.6))
             } else if loading {
-                ProgressView()
-                    .controlSize(.regular)
-                    .tint(.white)
+                LyricsSkeleton(fontSize: fontSize)
             } else if lines.isEmpty {
                 VStack(spacing: 14) {
-                    Text("No lyrics for this track.")
+                    Text(lyricsOff ? "Lyrics are off." : "No lyrics for this track.")
                         .font(.title3)
                         .foregroundStyle(.white.opacity(0.6))
-                    if let onChooseSource {
+                    if !lyricsOff, let onChooseSource {
                         // Upstream's status row stays tappable when a track has
                         // no lyric: the sources that lost the race are still
                         // there, and "search again" can still answer.

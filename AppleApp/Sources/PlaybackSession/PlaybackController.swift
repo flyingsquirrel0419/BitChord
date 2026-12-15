@@ -353,6 +353,10 @@ final class PlaybackController {
     /// Empty when lyrics came from the file itself (EmbeddedLyrics).
     var lyricsSourceLabel: String?
     var lyricsLoading = false
+    var lyricTrackID: String?
+    var playerLyricsLoading: Bool {
+        lyricsLoading || (playerBuffering && playerTrack?.id != lyricTrackID)
+    }
 
     /// Translation and romanisation, and the state the panel's controls read.
     let lyricsTranslator = LyricsTranslator()

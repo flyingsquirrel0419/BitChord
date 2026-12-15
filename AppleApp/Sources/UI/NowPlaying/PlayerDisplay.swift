@@ -18,6 +18,25 @@ extension PlaybackController {
         return current
     }
 
+    func playerLyricPosition(at now: Date) -> Double {
+        #if os(iOS)
+        if followsRoom { return DirectListening.shared.lyricPosition(at: now) }
+        #endif
+        return livePosition(at: now)
+    }
+
+    var playerLiked: Bool {
+        guard followsRoom else { return isLiked }
+        _ = LikeStore.shared.epoch
+        guard let id = playerTrack?.videoId else { return false }
+        return LibraryActions.cachedLike(id) == "LIKE"
+    }
+
+    func togglePlayerLike() {
+        guard let id = playerTrack?.videoId else { return }
+        toggleLike(videoId: id)
+    }
+
     var playerPlaying: Bool {
         #if os(iOS)
         if followsRoom { return DirectListening.shared.playing }

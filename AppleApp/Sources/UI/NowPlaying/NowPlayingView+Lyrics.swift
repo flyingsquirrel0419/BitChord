@@ -22,37 +22,37 @@ extension NowPlayingView {
                 pane = .main
             } label: {
                 SleeveArt(
-                    entry: controller.current,
-                    canvasURL: controller.canvasURL,
-                    fallbackURL: controller.canvasFallbackURL,
-                    isPlaying: controller.isPlaying,
+                    entry: controller.playerTrack,
+                    canvasURL: controller.followsRoom ? nil : controller.canvasURL,
+                    fallbackURL: controller.followsRoom ? nil : controller.canvasFallbackURL,
+                    isPlaying: controller.playerPlaying,
                     side: PlayerLayout.sleeveCollapsedSide
                 )
-                .id(controller.current?.id)
+                .id(controller.playerTrack?.id)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Back to player")
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(controller.current?.title ?? "Nothing playing")
+                Text(controller.playerTrack?.title ?? "Nothing playing")
                     .font(.headline.weight(.semibold))
                     .lineLimit(1)
                 ArtistCreditText(
-                    credit: controller.current?.artist ?? "",
-                    artistId: controller.current?.artistId,
+                    credit: controller.playerTrack?.artist ?? "",
+                    artistId: controller.playerTrack?.artistId,
                     font: .subheadline,
                     color: .white.opacity(0.7)
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if auth.signedIn, controller.current?.videoId != nil {
+            if auth.signedIn, controller.playerTrack?.videoId != nil {
                 GlassCircleButton(
-                    icon: controller.isLiked ? .bchHeartFilled : .bchHeart,
-                    label: controller.isLiked ? "Remove Like" : "Like"
-                ) { controller.toggleLike() }
+                    icon: controller.playerLiked ? .bchHeartFilled : .bchHeart,
+                    label: controller.playerLiked ? "Remove Like" : "Like"
+                ) { controller.togglePlayerLike() }
             }
             if controller.displayedLyrics.isEmpty {
-                moreMenu
+                if !controller.followsRoom { moreMenu }
             } else {
                 // Upstream 89912638/aa5ff748: with lyrics up the header's
                 // three-dot becomes the share entry, since a card quotes *this*
@@ -84,7 +84,7 @@ extension NowPlayingView {
     var currentLyricStrip: some View {
         // Settings › Lyrics on Player. Hidden, nothing holds its place, so the
         // controls close up under the credits.
-        if showsLyricLine && !controller.followsRoom { lyricStripButton }
+        if showsLyricLine { lyricStripButton }
     }
 
     private var lyricStripButton: some View {
@@ -94,7 +94,9 @@ extension NowPlayingView {
             pane = pane == .lyrics ? .main : .lyrics
         } label: {
             Group {
-                if let line = currentLyric {
+                if controller.playerLyricsLoading {
+                    LyricsSkeleton(compact: true)
+                } else if let line = currentLyric {
                     // Upstream's strip carries a small chevron after the sung
                     // line (PlayerLyrics.kt:2741): the strip previews a pane,
                     // and the glyph is the part that says "this opens
@@ -119,9 +121,6 @@ extension NowPlayingView {
                 } else if hasLyrics {
                     Text("Lyrics")
                         .foregroundStyle(.white.opacity(0.5))
-                } else if controller.lyricsLoading {
-                    Text("Looking for lyrics…")
-                        .foregroundStyle(.white.opacity(0.5))
                 } else if controller.lyricsUnavailable {
                     Text("No lyrics for this track")
                         .foregroundStyle(.white.opacity(0.5))
@@ -129,7 +128,7 @@ extension NowPlayingView {
                     // Nothing has been looked for yet — a track whose lyrics are
                     // off, or a player with nothing loaded. Saying so is better
                     // than an empty gap where the words would be.
-                    Text(controller.current == nil ? "" : "Lyrics off")
+                    Text(controller.playerTrack == nil ? "" : "Lyrics off")
                         .foregroundStyle(.white.opacity(0.4))
                 }
             }
@@ -143,10 +142,10 @@ extension NowPlayingView {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!hasLyrics)
+        .disabled(!hasLyrics && !controller.playerLyricsLoading)
         .accessibilityLabel(
             currentLyric.map { "Now singing: \($0)" }
-                ?? (hasLyrics ? "Lyrics" : (controller.lyricsLoading ? "Looking for lyrics" : "No lyrics"))
+                ?? (hasLyrics ? "Lyrics" : (controller.playerLyricsLoading ? "Looking for lyrics" : "No lyrics"))
         )
         .accessibilityHint("Opens the lyrics")
     }
@@ -156,7 +155,7 @@ extension NowPlayingView {
     /// showing the same thing in two sizes.
     private var currentLyric: String? {
         controller.previewLyric(
-            at: controller.position,
+            at: controller.playerLyricPosition(at: Date()),
             offsetMs: lyricsOffsetMs
         )
     }

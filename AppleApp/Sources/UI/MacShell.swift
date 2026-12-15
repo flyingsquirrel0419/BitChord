@@ -410,7 +410,8 @@ private struct MacLyricsInspector: View {
         LyricsPane(
                 lines: controller.displayedLyrics,
                 originalLines: controller.lyrics,
-                loading: controller.lyricsLoading,
+                loading: controller.playerLyricsLoading,
+                lyricsOff: !controller.attemptedLyrics && !controller.playerLyricsLoading,
                 clock: LyricsClock(playing: controller.isPlaying) { [controller] in
                     controller.livePosition(at: $0)
                 },

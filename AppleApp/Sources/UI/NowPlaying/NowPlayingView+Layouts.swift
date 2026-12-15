@@ -396,7 +396,6 @@ extension NowPlayingView {
                 Haptics.play(.expand)
                 pane = pane == .lyrics ? .main : .lyrics
             }
-            .disabled(controller.followsRoom)
             actionGlyph(.bchQueue, selected: pane == .queue, label: "Up Next") {
                 Haptics.play(.expand)
                 pane = pane == .queue ? .main : .queue

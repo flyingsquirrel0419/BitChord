@@ -40,6 +40,11 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var supportsSelection = false
     private(set) var position = 0.0
     private(set) var duration = 0.0
+    private var lyricClock = RoomLyricsClock()
+
+    func lyricPosition(at now: Date) -> Double {
+        lyricClock.position(at: now, seconds: position, duration: duration, running: playing && !buffering)
+    }
     private(set) var notice = ""
     @ObservationIgnored private var hideNotice: Task<Void, Never>?
 
@@ -115,9 +120,10 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     }
 
     func leave() {
+        let restoreLyrics = following
         stopAudio()
         broadcasting = false
-        show(DirectFrame(songs: [], playing: false, position: 0))
+        show(DirectFrame(songs: [], playing: false, position: 0), reset: true)
         locked = false
         offerID = nil
         requested = false
@@ -134,6 +140,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         ready = false
         listeners = 0
         message = ""
+        if restoreLyrics { controller?.reloadPlayerLyrics() }
     }
 
     private func failed(_ reason: DirectFailure) {
@@ -177,7 +184,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
             timeout?.cancel()
             ready = true
             progress("ready", "Room open")
-            setSource(local: true)
+            setSource(local: true, initialHost: true)
         case "joined" where hosting:
             listeners += 1
         case "joined":
@@ -255,13 +262,14 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         _ = controller?.engine.decodeDirectPacket(packet: Data())
     }
 
-    private func setSource(local: Bool) {
+    private func setSource(local: Bool, initialHost: Bool = false) {
         guard let player = controller else { return }
         stopAudio()
         timeout?.cancel()
         PlaybackDebugLog.shared.record("Direct listening audio source local=\(local)")
         broadcasting = local
-        show(DirectFrame(songs: [], playing: false, position: 0))
+        show(DirectFrame(songs: [], playing: false, position: 0), reset: true)
+        if !initialHost { player.reloadPlayerLyrics() }
         if !local {
             player.withLocalIntentSuppressed { player.pauseForBackground() }
             armTimeout(18)
@@ -308,7 +316,9 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         }
     }
 
-    private func show(_ frame: DirectFrame) {
+    private func show(_ frame: DirectFrame, reset: Bool = false) {
+        let songChanged = songs.first != frame.songs.first
+        let durationArrived = duration <= 0 && frame.duration > 0
         if songs != frame.songs { songs = frame.songs }
         playing = frame.playing
         buffering = frame.buffering ?? false
@@ -317,6 +327,8 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         supportsSelection = frame.supportsSelection == true
         position = frame.position
         duration = frame.duration
+        lyricClock = RoomLyricsClock(anchor: Date(), rate: frame.rate ?? 1)
+        if !reset && following && (songChanged || durationArrived) { controller?.reloadPlayerLyrics() }
     }
 
     private func song(_ entry: QueueEntry) -> DirectSong {
@@ -338,7 +350,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         return DirectFrame(songs: [song(current)] + next, playing: player.isPlaying,
                            position: min(604800, max(0, player.position)), duration: min(604800, max(0, player.duration)),
                            buffering: player.isBuffering, hasPrevious: player.canPlayPrevious,
-                           hasNext: player.canPlayNext, supportsSelection: true)
+                           hasNext: player.canPlayNext, supportsSelection: true, rate: player.effectivePlaybackRate)
     }
 
     func setLock(_ value: Bool) {
