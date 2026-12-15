@@ -9,6 +9,7 @@ std::unique_ptr<Client> client;
 std::string refresh;
 bool pending = false, refreshing = false, shareFailed = false;
 int phase = BCIdle;
+int exchangeStatus = 0;
 uint64_t generation = 0, publication = 0;
 
 // Never reuse a callback from an earlier login, including one cancelled during exchange.
@@ -18,6 +19,7 @@ Client::TokenExchangeCallback exchange(uint64_t id) {
         if (generation != id) return;
         if (!result.Successful() || type != AuthorizationTokenType::Bearer ||
             access.empty() || (next.empty() && refresh.empty())) {
+            exchangeStatus = static_cast<int>(result.Status());
             phase = BCFailed;
             return;
         }
@@ -103,10 +105,12 @@ void BCStop() {
         client.reset();
     }
     phase = BCIdle;
+    exchangeStatus = 0;
     refresh.clear();
     pending = refreshing = shareFailed = false;
 }
 
+int BCExchangeStatus() { return exchangeStatus; }
 int BCPump() {
     discordpp::RunCallbacks();
     return phase;

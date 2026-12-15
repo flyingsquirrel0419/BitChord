@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <string.h>
 
-static int state, pending, published, rejected;
+static int status, state, pending, published, rejected;
 void BCAuthorize(void) { state = BCSigningIn; }
 void BCRestore(const char *saved) {
     assert(strcmp(saved, "fixture") == 0);
@@ -12,7 +12,9 @@ void BCUnlink(const char *saved) {
     assert(strcmp(saved, "fixture") == 0);
     state = BCRevoking;
 }
-void BCStop(void) { state = pending = 0; }
+void BCStop(void) { status = state = pending = 0; }
+void declineExchange(void) { state = BCFailed; status = 401; }
+int BCExchangeStatus(void) { return status; }
 int BCPump(void) { return state; }
 const char *BCPendingRefresh(void) { return pending ? "fixture" : 0; }
 void BCAcknowledgeRefresh(void) { pending = 0; }
