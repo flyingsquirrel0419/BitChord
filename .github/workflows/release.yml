@@ -67,7 +67,10 @@ jobs:
         if: inputs.discord_sdk
         env:
           DISCORD_SDK_URL: ${{ secrets.DISCORD_SDK_URL }}
-        run: scripts/install-discord-sdk.sh
+        run: |
+          scripts/install-discord-sdk.sh
+          test -s AppleApp/Frameworks/discord_partner_sdk.xcframework/ios-arm64/discord_partner_sdk.framework/Headers/discordpp.h
+          scripts/check-discord-social.sh
       - name: Install build tools
         run: |
           rustup target add aarch64-apple-darwin aarch64-apple-ios
@@ -87,7 +90,6 @@ jobs:
           CONFIG=release scripts/build-shared-framework.sh
           spec=project.yml
           if [[ "${{ inputs.discord_sdk }}" == true ]]; then
-            scripts/check-discord-social.sh
             spec=project-discord.yml
           fi
           (cd AppleApp && xcodegen generate --spec "$spec")

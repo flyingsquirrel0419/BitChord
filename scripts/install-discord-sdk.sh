@@ -3,10 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap 'status=$?; rm -rf "$tmp"; exit "$status"' EXIT
 archive=${1:-"$HOME/SDKs/Discord/DiscordSocialSdk-1.11.25595.zip"}
 if [[ ! -f "$archive" ]]; then
-    : "${DISCORD_SDK_URL:?Supply a Discord Social SDK 1.11.25595 archive or a fresh download URL}"
+    if [[ -z "${DISCORD_SDK_URL:-}" ]]; then
+        echo "Supply a Discord Social SDK 1.11.25595 archive or a fresh download URL" >&2
+        exit 1
+    fi
     archive="$tmp/sdk.zip"
     # Do not expose signed URL parameters in command arguments or logs.
     printf 'url = "%s"\n' "$DISCORD_SDK_URL" | curl --proto '=https' -fsS --retry 2 -K - -o "$archive"
@@ -25,3 +28,10 @@ if [[ -e "$dest" ]]; then
 else
     mv "$tmp/$path" "$dest"
 fi
+for arch in ios-arm64 ios-arm64-simulator; do
+    framework="$dest/$arch/discord_partner_sdk.framework"
+    test -s "$framework/Headers/discordpp.h"
+    test -s "$framework/Headers/cdiscord.h"
+    test -s "$framework/discord_partner_sdk"
+done
+echo "Verified Discord Social SDK 1.11.25595 for iOS"
