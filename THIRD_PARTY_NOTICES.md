@@ -19,6 +19,7 @@ This inventory describes software and resources included in the Apple app or lin
 
 | Shipped component | Source / version | License and retained text |
 | --- | --- | --- |
+| PeerJS (direct listening) | [peerjs 1.5.5](https://www.npmjs.com/package/peerjs/v/1.5.5), dist/peerjs.min.js | MIT, `AppleApp/Resources/DirectListening/PeerJS-LICENSE.txt` |
 | InnerTubeX YouTube Music client | Vendored source revision above | GPLv3; `vendor/innertubex/LICENSE` |
 | QuackJS JavaScript interpreter | Vendored source revision above | GPL-3.0-only; `vendor/quackjs/LICENSE` |
 | YouTube player solver | yt-dlp/ejs 0.8.0 in `AppleApp/Resources/YouTubeSolver`; bundled JavaScript runs locally in JavaScriptCore | Core: Unlicense; `yt.solver.lib.js` bundles meriyah (ISC) and astring (MIT). Full notices: `AppleApp/Resources/AudioLicenses/yt-ejs-dependencies.txt`; source notices also appear in the JS file. |

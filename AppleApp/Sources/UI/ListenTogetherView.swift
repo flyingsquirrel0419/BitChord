@@ -85,7 +85,13 @@ struct ListenTogetherView: View {
                     // identity, and a member's presence has to be attributable.
                     signInSection
                 }
+                #if os(iOS)
+                DirectListeningSection()
+                    .disabled(party.busy)
+                if !DirectListening.shared.active { landingSection }
+                #else
                 landingSection
+                #endif
             }
             if sheet == nil, let message = party.failure ?? party.state.error?.message {
                 // Only when nothing is covering it. A sheet is a drawer over the
@@ -98,7 +104,11 @@ struct ListenTogetherView: View {
                         .foregroundStyle(.red)
                 }
             }
+            #if os(iOS)
+            if !DirectListening.shared.active { serverSection }
+            #else
             serverSection
+            #endif
         }
         .formStyle(.grouped)
         .navigationTitle("Listen together")

@@ -32,6 +32,9 @@ final class PartyStore {
     private(set) var state: PartyState = PartyCoordinator.shared.session.current {
         didSet {
             guard oldValue.inParty != state.inParty else { return }
+            #if os(iOS)
+            if state.inParty && DirectListening.shared.active { DirectListening.shared.leave() }
+            #endif
             NotificationCenter.default.post(name: .partyMembershipDidChange, object: nil)
         }
     }

@@ -24,6 +24,9 @@ extension PlaybackController {
     }
 
     func maybeAutoplay(force: Bool = false, lowWaterRefill: Bool = false) {
+        #if os(iOS)
+        if DirectListening.shared.following { return }
+        #endif
         guard NetworkQuality.shared.connected else { return }
         if force {
             // A forced fill tops the tail up to its target; it does not replace it.

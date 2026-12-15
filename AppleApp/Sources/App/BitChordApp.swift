@@ -139,12 +139,19 @@ struct BitChordApp: App {
                     let binding = PartySync(controller: controller)
                     partySync = binding
                     party.attach(player: binding)
+                    #if os(iOS)
+                    DirectListening.shared.attach(controller)
+                    #endif
                     // The player tells the party when the *listener* presses something,
                     // so a press is not undone by the next frame still describing the
                     // old transport. Wired here, once, because the controller outlives
                     // every view and the party binding is replaced on each launch.
                     controller.onLocalIntent = { [weak binding] in
                         binding?.onLocalIntent()
+                        #if os(iOS)
+                        let direct = DirectListening.shared
+                        if direct.active && !direct.hosting { direct.leave() }
+                        #endif
                     }
                     // Offer what is playing to the listener's other devices. The
                     // offer is (re)published when the answer can change — a new
@@ -241,6 +248,13 @@ struct BitChordApp: App {
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
                 .onOpenURL { url in
+                    #if os(iOS)
+                    if url.scheme?.lowercased() == "bitchord", url.host?.lowercased() == "direct" {
+                        DirectListening.shared.input = url.absoluteString
+                        appModel.listenTogetherPresented = true
+                        return
+                    }
+                    #endif
                     #if DISCORD_SOCIAL_SDK
                     // Discord SDK owns its callback. Never pass authorization URLs to the player.
                     if url.scheme?.lowercased() == "discord-1582260861999906929" { return }
