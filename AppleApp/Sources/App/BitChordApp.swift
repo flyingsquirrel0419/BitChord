@@ -38,6 +38,7 @@ struct BitChordApp: App {
     #endif
 
     init() {
+        LegacyDiscordCleanup.run()
         // Music videos are a per-session choice: the owner wants every session
         // to start with the artwork, and the pill's toggle to turn the picture
         // on for this session only.
@@ -114,6 +115,7 @@ struct BitChordApp: App {
                     ApplePoTokenWiring.install()
                     PlaybackCodecCapabilities.shared.setAppleDolbyAvailable(value: AppleDolbyRenderer.available)
                     SecretStoreWiring.install()
+                    LegacyDiscordCleanup.clearLoginData()
                     AddonAuthKeysWiring.install()
                     ModuleEngineWiring.install()
                     PartySocket.register()
@@ -191,11 +193,10 @@ struct BitChordApp: App {
                                 if let entry { await cache.remember(entry, allowNetwork: false) }
                             }
                         }
-                        let token = PlatformSettings.shared.getSecret(key: "discord_token") ?? ""
-                        if !token.isEmpty { DiscordGateway.shared.connect(token: token) }
                     }
                 }
                 .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { LegacyDiscordCleanup.retryIfNeeded() }
                     appModel.scenePhase = phase
                     LoadingMonitor.shared.setActive(phase == .active)
                     if phase == .background {

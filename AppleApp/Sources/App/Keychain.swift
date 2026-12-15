@@ -4,13 +4,6 @@ import Security
 /// One Keychain accessor, shared by the YouTube session cookie and every other
 /// credential the app holds.
 ///
-/// The port previously had [AuthStore] for the cookie and nothing for the rest,
-/// so `discord_token` sat in `NSUserDefaults` — plain text, included in backups,
-/// and readable by anything with access to the container. Upstream keeps the
-/// Discord token, the YouTube cookie, and the WebDAV and SMB passwords together
-/// in `EncryptedSharedPreferences` and excludes them from its backup export; this
-/// is the same policy on the platform's equivalent facility.
-///
 /// Accessibility is `AfterFirstUnlockThisDeviceOnly` rather than the
 /// generic-password default of `WhenUnlocked`, so a credential is still readable
 /// to the background playback path on a device that has been locked since boot.

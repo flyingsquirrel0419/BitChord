@@ -2481,7 +2481,6 @@
         }
       }
     },
-    "Discord has no API for an app to set your presence, so this signs in as your account and speaks its protocol. Your token is stored on this device and only ever sent to Discord — but it is your whole account, and automating one is against Discord's terms of service. Bans for presence alone aren't a thing anyone reports; it's still your call.": {},
     "Dismiss": {},
     "Do Not Disturb": {},
     "Done": {
@@ -10712,7 +10711,6 @@
       }
     },
     "Show all %@": {},
-    "Show what you’re playing on your Discord profile, updating as the track does.": {},
     "Shuffle": {
       "localizations": {
         "de": {

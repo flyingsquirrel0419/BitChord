@@ -15,7 +15,7 @@ extension SettingsView {
                  "spotify", "sign out", "integrations", "primary artist", "album artist",
                  "track artist", "scrobble artist") {
             PushLink {
-                AccountIntegrationsView(loginPresented: $loginPresented, discordPresented: $discordPresented)
+                AccountIntegrationsView(loginPresented: $loginPresented)
             } label: {
                 SettingsLine(
                     glyph: .person,

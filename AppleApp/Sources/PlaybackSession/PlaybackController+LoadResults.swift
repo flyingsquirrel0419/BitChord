@@ -78,7 +78,6 @@ extension PlaybackController {
                 QueueBuilderBridge.shared.rememberPlayed(videoId: id)
                 PlaybackTrackerBridge.shared.onPlaying(videoId: id)
             }
-            publishPresence()
             ScrobbleBridge.shared.nowPlaying(
                 artist: scrobbleArtist(for: entry), title: entry.title, album: entry.albumName,
                 durationSec: Swift.Int32(info.durationSeconds), positionMs: Swift.Int64(0)

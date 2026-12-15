@@ -98,7 +98,6 @@ struct SettingsView: View {
     /// not a music library, until somebody asks to browse it.
     @AppStorage("show_cached_songs_in_library") var showCachedSongs = false
     @State var loginPresented = false
-    @State var discordPresented = false
     /// The Automix models offer, raised when Automix is switched on without the
     /// beat model that makes it worth having.
     @State private var offerModelsSheet = false
@@ -191,7 +190,6 @@ struct SettingsView: View {
         .onChange(of: lyricsBlur) { _, value in AppSettings.shared.setLyricsBlur(value: value) }
         .onChange(of: translationLanguage) { _, value in AppSettings.shared.setTranslationLanguage(value: value) }
         .sheet(isPresented: $loginPresented) { loginSheet }
-        .sheet(isPresented: $discordPresented) { DiscordLoginView() }
         // The offer again, from inside Settings, when Automix is switched on with
         // no beat model to time it. Presented here rather than through the root
         // binding because on macOS this screen is its own window and has no root

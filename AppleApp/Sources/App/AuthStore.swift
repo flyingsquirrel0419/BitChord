@@ -51,7 +51,7 @@ enum AuthStore {
 
 /// Wires the shared module's Keychain seam to [Keychain] at launch.
 ///
-/// The Discord bearer token, the WebDAV and SMB passwords, and an addon's base
+/// The WebDAV and SMB passwords, and an addon's base
 /// URL — which on this protocol can carry a token in its path — all live here
 /// rather than in `UserDefaults`. That is upstream's policy, not a preference:
 /// its backup export carries a `SECRETS` exclusion list precisely because those

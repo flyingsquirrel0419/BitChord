@@ -25,7 +25,7 @@ expect object PlatformSettings {
      * none.
      *
      * Separate from the typed accessors because the *storage* is different, not
-     * the type: a Discord bearer token, a WebDAV or SMB password, and an addon's
+     * the type: a WebDAV or SMB password, and an addon's
      * base URL — which on this protocol can carry a token in its path — are all
      * full credentials. Upstream keeps every one of them in
      * `EncryptedSharedPreferences` for exactly this reason, and it is why its

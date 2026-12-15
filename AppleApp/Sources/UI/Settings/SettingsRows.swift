@@ -113,7 +113,7 @@ struct SettingsGlyph: View {
         case theme, reduceMotion, reduceBlur, fullBleed, canvas, lyrics, lyricsSources
         case storage, clearSongs, clearImages
         case swipe, dontRepeat, hideVolume
-        case discord, listenBrainz, lastFm
+        case listenBrainz, lastFm
         case replay, genres, export, importData, listenTogether
         case update
         case precision, loudness, sharedFolder, cpu, musicOnly, models
@@ -181,7 +181,6 @@ struct SettingsGlyph: View {
         case .speed, .performance: "speed"
         case .refreshRate: "monitor"
         case .cpu: "memory"
-        case .discord: "chat"
         case .listenBrainz: "cloud"
         case .lastFm: "history"
         default: "settings"
@@ -218,7 +217,6 @@ struct SettingsGlyph: View {
         case .swipe: "text.line.first.and.arrowtriangle.forward"
         case .dontRepeat: "arrow.uturn.backward"
         case .hideVolume: "speaker.wave.2.fill"
-        case .discord: "bubble.left.and.bubble.right.fill"
         case .listenBrainz: "cloud.fill"
         case .lastFm: "clock.arrow.circlepath"
         case .replay: "chart.bar.fill"

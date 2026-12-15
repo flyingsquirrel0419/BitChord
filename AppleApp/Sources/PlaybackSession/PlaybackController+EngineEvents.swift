@@ -110,7 +110,6 @@ extension PlaybackController {
                 QueueBuilderBridge.shared.rememberPlayed(videoId: id)
                 PlaybackTrackerBridge.shared.onPlaying(videoId: id)
             }
-            publishPresence()
             nowPlaying.update(
                 id: entry.id, title: entry.title, artist: entry.artist,
                 duration: info.durationSeconds, artworkData: entry.artworkData,

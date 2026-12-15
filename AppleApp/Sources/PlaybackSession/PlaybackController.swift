@@ -718,8 +718,6 @@ final class PlaybackController {
         // session was up never gets pulled, so the track played in silence.
         QualityUpgrade.forgetLastSession()
         restoreSession()
-        let token = PlatformSettings.shared.getSecret(key: "discord_token") ?? ""
-        if !token.isEmpty { DiscordGateway.shared.connect(token: token) }
     }
 
     @ObservationIgnored private let modelReload = AutomixReload()

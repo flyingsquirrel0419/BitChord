@@ -509,128 +509,6 @@ object AppSettings {
         settings.putBoolean("listenbrainz_enabled", value)
     }
 
-    // ---- Discord -----------------------------------------------------------
-    /**
-     * Read from the secret tier, not the settings list.
-     *
-     * A Discord token is a bearer credential: anything holding it can post as
-     * the listener. In the settings list it was plain text in `NSUserDefaults`,
-     * which means it travelled in every iCloud backup and sat in the preferences
-     * plist — where `exportPrefsJson` is careful to leave it out, but which is
-     * still readable by anything with the container.
-     */
-    private val _discordToken = MutableStateFlow(settings.getSecret("discord_token").orEmpty())
-    val discordToken: StateFlow<String> = _discordToken.asStateFlow()
-    fun setDiscordToken(value: String) {
-        _discordToken.value = value.trim()
-        settings.putSecret("discord_token", _discordToken.value.ifEmpty { null })
-    }
-
-    private val _discordUsername = MutableStateFlow(settings.getString("discord_username", ""))
-    val discordUsername: StateFlow<String> = _discordUsername.asStateFlow()
-    fun setDiscordUsername(value: String) {
-        _discordUsername.value = value.trim()
-        settings.putString("discord_username", _discordUsername.value)
-    }
-
-    private val _discordRpcEnabled = MutableStateFlow(settings.getBoolean("discord_rpc_enabled", true))
-    val discordRpcEnabled: StateFlow<Boolean> = _discordRpcEnabled.asStateFlow()
-    fun setDiscordRpcEnabled(value: Boolean) {
-        _discordRpcEnabled.value = value
-        settings.putBoolean("discord_rpc_enabled", value)
-    }
-
-    private val _discordStatus = MutableStateFlow(settings.getString("discord_status", "online"))
-    val discordStatus: StateFlow<String> = _discordStatus.asStateFlow()
-    fun setDiscordStatus(value: String) {
-        _discordStatus.value = value
-        settings.putString("discord_status", value)
-    }
-
-    private val _discordActivityType = MutableStateFlow(settings.getString("discord_activity_type", "listening"))
-    val discordActivityType: StateFlow<String> = _discordActivityType.asStateFlow()
-    fun setDiscordActivityType(value: String) {
-        _discordActivityType.value = value
-        settings.putString("discord_activity_type", value)
-    }
-
-    private val _discordActivityName = MutableStateFlow(settings.getString("discord_activity_name", ""))
-    val discordActivityName: StateFlow<String> = _discordActivityName.asStateFlow()
-    fun setDiscordActivityName(value: String) {
-        _discordActivityName.value = value
-        settings.putString("discord_activity_name", value)
-    }
-
-    private val _discordSwapTitle = MutableStateFlow(settings.getBoolean("discord_swap_title", false))
-    val discordSwapTitle: StateFlow<Boolean> = _discordSwapTitle.asStateFlow()
-    fun setDiscordSwapTitle(value: Boolean) {
-        _discordSwapTitle.value = value
-        settings.putBoolean("discord_swap_title", value)
-    }
-
-    private val _discordUseDetails = MutableStateFlow(settings.getBoolean("discord_use_details", false))
-    val discordUseDetails: StateFlow<Boolean> = _discordUseDetails.asStateFlow()
-    fun setDiscordUseDetails(value: Boolean) {
-        _discordUseDetails.value = value
-        settings.putBoolean("discord_use_details", value)
-    }
-
-    private val _discordAdvancedMode = MutableStateFlow(settings.getBoolean("discord_advanced_mode", false))
-    val discordAdvancedMode: StateFlow<Boolean> = _discordAdvancedMode.asStateFlow()
-    fun setDiscordAdvancedMode(value: Boolean) {
-        _discordAdvancedMode.value = value
-        settings.putBoolean("discord_advanced_mode", value)
-    }
-
-    private val _discordButton1Text = MutableStateFlow(settings.getString("discord_button_1_text", ""))
-    val discordButton1Text: StateFlow<String> = _discordButton1Text.asStateFlow()
-    fun setDiscordButton1Text(value: String) {
-        _discordButton1Text.value = value
-        settings.putString("discord_button_1_text", value)
-    }
-
-    private val _discordButton1Visible = MutableStateFlow(settings.getBoolean("discord_button_1_visible", true))
-    val discordButton1Visible: StateFlow<Boolean> = _discordButton1Visible.asStateFlow()
-    fun setDiscordButton1Visible(value: Boolean) {
-        _discordButton1Visible.value = value
-        settings.putBoolean("discord_button_1_visible", value)
-    }
-
-    private val _discordButton2Text = MutableStateFlow(settings.getString("discord_button_2_text", ""))
-    val discordButton2Text: StateFlow<String> = _discordButton2Text.asStateFlow()
-    fun setDiscordButton2Text(value: String) {
-        _discordButton2Text.value = value
-        settings.putString("discord_button_2_text", value)
-    }
-
-    private val _discordButton2Visible = MutableStateFlow(settings.getBoolean("discord_button_2_visible", true))
-    val discordButton2Visible: StateFlow<Boolean> = _discordButton2Visible.asStateFlow()
-    fun setDiscordButton2Visible(value: Boolean) {
-        _discordButton2Visible.value = value
-        settings.putBoolean("discord_button_2_visible", value)
-    }
-
-    private val _discordInfoDismissed = MutableStateFlow(settings.getBoolean("discord_info_dismissed", false))
-    val discordInfoDismissed: StateFlow<Boolean> = _discordInfoDismissed.asStateFlow()
-    fun setDiscordInfoDismissed(value: Boolean) {
-        _discordInfoDismissed.value = value
-        settings.putBoolean("discord_info_dismissed", value)
-    }
-
-    private val _discordName = MutableStateFlow(settings.getString("discord_name", ""))
-    val discordName: StateFlow<String> = _discordName.asStateFlow()
-    fun setDiscordName(value: String) {
-        _discordName.value = value.trim()
-        settings.putString("discord_name", _discordName.value)
-    }
-
-    private val _discordAvatar = MutableStateFlow(settings.getString("discord_avatar", ""))
-    val discordAvatar: StateFlow<String> = _discordAvatar.asStateFlow()
-    fun setDiscordAvatar(value: String) {
-        _discordAvatar.value = value.trim()
-        settings.putString("discord_avatar", _discordAvatar.value)
-    }
-
     private val _scrobbleMinDuration = MutableStateFlow(settings.getInt("scrobble_min_duration", 30))
     val scrobbleMinDuration: StateFlow<Int> = _scrobbleMinDuration.asStateFlow()
     fun setScrobbleMinDuration(value: Int) {
@@ -1106,11 +984,6 @@ object AppSettings {
             "automix_performance", "high_performance_mode", "performance_refresh_rate",
             "export_downloads", "hide_song_status", "prefer_music_only", "smart_version_alignment",
             "filter_non_music_audio", "legacy_mesh_gradient", "scrobble_primary_artist",
-            "discord_rpc_enabled", "discord_status",
-            "discord_activity_type", "discord_activity_name", "discord_swap_title",
-            "discord_use_details", "discord_advanced_mode", "discord_button_1_text",
-            "discord_button_1_visible", "discord_button_2_text", "discord_button_2_visible",
-            "discord_info_dismissed", "discord_name", "discord_avatar",
             // The share's address and account, and not its password: moving a
             // configuration to a new machine should not mean re-typing where the
             // library is, and should certainly not mean handing over a credential.
@@ -1132,16 +1005,12 @@ object AppSettings {
                 "reduce_dynamic_blur", "reduce_animation", "full_bleed_artwork", "synced_lyrics",
                 "convert_video_to_audio", "swipe_to_play_next", "dont_repeat_suggestions",
                 "hide_volume_bar", "jiosaavn_enabled", "stop_when_backgrounded",
-                "prioritize_syllable_sync", "replay_genres", "discord_rpc_enabled", "discord_swap_title",
+                "prioritize_syllable_sync", "replay_genres",
                 "prefer_usb_dac", "loudness_normalization", "high_performance_mode",
                 "loudness_off_on_speaker", "hide_status_bar_in_player", "show_queue_history", "stop_music_on_close", "artist_signatures_enabled",
                 "export_downloads", "hide_song_status", "prefer_music_only", "smart_version_alignment",
                 "filter_non_music_audio", "legacy_mesh_gradient",
-                "discord_use_details", "discord_advanced_mode", "discord_info_dismissed",
-                "discord_button_1_visible", "discord_button_2_visible",
                 -> when (key) {
-                    "discord_button_1_visible", "discord_button_2_visible" ->
-                        settings.getBoolean(key, true).toString()
                     "loudness_off_on_speaker" -> settings.getBoolean(key, true).toString()
                     "artist_signatures_enabled" -> settings.getBoolean(key, true).toString()
                     else -> settings.getBoolean(key, false).toString()
@@ -1223,20 +1092,6 @@ object AppSettings {
                 "filter_non_music_audio" -> setFilterNonMusicAudio(value.toBoolean())
                 "legacy_mesh_gradient" -> setLegacyMeshGradient(value.toBoolean())
                 "scrobble_primary_artist" -> setScrobblePrimaryArtist(value)
-                "discord_rpc_enabled" -> setDiscordRpcEnabled(value.toBoolean())
-                "discord_status" -> setDiscordStatus(value)
-                "discord_activity_type" -> setDiscordActivityType(value)
-                "discord_activity_name" -> setDiscordActivityName(value)
-                "discord_swap_title" -> setDiscordSwapTitle(value.toBoolean())
-                "discord_use_details" -> setDiscordUseDetails(value.toBoolean())
-                "discord_advanced_mode" -> setDiscordAdvancedMode(value.toBoolean())
-                "discord_button_1_text" -> setDiscordButton1Text(value)
-                "discord_button_1_visible" -> setDiscordButton1Visible(value.toBoolean())
-                "discord_button_2_text" -> setDiscordButton2Text(value)
-                "discord_button_2_visible" -> setDiscordButton2Visible(value.toBoolean())
-                "discord_info_dismissed" -> setDiscordInfoDismissed(value.toBoolean())
-                "discord_name" -> setDiscordName(value)
-                "discord_avatar" -> setDiscordAvatar(value)
                 KEY_WEBDAV_URL -> setWebDavUrl(value)
                 KEY_WEBDAV_USERNAME -> setWebDavUsername(value)
                 // `KEY_WEBDAV_PASSWORD` is absent on purpose: [SECRET_KEYS] has already

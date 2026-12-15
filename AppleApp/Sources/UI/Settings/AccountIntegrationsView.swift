@@ -11,7 +11,6 @@ struct AccountIntegrationsView: View {
     @Environment(AuthController.self) private var auth
     @Environment(PlaybackController.self) private var controller
     @Binding var loginPresented: Bool
-    @Binding var discordPresented: Bool
     @State private var showingSignOutConfirmation = false
 
     @State private var lastFmUser = PlatformSettings.shared.getString(key: "lastfm_username", default: "")
@@ -25,21 +24,6 @@ struct AccountIntegrationsView: View {
     @State private var lastFmMessage: String?
     @State private var listenToken = PlatformSettings.shared.getSecret(key: "listenbrainz_token") ?? ""
     @State private var listenEnabled = PlatformSettings.shared.getBoolean(key: "listenbrainz_enabled", default: false)
-    @State private var discordToken = PlatformSettings.shared.getSecret(key: "discord_token") ?? ""
-    @State private var discordGatewayStatus = DiscordGateway.shared.connectionStatus
-    @State private var discordName = PlatformSettings.shared.getString(key: "discord_username", default: "")
-    @State private var discordRpc = PlatformSettings.shared.getBoolean(key: "discord_rpc_enabled", default: true)
-    @State private var discordStatus = PlatformSettings.shared.getString(key: "discord_status", default: "online")
-    @State private var discordActivity = PlatformSettings.shared.getString(key: "discord_activity_type", default: "listening")
-    @State private var discordNameCustom = PlatformSettings.shared.getString(key: "discord_activity_name", default: "")
-    @State private var discordSwap = PlatformSettings.shared.getBoolean(key: "discord_swap_title", default: false)
-    @State private var discordUseDetails = PlatformSettings.shared.getBoolean(key: "discord_use_details", default: false)
-    @State private var discordAdvanced = PlatformSettings.shared.getBoolean(key: "discord_advanced_mode", default: false)
-    @State private var discordButton1Text = PlatformSettings.shared.getString(key: "discord_button_1_text", default: "")
-    @State private var discordButton1Visible = PlatformSettings.shared.getBoolean(key: "discord_button_1_visible", default: true)
-    @State private var discordButton2Text = PlatformSettings.shared.getString(key: "discord_button_2_text", default: "")
-    @State private var discordButton2Visible = PlatformSettings.shared.getBoolean(key: "discord_button_2_visible", default: true)
-    @State private var discordInfoDismissed = PlatformSettings.shared.getBoolean(key: "discord_info_dismissed", default: false)
     @State private var scrobbleMin = Double(PlatformSettings.shared.getInt(key: "scrobble_min_duration", default: 30))
     @State private var scrobblePercent = Double(PlatformSettings.shared.getFloat(key: "scrobble_delay_percent", default: 0.5))
     @State private var scrobbleMax = Double(PlatformSettings.shared.getInt(key: "scrobble_delay_seconds", default: 180))
@@ -130,69 +114,8 @@ struct AccountIntegrationsView: View {
                 }
             }
 
-            Section {
-                Button {
-                    discordPresented = true
-                } label: {
-                    SettingsLine(
-                        glyph: .discord,
-                        title: "Discord",
-                        subtitle: discordSubtitle
-                    ) {
-                        EmptyView()
-                    }
-                }
-                .buttonStyle(.plain)
-                if !discordToken.isEmpty {
-                    if !discordInfoDismissed {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("This connection uses an unofficial user gateway. Discord's supported iOS Rich Presence path uses the Social SDK and account authorization. Your stored user token grants account access; this gateway may stop after a protocol failure.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            Button("Dismiss") { discordInfoDismissed = true }
-                                .font(.footnote.weight(.semibold))
-                        }
-                    }
-                    Toggle("Rich Presence", isOn: $discordRpc)
-                    if discordRpc && discordGatewayStatus.hasPrefix("Stopped") {
-                        Button("Retry Discord gateway") {
-                            DiscordGateway.shared.disconnect()
-                            DiscordGateway.shared.connect(token: discordToken)
-                        }
-                    }
-                    Toggle("Lead with the song", isOn: $discordUseDetails)
-                    Toggle("Customise the card", isOn: $discordAdvanced)
-                    if discordAdvanced {
-                        Picker("Status", selection: $discordStatus) {
-                            Text("Online").tag("online")
-                            Text("Idle").tag("idle")
-                            Text("Do Not Disturb").tag("dnd")
-                            Text("Invisible").tag("invisible")
-                        }
-                        Picker("Activity", selection: $discordActivity) {
-                            Text("Listening").tag("listening")
-                            Text("Playing").tag("playing")
-                            Text("Watching").tag("watching")
-                            Text("Competing").tag("competing")
-                        }
-                        TextField("Activity name", text: $discordNameCustom)
-                        Toggle("Swap title and artist", isOn: $discordSwap)
-                        Toggle("First button", isOn: $discordButton1Visible)
-                        TextField("First button text", text: $discordButton1Text)
-                            .disabled(!discordButton1Visible)
-                        Toggle("Second button", isOn: $discordButton2Visible)
-                        TextField("Second button text", text: $discordButton2Text)
-                            .disabled(!discordButton2Visible)
-                    } else {
-                        Toggle("Swap title and artist", isOn: $discordSwap)
-                    }
-                }
-            } header: {
-                Text("Rich Presence")
-            } footer: {
-                Text(discordAdvanced
-                     ? "{song_name}, {artist_name} and {album_name} are replaced with the track. The first button opens the song on YouTube Music, the second this project."
-                     : "Show what you’re playing on your Discord profile, updating as the track does.")
+            Section("Discord Rich Presence") {
+                Text("Music sharing is paused. BitChord no longer uses Discord account tokens. To end a previous session, open Devices in Discord settings.")
             }
 
             Section {
@@ -295,9 +218,6 @@ struct AccountIntegrationsView: View {
         }
         .formStyle(.grouped)
         .navigationTitle("Account & Integrations")
-        .onReceive(NotificationCenter.default.publisher(for: .discordGatewayStatusChanged)) { _ in
-            discordGatewayStatus = DiscordGateway.shared.connectionStatus
-        }
         .modifier(AccountScrobblePersist(
             lastFmEnabled: $lastFmEnabled,
             lastFmScrobble: $lastFmScrobble,
@@ -309,19 +229,7 @@ struct AccountIntegrationsView: View {
             scrobblePrimary: $scrobblePrimary,
             controller: controller
         ))
-        .modifier(AccountDiscordPersist(
-            discordRpc: $discordRpc,
-            discordStatus: $discordStatus,
-            discordActivity: $discordActivity,
-            discordNameCustom: $discordNameCustom,
-            discordSwap: $discordSwap,
-            discordUseDetails: $discordUseDetails,
-            discordAdvanced: $discordAdvanced,
-            discordButton1Text: $discordButton1Text,
-            discordButton1Visible: $discordButton1Visible,
-            discordButton2Text: $discordButton2Text,
-            discordButton2Visible: $discordButton2Visible,
-            discordInfoDismissed: $discordInfoDismissed,
+        .modifier(AccountTimingPersist(
             scrobbleMin: $scrobbleMin,
             scrobblePercent: $scrobblePercent,
             scrobbleMax: $scrobbleMax
@@ -339,8 +247,6 @@ struct AccountIntegrationsView: View {
         .onAppear {
             lastFmUser = PlatformSettings.shared.getString(key: "lastfm_username", default: "")
             lastFmSession = PlatformSettings.shared.getSecret(key: "lastfm_session") ?? ""
-            discordToken = PlatformSettings.shared.getSecret(key: "discord_token") ?? ""
-            discordName = PlatformSettings.shared.getString(key: "discord_username", default: "")
         }
     }
 
@@ -385,14 +291,6 @@ struct AccountIntegrationsView: View {
                 lastFmMessage = nil
             }
         })
-    }
-
-    private var discordSubtitle: String {
-        if discordToken.isEmpty { return "Tap to connect" }
-        if !discordRpc { return "Connected, presence off" }
-        if discordGatewayStatus != "Ready" { return "Gateway: \(discordGatewayStatus)" }
-        if !discordName.isEmpty { return "Sharing as @\(discordName)" }
-        return "Sharing your listens"
     }
 
     @ViewBuilder
@@ -446,89 +344,13 @@ private struct AccountScrobblePersist: ViewModifier {
     }
 }
 
-private struct AccountDiscordPersist: ViewModifier {
-    @Binding var discordRpc: Bool
-    @Binding var discordStatus: String
-    @Binding var discordActivity: String
-    @Binding var discordNameCustom: String
-    @Binding var discordSwap: Bool
-    @Binding var discordUseDetails: Bool
-    @Binding var discordAdvanced: Bool
-    @Binding var discordButton1Text: String
-    @Binding var discordButton1Visible: Bool
-    @Binding var discordButton2Text: String
-    @Binding var discordButton2Visible: Bool
-    @Binding var discordInfoDismissed: Bool
+private struct AccountTimingPersist: ViewModifier {
     @Binding var scrobbleMin: Double
     @Binding var scrobblePercent: Double
     @Binding var scrobbleMax: Double
 
     func body(content: Content) -> some View {
         content
-            .modifier(AccountDiscordCardPersist(
-                discordRpc: $discordRpc,
-                discordStatus: $discordStatus,
-                discordActivity: $discordActivity,
-                discordNameCustom: $discordNameCustom,
-                discordSwap: $discordSwap,
-                discordUseDetails: $discordUseDetails,
-                discordAdvanced: $discordAdvanced
-            ))
-            .modifier(AccountDiscordButtonsPersist(
-                discordButton1Text: $discordButton1Text,
-                discordButton1Visible: $discordButton1Visible,
-                discordButton2Text: $discordButton2Text,
-                discordButton2Visible: $discordButton2Visible,
-                discordInfoDismissed: $discordInfoDismissed,
-                scrobbleMin: $scrobbleMin,
-                scrobblePercent: $scrobblePercent,
-                scrobbleMax: $scrobbleMax
-            ))
-    }
-}
-
-private struct AccountDiscordCardPersist: ViewModifier {
-    @Environment(PlaybackController.self) private var controller
-    @Binding var discordRpc: Bool
-    @Binding var discordStatus: String
-    @Binding var discordActivity: String
-    @Binding var discordNameCustom: String
-    @Binding var discordSwap: Bool
-    @Binding var discordUseDetails: Bool
-    @Binding var discordAdvanced: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: discordRpc) { _, value in
-                AppSettings.shared.setDiscordRpcEnabled(value: value)
-                if value { controller.publishPresence() }
-            }
-            .onChange(of: discordStatus) { _, value in AppSettings.shared.setDiscordStatus(value: value) }
-            .onChange(of: discordActivity) { _, value in AppSettings.shared.setDiscordActivityType(value: value) }
-            .onChange(of: discordNameCustom) { _, value in AppSettings.shared.setDiscordActivityName(value: value) }
-            .onChange(of: discordSwap) { _, value in AppSettings.shared.setDiscordSwapTitle(value: value) }
-            .onChange(of: discordUseDetails) { _, value in AppSettings.shared.setDiscordUseDetails(value: value) }
-            .onChange(of: discordAdvanced) { _, value in AppSettings.shared.setDiscordAdvancedMode(value: value) }
-    }
-}
-
-private struct AccountDiscordButtonsPersist: ViewModifier {
-    @Binding var discordButton1Text: String
-    @Binding var discordButton1Visible: Bool
-    @Binding var discordButton2Text: String
-    @Binding var discordButton2Visible: Bool
-    @Binding var discordInfoDismissed: Bool
-    @Binding var scrobbleMin: Double
-    @Binding var scrobblePercent: Double
-    @Binding var scrobbleMax: Double
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: discordButton1Text) { _, value in AppSettings.shared.setDiscordButton1Text(value: value) }
-            .onChange(of: discordButton1Visible) { _, value in AppSettings.shared.setDiscordButton1Visible(value: value) }
-            .onChange(of: discordButton2Text) { _, value in AppSettings.shared.setDiscordButton2Text(value: value) }
-            .onChange(of: discordButton2Visible) { _, value in AppSettings.shared.setDiscordButton2Visible(value: value) }
-            .onChange(of: discordInfoDismissed) { _, value in AppSettings.shared.setDiscordInfoDismissed(value: value) }
             .onChange(of: scrobbleMin) { _, value in AppSettings.shared.setScrobbleMinDuration(value: Swift.Int32(value)) }
             .onChange(of: scrobblePercent) { _, value in AppSettings.shared.setScrobbleDelayPercent(value: Float(value)) }
             .onChange(of: scrobbleMax) { _, value in AppSettings.shared.setScrobbleDelaySeconds(value: Swift.Int32(value)) }
