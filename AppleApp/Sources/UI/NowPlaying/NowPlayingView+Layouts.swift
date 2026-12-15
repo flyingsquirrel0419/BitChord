@@ -39,7 +39,7 @@ extension NowPlayingView {
     // arrangement — which is the only thing that should differ.
     #if os(iOS)
     var iOSBody: some View {
-        // The sheet owns the NavigationStack in PlayerNavigationStack. A second
+        // The cover owns the NavigationStack in PlayerNavigationStack. A second
         // stack here swallowed pushes to artist and album detail pages.
         Group {
             // The arrangement is the only thing that differs between the
@@ -49,10 +49,15 @@ extension NowPlayingView {
             // reason rotating mid-song carries the open pane, the scrub and the
             // translation mode across instead of resetting them.
             GeometryReader { geo in
+                let edgeToEdge = PlayerLayout.extendsArtworkToTop(
+                    size: geo.size, tablet: isIPad || NowPlayingTakeover.usesTabletControls,
+                    onMain: pane == .main, fullBleed: fullBleedOn, video: videoShowing
+                )
+                let topExtension = edgeToEdge ? geo.safeAreaInsets.top : 0
                 ZStack {
                     MeshBackdrop(seed: controller.current?.id.hashValue ?? 0, artwork: controller.current?.artworkData)
                         .ignoresSafeArea()
-                    if !isIPad && pane == .main && !PlayerLayout.takesLandscapeShape(width: geo.size.width, height: geo.size.height) && fullBleedOn && !videoShowing {
+                    if edgeToEdge {
                         ArtworkContinuation(entry: controller.current, seam: geo.size.width)
                             .ignoresSafeArea(edges: .bottom)
                     }
@@ -76,16 +81,41 @@ extension NowPlayingView {
                     }
                     .animation(isIPad ? .easeInOut(duration: 0.22) : nil, value: pane)
                 }
+                // Expand the artwork and its continuation together. The overlays
+                // remain in the safe area even when the status bar is hidden.
+                .frame(width: geo.size.width, height: geo.size.height + topExtension)
+                .offset(y: -topExtension)
+                .frame(height: geo.size.height, alignment: .top)
+                .overlay(alignment: .top) {
+                    if edgeToEdge {
+                        LinearGradient(
+                            colors: [.black.opacity(0.52), .black.opacity(0.40), .clear],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                        .frame(height: geo.safeAreaInsets.top + PlayerLayout.closeButtonSide + 40)
+                        .offset(y: -geo.safeAreaInsets.top)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    }
+                }
+                .overlay(alignment: .top) {
+                    if pane == .main, !isIPad, !showsTwoColumns(size: geo.size),
+                       PlayerLayout.usesFullBleedArtwork(width: geo.size.width, preferenceEnabled: fullBleedOn),
+                       let caption = playbackOriginCaption {
+                        Text(caption)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .shadow(color: .black.opacity(0.55), radius: 3, y: 1)
+                            .lineLimit(1)
+                            .padding(.horizontal, PlayerLayout.closeButtonSide + 12)
+                            .frame(height: PlayerLayout.closeButtonSide)
+                            .allowsHitTesting(false)
+                    }
+                }
             }
-            // Full-screen covers have no swipe-to-dismiss of their own, so the
-            // iPad cover gets Music's treatment: a grabber pill top-center
-            // plus a top-edge downward drag. The iPhone sheet keeps its
-            // system drag indicator and a close button. The drag is
-            // gated to starts in the top chrome band with a deliberate
-            // downward travel, so queue/lyrics scrolling underneath never
-            // trips it (child scroll gestures win ties by default anyway).
+            // On iPhone the artwork swipe and close button dismiss the player.
             .overlay(alignment: .top) {
-                if NowPlayingTakeover.usesTabletCover {
+                if NowPlayingTakeover.usesTabletControls {
                     Capsule()
                         .fill(.white.opacity(0.35))
                         .frame(width: 42, height: 5)
@@ -94,9 +124,8 @@ extension NowPlayingView {
                         .accessibilityAction { dismiss() }
                 }
             }
-            .ignoresSafeArea(.container, edges: (NowPlayingTakeover.usesTabletCover || videoShowing) ? [] : .top)
             .overlay(alignment: .topLeading) {
-                if !NowPlayingTakeover.usesTabletCover {
+                if !NowPlayingTakeover.usesTabletControls {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.down")
                             .font(.headline)
@@ -114,7 +143,7 @@ extension NowPlayingView {
             .gesture(
                 DragGesture(minimumDistance: 24)
                     .onEnded { value in
-                        guard NowPlayingTakeover.usesTabletCover,
+                        guard NowPlayingTakeover.usesTabletControls,
                               value.translation.height > 140,
                               abs(value.translation.width) < 80,
                               value.startLocation.y < 120
@@ -157,7 +186,7 @@ extension NowPlayingView {
             stage
                 #if os(iOS)
                 .padding(.top, PlayerLayout.portraitHeaderInset(
-                    showsCloseButton: !NowPlayingTakeover.usesTabletCover, onMain: pane == .main
+                    showsCloseButton: !NowPlayingTakeover.usesTabletControls, onMain: pane == .main
                 ))
                 #endif
             #if os(iOS)
