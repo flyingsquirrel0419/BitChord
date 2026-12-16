@@ -37,6 +37,7 @@ struct SettingsView: View {
     @State var canvasCellular = PlatformSettings.shared.getBoolean(key: "canvas_over_cellular", default: false)
     @State var reduceBlur = PlatformSettings.shared.getBoolean(key: "reduce_dynamic_blur", default: false)
     @State var update = UpdateChecker.shared
+    @AppStorage(Haptics.preferenceKey) var hapticFeedback = true
     @State var reduceAnimation = PlatformSettings.shared.getBoolean(key: "reduce_animation", default: false)
     @State var fullBleed = PlatformSettings.shared.getBoolean(key: "full_bleed_artwork", default: true)
     @AppStorage("lyrics_blur") var lyricsBlur = true

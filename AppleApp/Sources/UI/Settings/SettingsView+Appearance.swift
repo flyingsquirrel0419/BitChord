@@ -24,6 +24,14 @@ extension SettingsView {
             }
             .padding(.vertical, 4)
         }
+        rows.row("Haptic Feedback", "vibration", "touch", "feedback", "controls") {
+            SettingsToggleLine(
+                glyph: .swipe,
+                title: "Haptic Feedback",
+                subtitle: "Feel taps when using playback controls and other actions",
+                isOn: $hapticFeedback
+            )
+        }
         rows.row("Reduce Animation", "reduce motion", "animation", "gradient", "drift") {
             SettingsToggleLine(
                 glyph: .reduceMotion,
