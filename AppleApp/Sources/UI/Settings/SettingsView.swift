@@ -83,6 +83,9 @@ struct SettingsView: View {
     @State var playbackSpeed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
     @State var stopBackground = PlatformSettings.shared.getBoolean(key: "stop_when_backgrounded", default: false)
     @State var stopMusicOnClose = PlatformSettings.shared.getBoolean(key: "stop_music_on_close", default: false)
+    #if os(iOS)
+    @AppStorage("hide_player_handle") var hidePlayerHandle = false
+    #endif
     @State var hidePlayerStatusBar = PlatformSettings.shared.getBoolean(key: "hide_status_bar_in_player", default: false)
     @State var showQueueHistory = PlatformSettings.shared.getBoolean(key: "show_queue_history", default: false)
     @State var artistSignatures = PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true)

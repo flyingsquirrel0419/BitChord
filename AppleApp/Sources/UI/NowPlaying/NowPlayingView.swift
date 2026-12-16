@@ -21,6 +21,7 @@ struct NowPlayingView: View {
     @Environment(PartyStore.self) var party
     @Environment(\.dismiss) var dismiss
     #if os(iOS)
+    @AppStorage("hide_player_handle") var hidePlayerHandle = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @Environment(AuthController.self) var auth

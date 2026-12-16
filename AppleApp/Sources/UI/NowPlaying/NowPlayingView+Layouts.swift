@@ -116,11 +116,14 @@ extension NowPlayingView {
             // On iPhone the artwork swipe and close button dismiss the player.
             .overlay(alignment: .top) {
                 if NowPlayingTakeover.usesTabletControls {
+                    // Keep the VoiceOver target and top-edge gesture when the handle is hidden.
                     Capsule()
-                        .fill(.white.opacity(0.35))
+                        .fill(Color.white.opacity(hidePlayerHandle ? 0 : 0.35))
                         .frame(width: 42, height: 5)
                         .padding(.top, 10)
-                        .accessibilityLabel("Close")
+                        .accessibilityElement()
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel("Close player")
                         .accessibilityAction { dismiss() }
                 }
             }
