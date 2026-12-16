@@ -117,6 +117,16 @@ extension SettingsView {
                 isOn: $syncedLyrics
             )
         }
+        #if os(iOS)
+        rows.row("Keep Screen On", "auto-lock", "sleep", "display", "lyrics", "player") {
+            SettingsToggleLine(
+                glyph: .lyrics,
+                title: "Keep Screen On",
+                subtitle: "Prevent auto-lock while music plays with Now Playing open",
+                isOn: $keepPlayerAwake
+            )
+        }
+        #endif
         rows.row("Lyrics on Player", "lyrics", "inline", "player", "line", "hide") {
             SettingsToggleLine(
                 glyph: .lyrics,
