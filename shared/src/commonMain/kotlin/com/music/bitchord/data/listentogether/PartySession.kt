@@ -398,3 +398,19 @@ data class PartyState(
 
 /** A refusal, in the terms the screen can act on. */
 data class PartyError(val code: String, val message: String)
+
+// Recheck the snapshot when a menu action fires. A playback update may have
+// advanced the cursor even if the queue itself has not changed.
+internal fun PartyState.queueEdit(expected: PartyQueue, from: Int, to: Int?): PartyOutgoing? {
+    if (!inParty || !canControl || queue != expected || playback.queueSeq > queue.seq) return null
+    val current = playback.queueIndex
+    if (current < -1 || from <= current) return null
+    val id = queue.items.getOrNull(from)?.videoId ?: return null
+    if (to == null) {
+        // The server removes the first upcoming occurrence by videoId.
+        if ((current + 1 until from).any { queue.items[it].videoId == id }) return null
+        return PartyOutgoingCodec.queueRemove(id)
+    }
+    if (to <= current || to == from || to !in queue.items.indices) return null
+    return PartyOutgoingCodec.queueMove(from, to, id)
+}

@@ -16,6 +16,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var publicName = ""
     private(set) var listed = false
     private(set) var capacity = 0
+    private(set) var window: RoomQueueWindow?
     private(set) var songs: [DirectSong] = []
     private(set) var coverData: Data?
     @ObservationIgnored private var coverTask: Task<Void, Never>?
@@ -360,6 +361,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
                 }
             }
         }
+        if window != frame.window { window = frame.window }
         if songs != frame.songs { songs = frame.songs }
         playing = frame.playing
         buffering = frame.buffering ?? false
@@ -402,6 +404,15 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         return DirectSong(id: "", title: title, artist: artist, kind: addon ? .addon : .library)
     }
 
+    private func queueWindow(_ player: PlaybackController) -> RoomQueueWindow? {
+        let index = player.playingIndex
+        guard player.queue.indices.contains(index), player.current != nil else { return nil }
+        let visible = player.queue[index...].prefix(8)
+        let boundary = visible.dropFirst().firstIndex(where: { $0.fromAutoplay }) ?? visible.endIndex
+        return RoomQueueWindow(revision: player.roomQueueRevision, count: visible.count,
+                               autoplayStart: boundary - index)
+    }
+
     private func snapshot(_ player: PlaybackController) -> DirectFrame {
         guard let current = player.current else { return DirectFrame(songs: [], playing: false, position: 0, supportsSelection: true) }
         let next = player.queue.dropFirst(max(0, player.playingIndex+1)).prefix(7).map { song($0) }
@@ -410,7 +421,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
                            position: min(604800, max(0, player.position)), duration: min(604800, max(0, player.duration)),
                            buffering: player.isBuffering, hasPrevious: player.canPlayPrevious,
                            hasNext: player.canPlayNext, supportsSelection: true, rate: player.effectivePlaybackRate,
-                           cover: first.kind == .youtube ? RoomCover(current.thumbnailUrl) : nil)
+                           cover: first.kind == .youtube ? RoomCover(current.thumbnailUrl) : nil, window: queueWindow(player))
     }
 
     func setLock(_ value: Bool) {
@@ -439,6 +450,12 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
 
     func command(_ action: RoomCommand.Action, seconds: Double? = nil) {
         route(RoomCommand(action: action, seconds: seconds))
+    }
+
+    func editQueue(_ expected: RoomQueueWindow, from: Int, to: Int?) {
+        guard following, window == expected, expected.allows(from: from, to: to) else { return }
+        route(RoomCommand(action: to == nil ? .remove : .move, offset: from,
+                          destination: to, revision: expected.revision))
     }
 
     func jump(to offset: Int, song: DirectSong) {
@@ -486,12 +503,23 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private func perform(_ command: RoomCommand) {
         guard broadcasting, let player = controller else { return }
         // A newer transport choice supersedes a pending play-now search.
-        if pendingPlayNow && command.action != .add && command.action != .playNext {
+        if pendingPlayNow && ![.add, .playNext, .move, .remove].contains(command.action) {
             pendingPlayNow = false
             lookup?.cancel()
             lookup = nil
         }
         switch command.action {
+        case .move, .remove:
+            guard let window = queueWindow(player), let offset = command.editOffset(in: window) else { return }
+            let index = player.playingIndex + offset
+            if let destination = command.destination {
+                player.moveQueueItem(from: index, to: player.playingIndex + destination)
+            } else {
+                player.removeFromQueue(at: index)
+            }
+            let frame = snapshot(player)
+            show(frame)
+            send(frame, code: "publish('state',value)")
         case .play:
             if !player.isPlaying && !player.isBuffering { player.togglePlayPause() }
         case .pause: player.pauseForBackground()

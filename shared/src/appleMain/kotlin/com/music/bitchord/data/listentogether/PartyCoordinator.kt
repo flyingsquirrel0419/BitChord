@@ -417,12 +417,13 @@ object PartyCoordinator {
     fun queueAdd(tracks: List<PartyTrack>, playNext: Boolean = false): Boolean =
         send(PartyOutgoingCodec.queueAdd(tracks, playNext))
 
-    fun queueRemove(videoId: String): Boolean = send(PartyOutgoingCodec.queueRemove(videoId))
+    fun queueRemove(expected: PartyQueue, index: Int): Boolean =
+        _session.current.queueEdit(expected, index, null)?.let { send(it) } ?: false
 
     fun queueClear(): Boolean = send(PartyOutgoingCodec.queueClear())
 
-    fun queueMove(fromIndex: Int, toIndex: Int): Boolean =
-        send(PartyOutgoingCodec.queueMove(fromIndex, toIndex))
+    fun queueMove(expected: PartyQueue, fromIndex: Int, toIndex: Int): Boolean =
+        _session.current.queueEdit(expected, fromIndex, toIndex)?.let { send(it) } ?: false
 
     fun setQueue(items: List<PartyTrack>, queueIndex: Int): Boolean =
         send(PartyOutgoingCodec.setQueue(items, queueIndex))

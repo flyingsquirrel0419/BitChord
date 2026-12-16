@@ -38,31 +38,40 @@ struct RoomQueue: View {
                             Text(index == 0 ? "Now playing" : "Up next")
                                 .font(.headline).foregroundStyle(.white.opacity(0.7))
                         }
-                        Button { room.jump(to: index, song: song) } label: {
-                            HStack(spacing: 12) {
-                                if song.kind == .youtube {
-                                    ArtworkView(entry: song.displayEntry, side: 44)
-                                        .frame(width: 44, height: 44)
-                                        .clipShape(.rect(cornerRadius: 8))
-                                } else {
-                                    Image(systemName: song.kind.symbol)
-                                        .accessibilityLabel(song.kind.label)
-                                        .frame(width: 44, height: 44)
-                                        .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                        HStack(spacing: 4) {
+                            Button { room.jump(to: index, song: song) } label: {
+                                HStack(spacing: 12) {
+                                    if song.kind == .youtube {
+                                        ArtworkView(entry: song.displayEntry, side: 44)
+                                            .frame(width: 44, height: 44)
+                                            .clipShape(.rect(cornerRadius: 8))
+                                    } else {
+                                        Image(systemName: song.kind.symbol)
+                                            .accessibilityLabel(song.kind.label)
+                                            .frame(width: 44, height: 44)
+                                            .background(.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                                    }
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(song.title).font(.body.weight(.medium)).lineLimit(1)
+                                        Text(song.artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                    Spacer()
+                                    if index == 0 {
+                                        Image(systemName: room.playing ? "waveform" : "pause.fill").foregroundStyle(.mint)
+                                    }
                                 }
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(song.title).font(.body.weight(.medium)).lineLimit(1)
-                                    Text(song.artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer()
-                                if index == 0 {
-                                    Image(systemName: room.playing ? "waveform" : "pause.fill").foregroundStyle(.mint)
-                                }
+                                .contentShape(Rectangle())
                             }
-                            .contentShape(Rectangle())
+                            .buttonStyle(.plain)
+                            .disabled(index == 0 || !room.canControl || !room.supportsSelection)
+                            if let window = room.window, room.canControl, index > 0 {
+                                QueueEditMenu(
+                                    title: song.title, index: index,
+                                    up: window.allows(from: index, to: index - 1),
+                                    down: window.allows(from: index, to: index + 1)
+                                ) { room.editQueue(window, from: index, to: $0) }
+                            }
                         }
-                        .buttonStyle(.plain)
-                        .disabled(index == 0 || !room.canControl || !room.supportsSelection)
                     }
                 }
             }
