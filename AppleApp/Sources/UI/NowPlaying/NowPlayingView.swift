@@ -73,6 +73,7 @@ struct NowPlayingView: View {
             #endif
         }
         #if os(iOS)
+        .modifier(PlayerIdleTimer(playing: controller.playerPlaying))
         .statusBarHidden(hideStatusBarInPlayer)
         .overlay(alignment: .top) {
             let notice = DirectListening.shared.notice
