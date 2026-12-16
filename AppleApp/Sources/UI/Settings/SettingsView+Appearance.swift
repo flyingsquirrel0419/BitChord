@@ -90,6 +90,14 @@ extension SettingsView {
                 SettingsSubToggle(title: "Play Animated Cover over Cellular", isOn: $canvasCellular)
             }
         }
+        rows.row("Speed Dial", "home", "listen now", "listen again", "grid") {
+            SettingsToggleLine(
+                glyph: .genres,
+                title: "Speed Dial",
+                subtitle: "Show YouTube Music’s Listen Again picks in a grid at the top of Listen Now when available",
+                isOn: $homeSpeedDial
+            )
+        }
         rows.row("Artist Signatures", "artist", "signature", "wikimedia", "commons", "url", "logo", "experimental") {
             VStack(alignment: .leading, spacing: 8) {
                 SettingsToggleLine(
