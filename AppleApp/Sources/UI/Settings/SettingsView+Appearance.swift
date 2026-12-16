@@ -41,6 +41,18 @@ extension SettingsView {
                 isOn: $reduceBlur
             )
         }
+        #if os(iOS)
+        if NowPlayingTakeover.usesTabletControls {
+            rows.row("Hide Player Handle", "grabber", "swipe", "iPad", "dismiss") {
+                SettingsToggleLine(
+                    glyph: .swipe,
+                    title: "Hide Player Handle",
+                    subtitle: "Swipe down from the top of the player to close it, even when the handle is hidden",
+                    isOn: $hidePlayerHandle
+                )
+            }
+        }
+        #endif
         rows.row("Full-Screen Cover Art", "artwork", "full bleed", "cover", "sleeve", "art") {
             SettingsToggleLine(
                 glyph: .fullBleed,
