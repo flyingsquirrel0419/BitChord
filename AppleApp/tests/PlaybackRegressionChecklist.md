@@ -63,7 +63,16 @@ Device verification (iOS/iPadOS 27):
 6. Change output routes during playback and while paused. A paused track must
    stay paused; a later play must use the new route.
 7. Upgrade from the version with custom Live Activities. Any old card should
-   disappear; playback must not create an ActivityKit card.
+   disappear. With Live Lyrics off (the default), playback must not create a card.
+8. Enable Live Lyrics in Appearance, play a synced song in the foreground and lock
+   the phone. Check current/next lines, offset, seek, instrumental gaps and speed
+   changes. Expand the island, tap through to lyrics and check system transport controls.
+9. Toggle the next line, translation with a translation loaded, and artwork tint.
+   Pause and resume from the Lock Screen. The default hides words on pause.
+   Try a song without timings and check that no previous lyrics remain.
+10. Dismiss the card and confirm it stays dismissed for the song. Disable the
+    setting and check immediate removal. Repeat with iOS Live Activities disabled,
+    and as a direct listener following the shared clock.
 
 Apple documents application-primary publication separately from foreground-only
 system takeover. `requestToBecomeSystemPrimary()` is a request, not a guarantee:

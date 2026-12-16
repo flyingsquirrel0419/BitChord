@@ -22,6 +22,17 @@ struct LyricPreview {
         return entries.last(where: { $0.start <= ms })?.row
     }
 
+    /// A gap has no active line. The following sung line can still be previewed.
+    func liveRows(at position: Double, offsetMs: Int32) -> (current: Int?, next: Int?) {
+        guard position.isFinite, (0...604800).contains(position) else { return (nil, nil) }
+        let ms = max(0, Int64(position * 1000) - Int64(offsetMs))
+        let index = entries.lastIndex { $0.start <= ms }
+        let upcoming = entries.dropFirst((index ?? -1) + 1).first { $0.row != nil }
+        return (index.flatMap { entries[$0].row }, upcoming?.row)
+    }
+
+    var hasTimedLines: Bool { entries.contains { $0.row != nil } }
+
     // Keep bracketed vocals such as [oh oh oh] and inline lyrics.
     private static func isHeading(_ text: String) -> Bool {
         guard text.first == "[", text.last == "]" else { return false }

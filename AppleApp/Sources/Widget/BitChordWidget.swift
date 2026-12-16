@@ -174,6 +174,7 @@ struct BitChordMediaWidget: Widget {
 struct BitChordWidgetBundle: WidgetBundle {
     var body: some Widget {
         BitChordMediaWidget()
+        LiveLyricsWidget()
     }
 }
 

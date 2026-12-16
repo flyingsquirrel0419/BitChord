@@ -105,6 +105,7 @@ targets:
         # `PlaybackHandoffPayload.activityType`.
         NSUserActivityTypes:
           - app.bitchord.playback
+        NSSupportsLiveActivities: true
         UIBackgroundModes:
           - audio
         UISupportedInterfaceOrientations:
@@ -144,6 +145,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.bitchord.BitChord.widget
     sources:
       - Sources/Widget
+      - Sources/Shared/LiveLyricsAttributes.swift
     info:
       path: BitChordWidget-Info.plist
       properties:
