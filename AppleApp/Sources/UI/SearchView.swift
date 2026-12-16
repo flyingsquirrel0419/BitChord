@@ -1553,9 +1553,7 @@ struct SearchView: View {
                     Button {
                         if !selected {
                             #if os(iOS)
-                            let generator = UISelectionFeedbackGenerator()
-                            generator.prepare()
-                            generator.selectionChanged()
+                            Haptics.play(.select)
                             #endif
                             withAnimation(.snappy(duration: 0.25)) {
                                 scope = entry
