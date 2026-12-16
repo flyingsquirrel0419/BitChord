@@ -151,11 +151,17 @@ final class PlaybackController {
     @ObservationIgnored var contextWindowInstalling = false
     @ObservationIgnored var contextWindowGeneration: UInt64 = 0
     @ObservationIgnored var contextContinuationTask: Task<Void, Never>?
+    // Relative room offsets expire on every queue mutation, even a swap of identical tracks.
+    @ObservationIgnored private(set) var roomQueueRevision = UUID()
     var queue: [QueueEntry] = [] {
-        didSet { refreshUpcomingURLPrefetch() }
+        didSet {
+            roomQueueRevision = UUID()
+            refreshUpcomingURLPrefetch()
+        }
     }
     var playingIndex: Int = 0 {
         didSet {
+            if playingIndex != oldValue { roomQueueRevision = UUID() }
             refreshUpcomingURLPrefetch()
             maintainContextWindow()
         }
