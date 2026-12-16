@@ -30,6 +30,7 @@ struct BitChordApp: App {
     @State private var partySync: PartySync?
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
+    @AppStorage("live_lyrics_enabled") private var liveLyricsEnabled = false
     @UIApplicationDelegateAdaptor(DownloadAppDelegate.self) private var downloadDelegate
     #endif
     #if os(macOS)
@@ -248,6 +249,9 @@ struct BitChordApp: App {
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
                 #if os(iOS)
+                .onChange(of: liveLyricsEnabled, initial: true) { _, enabled in
+                    LiveLyricsController.shared.configure(controller, enabled: enabled)
+                }
                 .onChange(of: DirectListening.shared.notice) { _, notice in
                     guard !notice.isEmpty, !appModel.nowPlayingPresented else { return }
                     toast.show(notice, kind: .info)
@@ -286,6 +290,8 @@ struct BitChordApp: App {
                             .queryItems?.first(where: { $0.name == "screen" })?.value
                         if requestedScreen?.caseInsensitiveCompare("lyrics") == .orderedSame {
                             PlatformSettings.shared.putString(key: "last_player_screen", value: "LYRICS")
+                            appModel.playerPath = []
+                            if appModel.nowPlayingPresented { appModel.lyricsRevealRequested = true }
                         }
                         appModel.nowPlayingPresented = true
                     }

@@ -342,7 +342,7 @@ final class PlaybackController {
                 : LyricPreview()
         }
     }
-    private var lyricPreview = LyricPreview()
+    private(set) var lyricPreview = LyricPreview()
 
     func previewLyric(at position: Double, offsetMs: Int32) -> String? {
         guard let index = lyricPreview.row(at: position, offsetMs: offsetMs) else { return nil }
