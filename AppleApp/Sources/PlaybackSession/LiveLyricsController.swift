@@ -132,8 +132,8 @@ final class LiveLyricsController {
                 failure = nil
             } catch {
                 suppressedTrack = track.id
-                failure = "Couldn’t start Live Lyrics. Check Live Activities in Settings, then turn Live Lyrics off and on."
-                PlaybackDebugLog.shared.record("Live Lyrics request failed code=\((error as NSError).code)")
+                failure = "Couldn’t start Live Lyrics. Check that Live Activities are allowed and the widget extension is installed. Then toggle Live Lyrics off and on."
+                PlaybackDebugLog.shared.record("Live Lyrics request failed activityErrorNumber=\((error as NSError).code)")
             }
         }
     }
