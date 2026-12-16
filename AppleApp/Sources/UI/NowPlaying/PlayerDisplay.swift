@@ -13,7 +13,13 @@ extension PlaybackController {
 
     var playerTrack: QueueEntry? {
         #if os(iOS)
-        if followsRoom { return DirectListening.shared.songs.first?.displayEntry }
+        if followsRoom {
+            let room = DirectListening.shared
+            guard var entry = room.songs.first?.displayEntry else { return nil }
+            entry.thumbnailUrl = nil
+            entry.artworkData = room.coverData
+            return entry
+        }
         #endif
         return current
     }

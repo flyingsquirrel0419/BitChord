@@ -105,15 +105,16 @@ struct ArtworkContinuation: View {
             }
         }
         .allowsHitTesting(false)
-        .task(id: entry?.thumbnailUrl ?? entry?.id) {
-            guard let entry else { return }
+        .task(id: entry?.thumbnailUrl ?? entry.map { "\($0.id):\($0.artworkData?.count ?? 0)" }) {
+            guard let entry else { texture = nil; return }
             let source: PlatformImage?
             if let data = entry.artworkData {
                 source = PlatformImage(data: data)
             } else if let url = entry.thumbnailUrl {
                 source = await ArtworkCache.shared.load(SharedArtwork.sized(url, 120) ?? url)
             } else { source = nil }
-            guard let source else { return }
+            guard !Task.isCancelled else { return }
+            guard let source else { texture = nil; return }
             let key = entry.id
             let result = await Task.detached(priority: .utility) {
                 Self.makeTexture(source, key: key)
@@ -205,7 +206,7 @@ struct FullArtworkBlurBackdrop: View {
 
     private var cacheKey: String? {
         guard let entry else { return nil }
-        return entry.thumbnailUrl ?? "embedded:\(entry.id)"
+        return entry.thumbnailUrl ?? "embedded:\(entry.id):\(entry.artworkData?.count ?? 0)"
     }
 
     var body: some View {

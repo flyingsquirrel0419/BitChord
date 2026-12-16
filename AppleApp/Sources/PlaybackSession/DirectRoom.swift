@@ -72,6 +72,40 @@ struct DirectSong: Codable, Equatable {
     }
 }
 
+/// A single public YouTube Music cover identifier. Never follow a URL supplied
+/// by a peer or forward a provider's query string, headers or local references.
+struct RoomCover: Codable, Equatable {
+    enum CDN: String, CaseIterable {
+        case music = "lh3.googleusercontent.com"
+        case google = "lh3.ggpht.com"
+        case youtube = "yt3.ggpht.com"
+        case channel = "yt3.googleusercontent.com"
+    }
+    let host: String
+    let asset: String
+
+    init?(_ thumbnail: String?) {
+        guard let thumbnail, thumbnail.utf8.count <= 1024,
+              let cdn = CDN.allCases.map({ $0.rawValue }).first(where: { thumbnail.hasPrefix("https://" + $0 + "/") }) else { return nil }
+        host = cdn
+        let path = thumbnail.dropFirst(9 + cdn.count)
+        asset = String(path.prefix { $0 != "=" && $0 != "?" && $0 != "#" })
+        guard url != nil else { return nil }
+    }
+
+    var url: String? {
+        guard CDN(rawValue: host) != nil, (8...512).contains(asset.utf8.count),
+              asset.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) ||
+                  (48...57).contains($0) || $0 == 45 || $0 == 95 }) else { return nil }
+        return "https://" + host + "/" + asset + "=w1200-h1200-l90-rj"
+    }
+
+    /// 4:3 YouTube stills contain a 16:9 picture with horizontal bars.
+    static func squareSide(width: Int, height: Int) -> Int {
+        width * 3 == height * 4 ? width * 9 / 16 : min(width, height)
+    }
+}
+
 struct DirectFrame: Codable {
     let songs: [DirectSong]
     let playing: Bool
@@ -83,6 +117,7 @@ struct DirectFrame: Codable {
     var hasNext: Bool? = nil
     var supportsSelection: Bool? = nil
     var rate: Double? = nil
+    var cover: RoomCover? = nil
 
     var valid: Bool {
         (0.5...2).contains(rate ?? 1) && songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&

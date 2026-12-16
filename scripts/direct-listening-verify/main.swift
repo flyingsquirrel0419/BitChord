@@ -85,3 +85,23 @@ precondition(PublicRoom.nameError(String(repeating: "밤", count: 41)) != nil)
 precondition(PublicRoom.nameError("two\nlines") != nil)
 precondition(PublicRoom.nameError("밤 산책 🎧") == nil)
 print("Party name feedback checks passed")
+
+precondition(decoded.cover == nil)
+let cover = RoomCover("https://lh3.googleusercontent.com/abC-de_123=w60-h60?extra=test")
+precondition(cover?.url == "https://lh3.googleusercontent.com/abC-de_123=w1200-h1200-l90-rj")
+var artworkFrame = current
+artworkFrame.cover = cover
+let restored = try JSONDecoder().decode(DirectFrame.self, from: JSONEncoder().encode(artworkFrame))
+precondition(restored.cover == cover && restored.songs == current.songs)
+precondition(RoomCover("file:///private/music.jpg") == nil)
+precondition(RoomCover("https://lh3.googleusercontent.com.example.org/abcdefgh") == nil)
+precondition(RoomCover("https://lh3.googleusercontent.com/abcdefgh/other") == nil)
+for invalid in [#"{"host":"example.org","asset":"abcdefgh"}"#,
+                #"{"host":"lh3.googleusercontent.com","asset":"abc?query"}"#] {
+    let received = try JSONDecoder().decode(RoomCover.self, from: Data(invalid.utf8))
+    precondition(received.url == nil)
+}
+precondition(RoomCover.squareSide(width: 480, height: 360) == 270)
+precondition(RoomCover.squareSide(width: 1280, height: 720) == 720)
+precondition(RoomCover.squareSide(width: 1200, height: 1200) == 1200)
+print("Room cover, legacy thumbnail crop and metadata checks passed")

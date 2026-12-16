@@ -2,6 +2,7 @@
 import Foundation
 import Observation
 import WebKit
+import UIKit
 import BitChordShared
 
 @MainActor @Observable
@@ -16,6 +17,9 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var listed = false
     private(set) var capacity = 0
     private(set) var songs: [DirectSong] = []
+    private(set) var coverData: Data?
+    @ObservationIgnored private var coverTask: Task<Void, Never>?
+    @ObservationIgnored private var coverURL: String?
     private(set) var message = ""
     private(set) var failure: DirectFailure?
     private(set) var retryHost = false
@@ -341,6 +345,21 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private func show(_ frame: DirectFrame, reset: Bool = false) {
         let songChanged = songs.first != frame.songs.first
         let durationArrived = duration <= 0 && frame.duration > 0
+        let current = frame.songs.first
+        let artwork = current?.kind == .youtube ? frame.cover?.url : nil
+        if reset || songChanged || coverURL != artwork {
+            coverTask?.cancel()
+            coverTask = nil
+            coverURL = artwork
+            coverData = nil
+            if !reset, following, let current, current.kind == .youtube {
+                coverTask = Task { [weak self] in
+                    let data = await Self.loadCover(artwork, videoID: current.id)
+                    guard !Task.isCancelled else { return }
+                    self?.coverData = data
+                }
+            }
+        }
         if songs != frame.songs { songs = frame.songs }
         playing = frame.playing
         buffering = frame.buffering ?? false
@@ -351,6 +370,23 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         duration = frame.duration
         lyricClock = RoomLyricsClock(anchor: Date(), rate: frame.rate ?? 1)
         if !reset && following && (songChanged || durationArrived) { controller?.reloadPlayerLyrics() }
+    }
+
+    private nonisolated static func loadCover(_ artwork: String?, videoID: String) async -> Data? {
+        if let artwork, let data = await ArtworkRequests.shared.data(url: artwork, headers: [:]) {
+            return data
+        }
+        // Older senders only provide a video ID. Crop once so the sleeve and
+        // the continuation below it sample the same pixels.
+        let still = "https://i.ytimg.com/vi/\(videoID)/hqdefault.jpg"
+        guard !Task.isCancelled,
+              let data = await ArtworkRequests.shared.cover(original: still, headers: [:]),
+              !Task.isCancelled, let image = UIImage(data: data)?.cgImage else { return nil }
+        let side = RoomCover.squareSide(width: image.width, height: image.height)
+        let bounds = CGRect(x: (image.width - side) / 2, y: (image.height - side) / 2,
+                            width: side, height: side)
+        guard let square = image.cropping(to: bounds) else { return nil }
+        return UIImage(cgImage: square).jpegData(compressionQuality: 0.94)
     }
 
     private func song(_ entry: QueueEntry) -> DirectSong {
@@ -369,10 +405,12 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private func snapshot(_ player: PlaybackController) -> DirectFrame {
         guard let current = player.current else { return DirectFrame(songs: [], playing: false, position: 0, supportsSelection: true) }
         let next = player.queue.dropFirst(max(0, player.playingIndex+1)).prefix(7).map { song($0) }
-        return DirectFrame(songs: [song(current)] + next, playing: player.isPlaying,
+        let first = song(current)
+        return DirectFrame(songs: [first] + next, playing: player.isPlaying,
                            position: min(604800, max(0, player.position)), duration: min(604800, max(0, player.duration)),
                            buffering: player.isBuffering, hasPrevious: player.canPlayPrevious,
-                           hasNext: player.canPlayNext, supportsSelection: true, rate: player.effectivePlaybackRate)
+                           hasNext: player.canPlayNext, supportsSelection: true, rate: player.effectivePlaybackRate,
+                           cover: first.kind == .youtube ? RoomCover(current.thumbnailUrl) : nil)
     }
 
     func setLock(_ value: Bool) {
