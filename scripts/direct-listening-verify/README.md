@@ -40,3 +40,21 @@ node scripts/direct-listening-verify/room.cjs --cloud
 For device testing, use two iPhones on separate networks. Check a mid-song join, pause and resume, seeking in both directions, changing songs, switching to a local file, and leaving. Check add-on matching, host locking, handoff, leaving and rejoining. Confirm that the guest hears the local track without receiving a file path. Check the legacy server flow separately.
 
 Build 70 shares a public YouTube Music artwork identifier for the current YouTube track. The listener fetches its own still cover. Older hosts fall back to a square crop of the video thumbnail. Compare the top edge and the fade below the cover on two phones with full-bleed artwork enabled. Skip rapidly and hand off playback. Verify that the last cover clears for a local song. Motion canvases, local images and add-on artwork are not shared.
+
+### Direct audio jitter and diagnostics
+
+From the repository root, run:
+
+```sh
+swiftc AppleApp/Sources/PlaybackSession/DirectAudioBuffer.swift scripts/direct-audio-verify/main.swift -o /tmp/direct-audio-check
+/tmp/direct-audio-check
+```
+
+On two iPhones, join a direct party, play for a minute, pause, resume and switch sources.
+Compare `Direct audio tx` (sender pump) and `Direct audio rx` (guest delivery)
+over the same time range. The first packet and subsequent ten-second windows
+report the largest inter-packet gap and count of gaps at least 120 ms long.
+Guest counters accumulate per source. A drain is an empty render queue while
+the last state expected playback. State updates can lag a pause. Relay drops
+count skipped deliveries across connections, not lost network packets.
+Test with Bluetooth and screen lock as well as speaker output.
