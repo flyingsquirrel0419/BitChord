@@ -3,6 +3,7 @@ import SwiftUI
 import ActivityKit
 
 struct LiveLyricsSettings: View {
+    @Environment(PlaybackController.self) private var player
     @AppStorage("live_lyrics_enabled") private var enabled = false
     @AppStorage("live_lyrics_next") private var next = true
     @AppStorage("live_lyrics_translation") private var translation = false
@@ -14,7 +15,11 @@ struct LiveLyricsSettings: View {
         VStack(alignment: .leading, spacing: 8) {
             SettingsToggleLine(glyph: .lyrics, title: "Live Lyrics (Experimental)",
                 subtitle: "Show synced lyrics on the Lock Screen and Dynamic Island. Start playback with BitChord open.",
-                isOn: $enabled)
+                isOn: Binding(get: { enabled }, set: { value in
+                    enabled = value
+                    LiveLyricsController.shared.configure(player, enabled: value)
+                    if value { LiveLyricsController.shared.playbackRequested(player) }
+                }))
             if enabled {
                 Text("Live Lyrics requires a standalone installation with the BitChord widget extension. LiveContainer can’t register guest app widgets.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -32,13 +37,16 @@ struct LiveLyricsSettings: View {
                             if session.requested { session.stop() }
                             else { controller.startSync() }
                         } label: {
-                            Label(session.requested ? "Stop Sync Session" : "Start 15-Minute Sync",
+                            Label(session.requested ? "Stop Sync Session" : "Start Sync Now",
                                   systemImage: session.requested ? "stop.circle.fill" : "waveform.circle.fill")
                                 .font(.subheadline.weight(.semibold))
                         }
                         .buttonStyle(.bordered)
-                        Text("For lyrics that freeze when locked. Start while lyrics are playing. iOS may show a separate progress card or end sync early.")
+                        Text("Sync starts automatically when you play a song in BitChord. Each session lasts up to 15 minutes. iOS may show a progress card or end sync early.")
                             .font(.footnote).foregroundStyle(.secondary)
+                        if let end = session.endDate {
+                            Text("Time remaining: \(end, style: .timer)").monospacedDigit().font(.caption)
+                        }
                         if let message = session.message {
                             Text(message).font(.footnote.weight(.medium))
                         }

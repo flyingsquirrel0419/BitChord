@@ -103,3 +103,27 @@ struct LyricsSyncWindow {
         return .syncing(Int(elapsed))
     }
 }
+
+/// A foreground play action can precede the decoder, timed lyrics and card.
+/// Consume it once. Neither a stale request nor a later automatic handoff
+/// should launch another system job.
+struct LyricsSyncIntent {
+    private var target: String?
+    private var deadline: TimeInterval = 0
+
+    mutating func request(track: String, now: TimeInterval) {
+        target = track
+        deadline = now + 20
+    }
+
+    mutating func consume(track: String, now: TimeInterval, foreground: Bool, ready: Bool) -> Bool {
+        guard let target else { return false }
+        guard foreground, target == track, now < deadline else {
+            self.target = nil
+            return false
+        }
+        guard ready else { return false }
+        self.target = nil
+        return true
+    }
+}

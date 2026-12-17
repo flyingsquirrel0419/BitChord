@@ -46,9 +46,29 @@ final class LiveLyricsController {
     private(set) var failure: String?
     let syncSession = LyricsSyncSession()
     private var hasTimedLyrics = false
+    private var intent = LyricsSyncIntent()
+    private var lastReadbackReport = Date.distantPast
+
+    func playbackRequested(_ player: PlaybackController) {
+        guard #available(iOS 26.0, *), enabled == true, !syncSession.requested,
+              authorization.areActivitiesEnabled, UIApplication.shared.applicationState == .active,
+              player.intentSuppression == 0, player.playerPlaying || player.playerBuffering,
+              let track = player.playerTrack, suppressedTrack != track.id else { return }
+        intent.request(track: track.id, now: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func startIfReady(track: String, playing: Bool, timed: Bool) {
+        guard #available(iOS 26.0, *), !syncSession.requested,
+              intent.consume(track: track, now: ProcessInfo.processInfo.systemUptime,
+                             foreground: UIApplication.shared.applicationState == .active,
+                             ready: playing && timed && card != nil) else { return }
+        syncSession.start(ready: true)
+        needsResync = true
+    }
 
     @available(iOS 26.0, *)
     func startSync() {
+        intent = LyricsSyncIntent()
         syncSession.start(ready: enabled == true && card != nil && lastState?.playing == true
                           && hasTimedLyrics)
         if syncSession.requested { needsResync = true }
@@ -92,6 +112,7 @@ final class LiveLyricsController {
 
     func configure(_ player: PlaybackController, enabled value: Bool) {
         guard enabled != value else { return }
+        intent = LyricsSyncIntent()
         enabled = value
         recovery = LiveLyricsRecovery()
         lastTrack = nil
@@ -117,6 +138,7 @@ final class LiveLyricsController {
     }
 
     private func finish() async {
+        intent = LyricsSyncIntent()
         syncSession.stop("The lyrics card closed.")
         releasePendingTask()
         guard let old = card else { return }
@@ -140,6 +162,7 @@ final class LiveLyricsController {
             if card.activityState == .dismissed { suppressedTrack = lastTrack }
             PlaybackDebugLog.shared.record("Live Lyrics activity ended")
             releasePendingTask()
+            intent = LyricsSyncIntent()
             syncSession.stop("The lyrics card closed.")
             self.card = nil
             lastState = nil
@@ -155,6 +178,7 @@ final class LiveLyricsController {
             lastState = nil
         }
         let running = player.playerPlaying && !player.playerBuffering
+        if !running && !player.playerBuffering { intent = LyricsSyncIntent() }
         syncSession.tick(playing: running)
         if running || player.playerBuffering { pausedAt = nil }
         else {
@@ -168,11 +192,14 @@ final class LiveLyricsController {
         if !running && card == nil { return }
         let synced = player.lyricTrackID == track.id && player.lyricPreview.hasTimedLines
         hasTimedLyrics = synced
+        startIfReady(track: track.id, playing: running, timed: synced)
         // Keep the existing card through a handoff, clearing the previous words immediately.
         let pending = player.playerLyricsLoading || player.playerBuffering || player.lyricsAligning
         let keep = recovery.keepCard(synced: synced, pending: pending, now: now)
         guard synced || pending || (card != nil && keep) else {
-            await finish()
+            // The loader can start a tick after playback. Keep a pending
+            // foreground action until its deadline while no card exists.
+            if card != nil { await finish() }
             return
         }
         if card == nil {
@@ -224,7 +251,10 @@ final class LiveLyricsController {
                     retry = state.shouldRetry(sent: lastPayload, observed: observed)
                 }
                 if !retry { releasePendingTask() }
-                PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) wasRetry=\(lastWasRetry) retry=\(retry) foreground=\(active) stale=\(card.activityState == .stale)")
+                if !observed.matchesLyrics(lastPayload) || lastWasRetry || now.timeIntervalSince(lastReadbackReport) >= 15 {
+                    lastReadbackReport = now
+                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) wasRetry=\(lastWasRetry) retry=\(retry) foreground=\(active) extended=\(syncSession.running) stale=\(card.activityState == .stale)")
+                }
             }
             if !retry && !needsResync && !state.shouldPublish(after: previous, age: age) { return }
         }
@@ -272,6 +302,7 @@ final class LiveLyricsController {
         } else {
             do {
                 card = try Card.request(attributes: LiveLyricsAttributes(), content: content, pushType: nil)
+                startIfReady(track: track.id, playing: running, timed: synced)
                 failure = nil
                 recovery = LiveLyricsRecovery()
                 PlaybackDebugLog.shared.record("Live Lyrics activity started")
