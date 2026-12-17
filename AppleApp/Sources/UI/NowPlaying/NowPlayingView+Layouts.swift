@@ -405,6 +405,16 @@ extension NowPlayingView {
 
     var lyricsToolsButton: some View {
         Menu {
+            #if os(iOS)
+            if #available(iOS 26.0, *), UserDefaults.standard.bool(forKey: "live_lyrics_enabled") {
+                let live = LiveLyricsController.shared
+                Button(live.syncSession.requested ? "Stop Lock Screen Sync" : "Start Lock Screen Sync",
+                       systemImage: live.syncSession.requested ? "stop.circle" : "waveform.circle") {
+                    if live.syncSession.requested { live.syncSession.stop() }
+                    else { live.startSync() }
+                }
+            }
+            #endif
             Button("Change Lyrics Source", systemImage: "text.magnifyingglass") {
                 showLyricsSources = true
             }

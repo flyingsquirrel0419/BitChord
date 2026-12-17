@@ -22,6 +22,27 @@ struct LyricPreview {
         return entries.last(where: { $0.start <= ms })?.row
     }
 
+    /// A gap has no active line. The following sung line can still be previewed.
+    func liveRows(at position: Double, offsetMs: Int32) -> (current: Int?, next: Int?) {
+        guard position.isFinite, (0...604800).contains(position) else { return (nil, nil) }
+        let ms = max(0, Int64(position * 1000) - Int64(offsetMs))
+        let index = entries.lastIndex { $0.start <= ms }
+        let upcoming = entries.dropFirst((index ?? -1) + 1).first { $0.row != nil }
+        return (index.flatMap { entries[$0].row }, upcoming?.row)
+    }
+
+    // Let a long instrumental passage remain valid without heartbeat updates.
+    func liveValidity(position: Double, offsetMs: Int32, rate: Double, duration: Double) -> TimeInterval {
+        guard position.isFinite, rate.isFinite, rate > 0 else { return 35 }
+        let offset = Double(offsetMs) / 1000
+        let next = entries.first { Double($0.start) / 1000 + offset > position }
+        let boundary = next.map { Double($0.start) / 1000 + offset } ?? duration
+        guard boundary.isFinite else { return 35 }
+        return max(35, (boundary - position) / rate + 15)
+    }
+
+    var hasTimedLines: Bool { entries.contains { $0.row != nil } }
+
     // Keep bracketed vocals such as [oh oh oh] and inline lyrics.
     private static func isHeading(_ text: String) -> Bool {
         guard text.first == "[", text.last == "]" else { return false }
@@ -32,5 +53,77 @@ struct LyricPreview {
                 + #"(?:\s*\d+)?(?:\s*[:：][^\]\n]+)?\s*\]$"#,
             options: [.regularExpression, .caseInsensitive]
         ) != nil
+    }
+}
+
+/// A handoff may briefly have no timed document. Ending a card at this point
+/// prevents it from returning while playback continues behind the Lock Screen.
+struct LiveLyricsRecovery {
+    private var missingSince: Date?
+    private var retryAt = Date.distantPast
+    private var failures = 0
+
+    mutating func keepCard(synced: Bool, pending: Bool, now: Date) -> Bool {
+        if synced || pending {
+            missingSince = nil
+            return true
+        }
+        if let missingSince { return now.timeIntervalSince(missingSince) < 12 }
+        missingSince = now
+        return true
+    }
+
+    mutating func requestFailed(at now: Date) {
+        failures += 1
+        retryAt = now.addingTimeInterval(failures == 1 ? 3 : 15)
+    }
+
+    func canRequest(at now: Date) -> Bool {
+        failures < 3 && now >= retryAt
+    }
+}
+
+/// One user-started sync window. Seeking or changing tracks never extends it.
+struct LyricsSyncWindow {
+    static let duration = 15 * 60
+    enum Step: Equatable { case syncing(Int), finished, paused, launchTimeout }
+    let start: TimeInterval
+    private var idleSince: TimeInterval?
+
+    init(start: TimeInterval) { self.start = start }
+
+    mutating func step(at now: TimeInterval, playing: Bool, launched: Bool) -> Step {
+        let elapsed = max(0, now - start)
+        if !launched && elapsed >= 10 { return .launchTimeout }
+        if playing { idleSince = nil }
+        else if let idleSince {
+            if now - idleSince >= 30 { return .paused }
+        } else { idleSince = now }
+        if elapsed >= Double(Self.duration) { return .finished }
+        return .syncing(Int(elapsed))
+    }
+}
+
+/// A foreground play action can precede the decoder, timed lyrics and card.
+/// Consume it once. Neither a stale request nor a later automatic handoff
+/// should launch another system job.
+struct LyricsSyncIntent {
+    private var target: String?
+    private var deadline: TimeInterval = 0
+
+    mutating func request(track: String, now: TimeInterval) {
+        target = track
+        deadline = now + 20
+    }
+
+    mutating func consume(track: String, now: TimeInterval, foreground: Bool, ready: Bool) -> Bool {
+        guard let target else { return false }
+        guard foreground, target == track, now < deadline else {
+            self.target = nil
+            return false
+        }
+        guard ready else { return false }
+        self.target = nil
+        return true
     }
 }

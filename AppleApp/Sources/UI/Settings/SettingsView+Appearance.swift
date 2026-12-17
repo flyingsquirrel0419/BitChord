@@ -117,6 +117,11 @@ extension SettingsView {
                 isOn: $playerLyricLine
             )
         }
+        #if os(iOS)
+        rows.row("Live Lyrics", "lock screen", "dynamic island", "live activity", "translation") {
+            LiveLyricsSettings()
+        }
+        #endif
         if syncedLyrics {
             rows.row("Blur Unfocused Lyrics", "blur", "lyrics", "focus") {
                 SettingsToggleLine(glyph: .reduceBlur, title: "Blur Unfocused Lyrics",

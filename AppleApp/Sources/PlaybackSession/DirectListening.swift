@@ -48,7 +48,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private(set) var supportsSelection = false
     private(set) var position = 0.0
     private(set) var duration = 0.0
-    private var lyricClock = RoomLyricsClock()
+    private(set) var lyricClock = RoomLyricsClock()
 
     func lyricPosition(at now: Date) -> Double {
         lyricClock.position(at: now, seconds: position, duration: duration, running: playing && !buffering)

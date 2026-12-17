@@ -268,6 +268,9 @@ extension PlaybackController {
         }
         #endif
         advanceToNext(userInitiated: true)
+        #if os(iOS)
+        LiveLyricsController.shared.playbackRequested(self)
+        #endif
     }
 
     func advanceToNext(userInitiated: Bool) {
@@ -354,6 +357,9 @@ extension PlaybackController {
         }
         #endif
         noteLocalIntent()
+        #if os(iOS)
+        defer { LiveLyricsController.shared.playbackRequested(self) }
+        #endif
         if position > Self.backRestartsAfter {
             seek(to: 0)
             return
