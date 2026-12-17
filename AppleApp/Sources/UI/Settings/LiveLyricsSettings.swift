@@ -16,6 +16,8 @@ struct LiveLyricsSettings: View {
                 subtitle: "Show synced lyrics on the Lock Screen and Dynamic Island. Start playback with BitChord open.",
                 isOn: $enabled)
             if enabled {
+                Text("Live Lyrics requires a standalone installation with the BitChord widget extension. LiveContainer can’t register guest app widgets.")
+                    .font(.footnote).foregroundStyle(.secondary)
                 if !allowed {
                     Text("Allow Live Activities for BitChord in iOS Settings.")
                         .font(.footnote).foregroundStyle(.secondary)

@@ -17,8 +17,11 @@ final class LiveLyricsController {
     private var worker: Task<Void, Never>?
     private var card: Card?
     private var suppressedTrack: String?
+    private var recovery = LiveLyricsRecovery()
+    private var lastReport = Date.distantPast
     private var lastTrack: String?
     private var lastState: LiveLyricsState?
+    private var lastPayload: LiveLyricsState?
     private var lastUpdate = Date.distantPast
     private var pausedAt: Date?
     private var artKey: String?
@@ -28,6 +31,8 @@ final class LiveLyricsController {
     func configure(_ player: PlaybackController, enabled value: Bool) {
         guard enabled != value else { return }
         enabled = value
+        recovery = LiveLyricsRecovery()
+        lastTrack = nil
         worker?.cancel()
         failure = nil
         suppressedTrack = nil
@@ -64,13 +69,20 @@ final class LiveLyricsController {
             return
         }
         if let card, card.activityState == .dismissed || card.activityState == .ended {
-            suppressedTrack = lastTrack
+            if card.activityState == .dismissed { suppressedTrack = lastTrack }
+            PlaybackDebugLog.shared.record("Live Lyrics activity ended")
             self.card = nil
             lastState = nil
             forgetCover()
         }
         if suppressedTrack == track.id { return }
         suppressedTrack = nil
+        if lastTrack != track.id {
+            recovery = LiveLyricsRecovery()
+            failure = nil
+            lastTrack = track.id
+            lastState = nil
+        }
         let running = player.playerPlaying && !player.playerBuffering
         if running || player.playerBuffering { pausedAt = nil }
         else {
@@ -84,21 +96,27 @@ final class LiveLyricsController {
         if !running && card == nil { return }
         let synced = player.lyricTrackID == track.id && player.lyricPreview.hasTimedLines
         // Keep the existing card through a handoff, clearing the previous words immediately.
-        guard synced || player.playerLyricsLoading || player.playerBuffering else {
+        let pending = player.playerLyricsLoading || player.playerBuffering || player.lyricsAligning
+        let keep = recovery.keepCard(synced: synced, pending: pending, now: now)
+        guard synced || pending || (card != nil && keep) else {
             await finish()
             return
         }
-        if card == nil && UIApplication.shared.applicationState != .active { return }
+        if card == nil {
+            guard UIApplication.shared.applicationState == .active, recovery.canRequest(at: now) else { return }
+        }
 
         let defaults = UserDefaults.standard
         let hide = !running && (defaults.object(forKey: "live_lyrics_hide_paused") as? Bool ?? true)
         let position = player.playerLyricPosition(at: now)
         let rate = player.followsRoom ? DirectListening.shared.lyricClock.rate : player.effectivePlaybackRate
+        var row: Int?
         var line: String?, next: String?, translation: String?
         if synced && !hide {
             let rows = player.lyricPreview.liveRows(at: position, offsetMs: LyricsOffsetBridge.offsetMs())
             let lines = player.displayedLyrics
             if let i = rows.current, lines.indices.contains(i) {
+                row = i
                 line = lines[i].text
                 if defaults.bool(forKey: "live_lyrics_translation") {
                     translation = player.lyricsTranslator.subtitle(at: i, original: lines[i])
@@ -114,26 +132,37 @@ final class LiveLyricsController {
             next: next, translation: translation, playing: running,
             tint: defaults.object(forKey: "live_lyrics_tint") as? Bool ?? true, cover: cover,
             progress: running ? LiveLyricsState.interval(at: now, position: position,
-                                                        duration: player.playerDuration, rate: rate) : nil)
+                                                        duration: player.playerDuration, rate: rate) : nil, row: row)
         // Interpolate progress in the widget. A steady clock isn't a content change.
-        if lastTrack == track.id, let previous = lastState {
+        if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)
-            if state == previous && (!running || now.timeIntervalSince(lastUpdate) < 20) { return }
+            if state == previous {
+                let age = now.timeIntervalSince(lastUpdate)
+                let behind = card.activityState == .stale || card.content.state != lastPayload
+                if !running || age < (behind ? 2 : 20) { return }
+            }
         }
         let content = ActivityContent(state: state.bounded(), staleDate: now.addingTimeInterval(running ? 35 : 120))
-        lastTrack = track.id
+        lastPayload = content.state
         lastState = state
         lastUpdate = now
         if let card {
             await card.update(content)
+            if now.timeIntervalSince(lastReport) >= 15 {
+                lastReport = now
+                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) playing=\(running) stale=\(card.activityState == .stale) matched=\(card.content.state == content.state)")
+            }
         } else {
             do {
                 card = try Card.request(attributes: LiveLyricsAttributes(), content: content, pushType: nil)
                 failure = nil
+                recovery = LiveLyricsRecovery()
+                PlaybackDebugLog.shared.record("Live Lyrics activity started")
             } catch {
-                suppressedTrack = track.id
-                failure = "Couldn’t start Live Lyrics. Check Live Activities in Settings, then turn Live Lyrics off and on."
-                PlaybackDebugLog.shared.record("Live Lyrics request failed code=\((error as NSError).code)")
+                recovery.requestFailed(at: now)
+                lastState = nil
+                failure = "Couldn’t start Live Lyrics. Check that Live Activities are allowed and the widget extension is installed. Then toggle Live Lyrics off and on."
+                PlaybackDebugLog.shared.record("Live Lyrics request failed activityErrorNumber=\((error as NSError).code)")
             }
         }
     }
