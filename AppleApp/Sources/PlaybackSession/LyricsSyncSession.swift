@@ -12,6 +12,7 @@ final class LyricsSyncSession {
     private var job: BGTask?
     @ObservationIgnored private var window: LyricsSyncWindow?
     private(set) var message: String?
+    private(set) var endDate: Date?
     var requested: Bool { identifier != nil }
     var running: Bool { job != nil }
 
@@ -44,7 +45,7 @@ final class LyricsSyncSession {
                     }
                 }
                 sync.progress.totalUnitCount = Int64(LyricsSyncWindow.duration)
-                self.message = "Syncing for up to 15 minutes. A 30-second pause ends the session."
+                self.message = "Syncing Lock Screen lyrics."
                 PlaybackDebugLog.shared.record("Live Lyrics extended sync started")
             }
         }) else {
@@ -56,6 +57,7 @@ final class LyricsSyncSession {
                                                        subtitle: "Syncing Lock Screen lyrics")
         request.strategy = .fail
         identifier = id
+        endDate = Date().addingTimeInterval(Double(LyricsSyncWindow.duration))
         window = LyricsSyncWindow(start: ProcessInfo.processInfo.systemUptime)
         message = "Starting sync…"
         do {
@@ -63,6 +65,7 @@ final class LyricsSyncSession {
             PlaybackDebugLog.shared.record("Live Lyrics extended sync requested")
         } catch {
             identifier = nil
+            endDate = nil
             window = nil
             message = "iOS couldn’t start sync. Try again while playing music."
             PlaybackDebugLog.shared.record("Live Lyrics extended sync rejected errorNumber=\((error as NSError).code)")
@@ -82,7 +85,7 @@ final class LyricsSyncSession {
         case .launchTimeout: stop("iOS didn’t start sync in time. Try again.")
         case .finished:
             (job as? BGContinuedProcessingTask)?.progress.completedUnitCount = Int64(LyricsSyncWindow.duration)
-            stop("The 15-minute sync session finished.", success: true)
+            stop("Sync finished. Tap Play or restart from Lyrics options.", success: true)
         }
     }
 
@@ -90,6 +93,7 @@ final class LyricsSyncSession {
         guard let id = identifier else { return }
         identifier = nil
         window = nil
+        endDate = nil
         message = reason
         if let task = job {
             job = nil

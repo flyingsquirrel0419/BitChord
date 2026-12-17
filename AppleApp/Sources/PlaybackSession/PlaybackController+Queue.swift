@@ -89,6 +89,9 @@ extension PlaybackController {
             materialized = ordered
             materializedIndex = index
         }
+        #if os(iOS)
+        defer { LiveLyricsController.shared.playbackRequested(self) }
+        #endif
         let selected = materialized[materializedIndex]
         queue = materialized
         playbackContext = context
@@ -146,7 +149,7 @@ extension PlaybackController {
         continuationToken: String? = nil
     ) {
         if isPlaybackContextActive(contextID) {
-            togglePlayPause()
+            toggleFromPlayerUI()
         } else {
             play(entries, at: index, context: title, contextID: contextID, shuffleRequested: shuffleRequested,
                  shuffleStart: true, boundedContext: true, continuationToken: continuationToken)
