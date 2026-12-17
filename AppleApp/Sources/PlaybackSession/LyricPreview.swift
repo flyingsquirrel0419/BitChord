@@ -114,7 +114,7 @@ struct LiveLyricsDelivery {
     enum Action { case wait, retry, switchPlayer }
     private var stalledSince: Date?
     private var observedRow: Int?
-    private var retried = false
+    private var retrySentAt: Date?
     var checking: Bool { stalledSince != nil }
 
     mutating func check(sent: Int?, observed: Int?, background: Bool,
@@ -126,15 +126,16 @@ struct LiveLyricsDelivery {
         guard let stalledSince, observedRow == observed else {
             self.stalledSince = now
             observedRow = observed
-            retried = false
+            retrySentAt = nil
             return .wait
         }
-        let delay = now.timeIntervalSince(stalledSince)
-        if delay >= 4 && canSwitch { return .switchPlayer }
-        if delay >= 1.5 && !retried {
-            retried = true
-            return .retry
+        // Give the retry a full second. A new line submission must not
+        // defer this check while ActivityKit still holds the same old row.
+        if let retrySentAt {
+            return canSwitch && now.timeIntervalSince(retrySentAt) >= 1 ? .switchPlayer : .wait
         }
-        return .wait
+        guard now.timeIntervalSince(stalledSince) >= 1.5 else { return .wait }
+        retrySentAt = now
+        return .retry
     }
 }

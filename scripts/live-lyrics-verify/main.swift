@@ -106,7 +106,7 @@ for (stuck, first) in [(nil, 1), (Optional(8), 9)] {
     precondition(check(0, first, stuck) == .wait)
     precondition(check(1, first, stuck) == .wait)
     precondition(check(1.6, first, stuck) == .retry)
-    precondition(check(3, first + 1, stuck) == .wait)
+    precondition(check(2.5, first + 1, stuck) == .wait)
     precondition(check(4, first + 1, stuck, enabled: false) == .wait)
     precondition(check(4.1, first + 1, stuck) == .switchPlayer)
     precondition(check(5, first + 1, stuck, background: false) == .wait && !delivery.checking)
@@ -117,3 +117,17 @@ for (stuck, first) in [(nil, 1), (Optional(8), 9)] {
     precondition(check(18, nil, stuck) == .wait && !delivery.checking)
 }
 print("Background stalls, bounded retry, opt-in fallback and late delivery passed")
+
+// Preview 5, Atlantis. Row 5 arrives just after retrying row 4.
+var atlantis = LiveLyricsDelivery()
+func sample(_ seconds: Double, _ sent: Int, _ observed: Int) -> LiveLyricsDelivery.Action {
+    atlantis.check(sent: sent, observed: observed, background: true, canSwitch: true, now: now + seconds)
+}
+precondition(sample(41, 3, 3) == .wait)
+precondition(sample(47, 4, 3) == .wait)
+precondition(sample(48.5, 4, 3) == .retry)
+precondition(sample(49.4, 5, 3) == .wait)
+precondition(sample(49.5, 5, 3) == .switchPlayer)
+precondition(sample(50, 5, 4) == .wait)
+precondition(sample(51, 5, 5) == .wait && !atlantis.checking)
+print("Preview 5 stall across a new submission and delayed recovery passed")

@@ -102,7 +102,8 @@ final class LiveLyricsController {
     private func refresh(_ player: PlaybackController) async {
         let now = Date()
         let background = UIApplication.shared.applicationState == .background
-        let canSwitch = !player.followsRoom && UserDefaults.standard.bool(forKey: "live_lyrics_fallback")
+        let fallbackEnabled = UserDefaults.standard.bool(forKey: "live_lyrics_fallback")
+        let canSwitch = !player.followsRoom && fallbackEnabled
         if usingFallback {
             if !needsResync && UIApplication.shared.applicationState != .active && canSwitch &&
                 player.state != .stopped && authorization.areActivitiesEnabled {
@@ -193,12 +194,12 @@ final class LiveLyricsController {
         if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)
             let age = now.timeIntervalSince(lastUpdate)
-            if age >= 1, let lastPayload, pendingReadback || delivery.checking {
+            if let lastPayload, delivery.checking || (pendingReadback && age >= 1) {
                 let observed = card.content.state
-                if pendingReadback {
+                if pendingReadback && age >= 1 {
                     pendingReadback = false
                     let active = UIApplication.shared.applicationState == .active
-                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) foreground=\(active) stale=\(card.activityState == .stale)")
+                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) foreground=\(active) background=\(background) fallbackEnabled=\(fallbackEnabled) followsRoom=\(player.followsRoom) stale=\(card.activityState == .stale)")
                 }
                 switch delivery.check(sent: lastPayload.row, observed: observed.row,
                                       background: background && running && synced && row != nil && lastPayload.playing,
@@ -207,7 +208,7 @@ final class LiveLyricsController {
                 case .retry:
                     // Republish only the current line, never replay a missed one.
                     needsResync = true
-                    PlaybackDebugLog.shared.record("Live Lyrics stalled, refreshing current row")
+                    PlaybackDebugLog.shared.record("Live Lyrics stalled, refreshing current row canSwitch=\(canSwitch)")
                 case .switchPlayer:
                     usingFallback = true
                     refreshSystemPlayer(player)
