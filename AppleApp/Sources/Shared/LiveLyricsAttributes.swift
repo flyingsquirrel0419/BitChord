@@ -70,21 +70,12 @@ extension LiveLyricsState {
     }
 }
 
-struct LiveLyricsDelivery {
-    private var checked = false
-    private var retried = false
-
-    mutating func sent(retry: Bool) {
-        checked = false
-        retried = retry
-    }
-
-    enum Action: Equatable { case wait, accepted, retry, missed }
-
-    mutating func check(age: TimeInterval, matched: Bool) -> Action {
-        guard !checked, age >= 1 else { return .wait }
-        checked = true
-        if matched { return .accepted }
-        return retried ? .missed : .retry
+extension LiveLyricsState {
+    // Re-evaluate from the current playhead on the next tick. Never queue
+    // obsolete lines or resend based on ActivityKit's cached readback.
+    func shouldPublish(after previous: Self, age: TimeInterval) -> Bool {
+        if playing != previous.playing || progress != previous.progress { return true }
+        if self == previous { return false }
+        return age >= 0.75
     }
 }

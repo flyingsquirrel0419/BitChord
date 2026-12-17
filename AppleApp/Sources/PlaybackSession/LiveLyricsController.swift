@@ -31,7 +31,7 @@ final class LiveLyricsController {
     }
     private var lastTrack: String?
     private var lastState: LiveLyricsState?
-    private var delivery = LiveLyricsDelivery()
+    private var pendingReadback = false
     private var lastPayload: LiveLyricsState?
     private var lastUpdate = Date.distantPast
     private var pausedAt: Date?
@@ -123,10 +123,11 @@ final class LiveLyricsController {
         let hide = !running && (defaults.object(forKey: "live_lyrics_hide_paused") as? Bool ?? true)
         let position = player.playerLyricPosition(at: now)
         let rate = player.followsRoom ? DirectListening.shared.lyricClock.rate : player.effectivePlaybackRate
+        let offset = LyricsOffsetBridge.offsetMs()
         var row: Int?
         var line: String?, next: String?, translation: String?
         if synced && !hide {
-            let rows = player.lyricPreview.liveRows(at: position, offsetMs: LyricsOffsetBridge.offsetMs())
+            let rows = player.lyricPreview.liveRows(at: position, offsetMs: offset)
             let lines = player.displayedLyrics
             if let i = rows.current, lines.indices.contains(i) {
                 row = i
@@ -147,23 +148,21 @@ final class LiveLyricsController {
             progress: running ? LiveLyricsState.interval(at: now, position: position,
                                                         duration: player.playerDuration, rate: rate) : nil, row: row)
         // Interpolate progress in the widget. A steady clock isn't a content change.
-        var retry = false
         if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)
-            if state == previous && !needsResync, let lastPayload {
-                let age = now.timeIntervalSince(lastUpdate)
+            let age = now.timeIntervalSince(lastUpdate)
+            if pendingReadback, age >= 1, let lastPayload {
+                pendingReadback = false
                 let observed = card.content.state
-                let matched = card.activityState != .stale && observed.matchesLyrics(lastPayload)
-                let result = delivery.check(age: age, matched: matched)
-                if result != .wait {
-                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(row ?? -1) observedRow=\(observed.row ?? -1) result=\(result) stale=\(card.activityState == .stale)")
-                }
-                retry = result == .retry
-                if !retry && (!running || age < 20) { return }
+                let active = UIApplication.shared.applicationState == .active
+                PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) foreground=\(active) stale=\(card.activityState == .stale)")
             }
+            if !needsResync && !state.shouldPublish(after: previous, age: age) { return }
         }
-        delivery.sent(retry: retry)
-        let content = ActivityContent(state: state.bounded(), staleDate: now.addingTimeInterval(running ? 35 : 120))
+        let validity = synced ? player.lyricPreview.liveValidity(position: position, offsetMs: offset,
+            rate: rate, duration: player.playerDuration) : 35
+        let content = ActivityContent(state: state.bounded(), staleDate: now.addingTimeInterval(running ? validity : 120))
+        pendingReadback = true
         needsResync = false
         lastPayload = content.state
         lastState = state
