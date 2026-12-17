@@ -30,6 +30,7 @@ struct BitChordApp: App {
     @State private var partySync: PartySync?
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
+    @AppStorage("live_lyrics_system_player") private var lyricsInPlayer = false
     @AppStorage("live_lyrics_enabled") private var liveLyricsEnabled = false
     @UIApplicationDelegateAdaptor(DownloadAppDelegate.self) private var downloadDelegate
     #endif
@@ -252,8 +253,8 @@ struct BitChordApp: App {
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
                 #if os(iOS)
-                .onChange(of: liveLyricsEnabled, initial: true) { _, enabled in
-                    LiveLyricsController.shared.configure(controller, enabled: enabled)
+                .onChange(of: [liveLyricsEnabled, lyricsInPlayer], initial: true) { _, _ in
+                    LiveLyricsController.shared.configure(controller, enabled: liveLyricsEnabled, inPlayer: lyricsInPlayer)
                 }
                 .onChange(of: DirectListening.shared.notice) { _, notice in
                     guard !notice.isEmpty, !appModel.nowPlayingPresented else { return }

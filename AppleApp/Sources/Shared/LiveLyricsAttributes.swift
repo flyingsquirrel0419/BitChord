@@ -76,6 +76,6 @@ extension LiveLyricsState {
     func shouldPublish(after previous: Self, age: TimeInterval) -> Bool {
         if playing != previous.playing || progress != previous.progress { return true }
         if self == previous { return false }
-        return age >= 0.75
+        return age >= 1.5
     }
 }
