@@ -241,6 +241,9 @@ struct BitChordApp: App {
                     } else if phase == .active {
                         MusicUnderstandingAnalyzer.noteForeground()
                         controller.reactivateAudioSessionAfterForeground()
+                        #if os(iOS)
+                        LiveLyricsController.shared.foregrounded()
+                        #endif
                     }
                 }
                 #if os(macOS)

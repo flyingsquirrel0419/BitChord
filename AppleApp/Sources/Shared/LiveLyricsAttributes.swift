@@ -59,3 +59,23 @@ struct LiveLyricsState: Codable, Hashable {
         return start...start.addingTimeInterval(duration / rate)
     }
 }
+
+// Compare the delivered lyric separately from the artwork and timer. Neither
+// date rounding nor a changed thumbnail should trigger another lyric update.
+extension LiveLyricsState {
+    func matchesLyrics(_ other: Self) -> Bool {
+        title == other.title && artist == other.artist && playing == other.playing &&
+        row == other.row && line == other.line && next == other.next &&
+        translation == other.translation
+    }
+}
+
+extension LiveLyricsState {
+    // Re-evaluate from the current playhead on the next tick. Never queue
+    // obsolete lines or resend based on ActivityKit's cached readback.
+    func shouldPublish(after previous: Self, age: TimeInterval) -> Bool {
+        if playing != previous.playing || progress != previous.progress { return true }
+        if self == previous { return false }
+        return age >= 0.75
+    }
+}

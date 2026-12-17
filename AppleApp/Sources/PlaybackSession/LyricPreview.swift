@@ -31,6 +31,16 @@ struct LyricPreview {
         return (index.flatMap { entries[$0].row }, upcoming?.row)
     }
 
+    // Let a long instrumental passage remain valid without heartbeat updates.
+    func liveValidity(position: Double, offsetMs: Int32, rate: Double, duration: Double) -> TimeInterval {
+        guard position.isFinite, rate.isFinite, rate > 0 else { return 35 }
+        let offset = Double(offsetMs) / 1000
+        let next = entries.first { Double($0.start) / 1000 + offset > position }
+        let boundary = next.map { Double($0.start) / 1000 + offset } ?? duration
+        guard boundary.isFinite else { return 35 }
+        return max(35, (boundary - position) / rate + 15)
+    }
+
     var hasTimedLines: Bool { entries.contains { $0.row != nil } }
 
     // Keep bracketed vocals such as [oh oh oh] and inline lyrics.

@@ -59,3 +59,22 @@ precondition(!recovery.canRequest(at: now + 17) && recovery.canRequest(at: now +
 recovery.requestFailed(at: now + 18)
 precondition(!recovery.canRequest(at: now + 120))
 print("Live Lyrics repeated rows, handoff, alignment and bounded retry passed")
+
+var observed = chorus
+observed.cover = nil
+observed.progress = nil
+precondition(observed.matchesLyrics(chorus))
+precondition(!observed.matchesLyrics(repeatLine))
+precondition(!chorus.shouldPublish(after: chorus, age: 2))
+precondition(!chorus.shouldPublish(after: chorus, age: 120))
+precondition(!repeatLine.shouldPublish(after: chorus, age: 0.3))
+precondition(repeatLine.shouldPublish(after: chorus, age: 0.9))
+var paused = chorus
+paused.playing = false
+precondition(paused.shouldPublish(after: chorus, age: 0.1))
+precondition(update.shouldPublish(after: normal, age: 0.1))
+let gap = LyricPreview(starts: [0, 90000], texts: ["", "After gap"])
+precondition(gap.liveValidity(position: 1, offsetMs: 1000, rate: 1.5, duration: 180) == 75)
+precondition(gap.liveValidity(position: 89, offsetMs: 0, rate: 1, duration: 180) == 35)
+precondition(gap.liveValidity(position: 100, offsetMs: 0, rate: 1, duration: 180) == 95)
+print("Live Lyrics coalescing, immediate seek/pause and long instrumental passed")
