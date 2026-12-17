@@ -19,6 +19,8 @@ final class LiveLyricsController {
     private var card: Card?
     private var suppressedTrack: String?
     private var recovery = LiveLyricsRecovery()
+    private var delivery = LiveLyricsDelivery()
+    private var usingFallback = false
     private var lastReport = Date.distantPast
     private var needsResync = false
 
@@ -26,6 +28,7 @@ final class LiveLyricsController {
         guard enabled == true, !inPlayer else { return }
         // ActivityKit may still report the submitted content after the visible
         // presentation stopped advancing. Re-publish once on the serial worker.
+        delivery = LiveLyricsDelivery()
         needsResync = true
         if failure != nil { recovery = LiveLyricsRecovery() }
         PlaybackDebugLog.shared.record("Live Lyrics foreground card=\(card != nil)")
@@ -42,6 +45,8 @@ final class LiveLyricsController {
 
     func configure(_ player: PlaybackController, enabled value: Bool, inPlayer usePlayer: Bool) {
         guard enabled != value || inPlayer != usePlayer else { return }
+        usingFallback = false
+        delivery = LiveLyricsDelivery()
         inPlayer = usePlayer
         player.nowPlaying.setLyric(nil, for: nil, position: player.livePosition(at: Date()))
         enabled = value
@@ -96,6 +101,18 @@ final class LiveLyricsController {
 
     private func refresh(_ player: PlaybackController) async {
         let now = Date()
+        let background = UIApplication.shared.applicationState == .background
+        let canSwitch = !player.followsRoom && UserDefaults.standard.bool(forKey: "live_lyrics_fallback")
+        if usingFallback {
+            if !needsResync && UIApplication.shared.applicationState != .active && canSwitch &&
+                player.state != .stopped && authorization.areActivitiesEnabled {
+                refreshSystemPlayer(player)
+                return
+            }
+            usingFallback = false
+            player.nowPlaying.setLyric(nil, for: nil, position: player.livePosition(at: now))
+            PlaybackDebugLog.shared.record("Live Lyrics fallback ended")
+        }
         guard authorization.areActivitiesEnabled,
               player.followsRoom || player.state != .stopped,
               let track = player.playerTrack else {
@@ -128,6 +145,9 @@ final class LiveLyricsController {
             }
         }
 
+        if delivery.checking && (!background || !running || card == nil || lastState == nil) {
+            delivery = LiveLyricsDelivery()
+        }
         if !running && card == nil { return }
         let synced = player.lyricTrackID == track.id && player.lyricPreview.hasTimedLines
         // Keep the existing card through a handoff, clearing the previous words immediately.
@@ -173,11 +193,28 @@ final class LiveLyricsController {
         if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)
             let age = now.timeIntervalSince(lastUpdate)
-            if pendingReadback, age >= 1, let lastPayload {
-                pendingReadback = false
+            if age >= 1, let lastPayload, pendingReadback || delivery.checking {
                 let observed = card.content.state
-                let active = UIApplication.shared.applicationState == .active
-                PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) foreground=\(active) stale=\(card.activityState == .stale)")
+                if pendingReadback {
+                    pendingReadback = false
+                    let active = UIApplication.shared.applicationState == .active
+                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) foreground=\(active) stale=\(card.activityState == .stale)")
+                }
+                switch delivery.check(sent: lastPayload.row, observed: observed.row,
+                                      background: background && running && synced && row != nil && lastPayload.playing,
+                                      canSwitch: canSwitch, now: now) {
+                case .wait: break
+                case .retry:
+                    // Republish only the current line, never replay a missed one.
+                    needsResync = true
+                    PlaybackDebugLog.shared.record("Live Lyrics stalled, refreshing current row")
+                case .switchPlayer:
+                    usingFallback = true
+                    refreshSystemPlayer(player)
+                    PlaybackDebugLog.shared.record("Live Lyrics stalled, switching to Now Playing")
+                    await finish()
+                    return
+                }
             }
             if !needsResync && !state.shouldPublish(after: previous, age: age) { return }
         }

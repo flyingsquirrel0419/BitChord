@@ -93,3 +93,27 @@ precondition(!system.replace("Late", for: "a") && system.displayedArtist == "Sec
 precondition(system.replace("가사", for: "b"))
 precondition(system.replace("  ", for: "b") && system.displayedArtist == "Second")
 print("Now Playing metadata deduplication, restoration and track isolation passed")
+
+// Build 76 stayed in the intro. Build 75 stopped at row 8. An unchanged
+// readback across later submissions must not restart the recovery clock.
+for (stuck, first) in [(nil, 1), (Optional(8), 9)] {
+    var delivery = LiveLyricsDelivery()
+    func check(_ time: Double, _ sent: Int?, _ observed: Int?, background: Bool = true,
+               enabled: Bool = true) -> LiveLyricsDelivery.Action {
+        delivery.check(sent: sent, observed: observed, background: background,
+                       canSwitch: enabled, now: now + time)
+    }
+    precondition(check(0, first, stuck) == .wait)
+    precondition(check(1, first, stuck) == .wait)
+    precondition(check(1.6, first, stuck) == .retry)
+    precondition(check(3, first + 1, stuck) == .wait)
+    precondition(check(4, first + 1, stuck, enabled: false) == .wait)
+    precondition(check(4.1, first + 1, stuck) == .switchPlayer)
+    precondition(check(5, first + 1, stuck, background: false) == .wait && !delivery.checking)
+    precondition(check(6, first, stuck) == .wait)
+    precondition(check(11, first + 1, first) == .wait)
+    precondition(check(12, first + 1, first + 1) == .wait && !delivery.checking)
+    precondition(check(13, first, stuck) == .wait)
+    precondition(check(18, nil, stuck) == .wait && !delivery.checking)
+}
+print("Background stalls, bounded retry, opt-in fallback and late delivery passed")
