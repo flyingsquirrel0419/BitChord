@@ -82,3 +82,24 @@ struct LiveLyricsRecovery {
         failures < 3 && now >= retryAt
     }
 }
+
+/// One user-started sync window. Seeking or changing tracks never extends it.
+struct LyricsSyncWindow {
+    static let duration = 15 * 60
+    enum Step: Equatable { case syncing(Int), finished, paused, launchTimeout }
+    let start: TimeInterval
+    private var idleSince: TimeInterval?
+
+    init(start: TimeInterval) { self.start = start }
+
+    mutating func step(at now: TimeInterval, playing: Bool, launched: Bool) -> Step {
+        let elapsed = max(0, now - start)
+        if !launched && elapsed >= 10 { return .launchTimeout }
+        if playing { idleSince = nil }
+        else if let idleSince {
+            if now - idleSince >= 30 { return .paused }
+        } else { idleSince = now }
+        if elapsed >= Double(Self.duration) { return .finished }
+        return .syncing(Int(elapsed))
+    }
+}

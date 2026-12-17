@@ -106,6 +106,8 @@ targets:
         NSUserActivityTypes:
           - app.bitchord.playback
         NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - "$(PRODUCT_BUNDLE_IDENTIFIER).lyrics-sync.*"
         UIBackgroundModes:
           - audio
         UISupportedInterfaceOrientations:

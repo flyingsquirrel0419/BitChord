@@ -44,6 +44,16 @@ final class LiveLyricsController {
     private typealias Card = ActivityKit.Activity<LiveLyricsAttributes>
     private let authorization = ActivityAuthorizationInfo()
     private(set) var failure: String?
+    let syncSession = LyricsSyncSession()
+    private var hasTimedLyrics = false
+
+    @available(iOS 26.0, *)
+    func startSync() {
+        syncSession.start(ready: enabled == true && card != nil && lastState?.playing == true
+                          && hasTimedLyrics)
+        if syncSession.requested { needsResync = true }
+    }
+
     private var enabled: Bool?
     private var worker: Task<Void, Never>?
     private var card: Card?
@@ -87,6 +97,7 @@ final class LiveLyricsController {
         lastTrack = nil
         needsResync = false
         worker?.cancel()
+        syncSession.stop()
         releasePendingTask()
         failure = nil
         suppressedTrack = nil
@@ -106,6 +117,7 @@ final class LiveLyricsController {
     }
 
     private func finish() async {
+        syncSession.stop("The lyrics card closed.")
         releasePendingTask()
         guard let old = card else { return }
         card = nil
@@ -128,6 +140,7 @@ final class LiveLyricsController {
             if card.activityState == .dismissed { suppressedTrack = lastTrack }
             PlaybackDebugLog.shared.record("Live Lyrics activity ended")
             releasePendingTask()
+            syncSession.stop("The lyrics card closed.")
             self.card = nil
             lastState = nil
             forgetCover()
@@ -142,6 +155,7 @@ final class LiveLyricsController {
             lastState = nil
         }
         let running = player.playerPlaying && !player.playerBuffering
+        syncSession.tick(playing: running)
         if running || player.playerBuffering { pausedAt = nil }
         else {
             if pausedAt == nil { pausedAt = now }
@@ -153,6 +167,7 @@ final class LiveLyricsController {
 
         if !running && card == nil { return }
         let synced = player.lyricTrackID == track.id && player.lyricPreview.hasTimedLines
+        hasTimedLyrics = synced
         // Keep the existing card through a handoff, clearing the previous words immediately.
         let pending = player.playerLyricsLoading || player.playerBuffering || player.lyricsAligning
         let keep = recovery.keepCard(synced: synced, pending: pending, now: now)
@@ -237,9 +252,10 @@ final class LiveLyricsController {
                 PlaybackDebugLog.shared.record("Live Lyrics update pending over 5s row=\(row ?? -1)")
             }
             let background = UIApplication.shared.applicationState != .active
-            let reuse = retry && background && pendingTask?.granted == true
+            let extended = syncSession.running
+            let reuse = retry && !extended && background && pendingTask?.granted == true
             if !reuse { releasePendingTask() }
-            let updateTask = reuse ? pendingTask : (background ? LyricsUpdateTask() : nil)
+            let updateTask = reuse ? pendingTask : (background && !extended ? LyricsUpdateTask() : nil)
             pendingTask = updateTask
             let granted = updateTask?.granted ?? false
             await card.update(content)
@@ -250,8 +266,8 @@ final class LiveLyricsController {
             watchdog.cancel()
             guard !Task.isCancelled, self.card === card else { return }
             let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
-            if report || retry || (background && !granted) || elapsed >= 1000 {
-                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) elapsedMs=\(elapsed) background=\(background) granted=\(granted) reusedTask=\(reuse) retry=\(retry) stale=\(card.activityState == .stale)")
+            if report || retry || (background && !extended && !granted) || elapsed >= 1000 {
+                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) elapsedMs=\(elapsed) background=\(background) extended=\(extended) granted=\(granted) reusedTask=\(reuse) retry=\(retry) stale=\(card.activityState == .stale)")
             }
         } else {
             do {
