@@ -19,6 +19,16 @@ final class LiveLyricsController {
     private var suppressedTrack: String?
     private var recovery = LiveLyricsRecovery()
     private var lastReport = Date.distantPast
+    private var needsResync = false
+
+    func foregrounded() {
+        guard enabled == true else { return }
+        // ActivityKit may still report the submitted content after the visible
+        // presentation stopped advancing. Re-publish once on the serial worker.
+        needsResync = true
+        if failure != nil { recovery = LiveLyricsRecovery() }
+        PlaybackDebugLog.shared.record("Live Lyrics foreground card=\(card != nil)")
+    }
     private var lastTrack: String?
     private var lastState: LiveLyricsState?
     private var lastPayload: LiveLyricsState?
@@ -33,6 +43,7 @@ final class LiveLyricsController {
         enabled = value
         recovery = LiveLyricsRecovery()
         lastTrack = nil
+        needsResync = false
         worker?.cancel()
         failure = nil
         suppressedTrack = nil
@@ -56,6 +67,7 @@ final class LiveLyricsController {
         card = nil
         lastState = nil
         forgetCover()
+        PlaybackDebugLog.shared.record("Live Lyrics ending card")
         await old.end(nil, dismissalPolicy: .immediate)
     }
 
@@ -136,21 +148,36 @@ final class LiveLyricsController {
         // Interpolate progress in the widget. A steady clock isn't a content change.
         if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)
-            if state == previous {
+            if state == previous && !needsResync {
                 let age = now.timeIntervalSince(lastUpdate)
                 let behind = card.activityState == .stale || card.content.state != lastPayload
                 if !running || age < (behind ? 2 : 20) { return }
             }
         }
         let content = ActivityContent(state: state.bounded(), staleDate: now.addingTimeInterval(running ? 35 : 120))
+        needsResync = false
         lastPayload = content.state
         lastState = state
         lastUpdate = now
         if let card {
-            await card.update(content)
-            if now.timeIntervalSince(lastReport) >= 15 {
+            let report = now.timeIntervalSince(lastReport) >= 15
+            if report {
                 lastReport = now
-                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) playing=\(running) stale=\(card.activityState == .stale) matched=\(card.content.state == content.state)")
+                let active = UIApplication.shared.applicationState == .active
+                PlaybackDebugLog.shared.record("Live Lyrics submit row=\(row ?? -1) position=\(position.rounded()) playing=\(running) foreground=\(active) synced=\(synced)")
+            }
+            let start = ProcessInfo.processInfo.systemUptime
+            let watchdog = Task { @MainActor in
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard !Task.isCancelled, self.card === card else { return }
+                PlaybackDebugLog.shared.record("Live Lyrics update pending over 5s row=\(row ?? -1)")
+            }
+            await card.update(content)
+            watchdog.cancel()
+            guard !Task.isCancelled, self.card === card else { return }
+            let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+            if report || elapsed >= 1000 {
+                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) elapsedMs=\(elapsed) stale=\(card.activityState == .stale) matched=\(card.content.state == content.state)")
             }
         } else {
             do {
