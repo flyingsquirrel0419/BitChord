@@ -22,10 +22,14 @@ extension PlaybackController {
         let resumePending = wasInterrupted
         wasInterrupted = false
         guard resumePending, shouldResume, state == .paused else { return }
-        togglePlayPause()
+        togglePlayPause(recoveringInterruption: true)
     }
 
     func togglePlayPause() {
+        togglePlayPause(recoveringInterruption: false)
+    }
+
+    private func togglePlayPause(recoveringInterruption: Bool) {
         #if os(iOS)
         let room = DirectListening.shared
         if room.following && intentSuppression == 0 {
@@ -92,15 +96,30 @@ extension PlaybackController {
                 )
                 let sessionFormat: AudioSessionManager.Format?
                 do {
-                    sessionFormat = try await AudioSessionManager.activate(
-                        preferredSampleRate: matchRate
-                            ? (sourceFormat.sampleRate > 0 ? Double(sourceFormat.sampleRate) : nil)
-                            : nil,
-                        // Re-arbitrating the route on every resume is what made
-                        // Mac resume slow and clicky; a route change is caught
-                        // by the route observer, not by un-pausing.
-                        restartRouting: false
+                    sessionFormat = try await InterruptionActivation.run(
+                        recovering: recoveringInterruption,
+                        stillCurrent: { [weak self] in
+                            await MainActor.run { [weak self] in
+                                guard let self else { return false }
+                                return self.resumeGeneration == generation && self.playGeneration == selection
+                                    && self.isPlaying && !self.wasInterrupted
+                                    && self.current?.id == self.engineLoadedId
+                            }
+                        },
+                        wait: { delay in
+                            PlaybackDebugLog.shared.record("Audio interruption activation retry delayMs=\(delay)")
+                            try await Task.sleep(for: .milliseconds(delay))
+                        },
+                        activate: {
+                            try await AudioSessionManager.activate(
+                                preferredSampleRate: matchRate && sourceFormat.sampleRate > 0
+                                    ? Double(sourceFormat.sampleRate) : nil,
+                                restartRouting: false
+                            )
+                        }
                     )
+                } catch is CancellationError {
+                    return
                 } catch {
                     await MainActor.run { [weak self] in
                         guard let self, self.resumeGeneration == generation,

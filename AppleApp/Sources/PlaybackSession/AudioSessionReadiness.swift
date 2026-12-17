@@ -34,3 +34,27 @@ final class AudioSessionReadiness: @unchecked Sendable {
         return result
     }
 }
+
+/// The interruption-ended notification may precede release of the audio route.
+/// Only retry the system activation, never a user play or an engine command.
+enum InterruptionActivation {
+    static func run<Value>(
+        recovering: Bool,
+        stillCurrent: () async -> Bool,
+        wait: (Int) async throws -> Void,
+        activate: () async throws -> Value
+    ) async throws -> Value {
+        var delays = [250, 750, 1500].makeIterator()
+        while true {
+            try Task.checkCancellation()
+            do { return try await activate() }
+            catch {
+                guard recovering, !(error is AudioSessionReadiness.ActivationError),
+                      (error as NSError).domain == NSOSStatusErrorDomain,
+                      let delay = delays.next() else { throw error }
+                try await wait(delay)
+                guard await stillCurrent() else { throw CancellationError() }
+            }
+        }
+    }
+}

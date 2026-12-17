@@ -95,6 +95,7 @@ func until(_ label: String, _ predicate: () -> Bool) async {
 struct Verify {
     @MainActor
     static func main() async {
+        await checkInterruptionRetry()
         // A native snapshot uses one coherent state/position/time anchor.
         let anchor = Date(timeIntervalSince1970: 100)
         let playingSnapshot = NowPlayingPlaybackState(rate: 1, position: 12, timestamp: anchor)
@@ -370,4 +371,39 @@ struct Verify {
         }
         print("PASS: native command completion, readiness, stale completions, retained sessions, bounded retries, invalidation, identity and foreground-only takeover")
     }
+}
+
+private func checkInterruptionRetry() async {
+    let busy = NSError(domain: NSOSStatusErrorDomain, code: -1)
+    var calls = 0
+    var waits: [Int] = []
+    let value = try? await InterruptionActivation.run(
+        recovering: true, stillCurrent: { true }, wait: { waits.append($0) }
+    ) {
+        calls += 1
+        if calls < 3 { throw busy }
+        return 42
+    }
+    precondition(value == 42 && waits == [250, 750])
+    for (recovering, current, expected) in [(true, true, 4), (false, true, 1), (true, false, 1)] {
+        calls = 0
+        do {
+            try await InterruptionActivation.run(
+                recovering: recovering, stillCurrent: { current }, wait: { _ in }
+            ) {
+                calls += 1
+                throw busy
+            }
+            preconditionFailure()
+        } catch {
+            precondition(calls == expected && (error is CancellationError) == !current)
+        }
+    }
+    do {
+        try await InterruptionActivation.run(
+            recovering: true, stillCurrent: { true }, wait: { _ in preconditionFailure() }
+        ) { throw AudioSessionReadiness.ActivationError.invalidatedDuringActivation }
+        preconditionFailure()
+    } catch { precondition(error is AudioSessionReadiness.ActivationError) }
+    print("PASS: interruption activation retry, cancellation, invalidation and bounded failure")
 }
