@@ -19,6 +19,7 @@ struct LiveLyricsState: Codable, Hashable {
     var tint: Bool
     var cover: Data?
     var progress: ClosedRange<Date>?
+    var row: Int? = nil
 
     // Leave headroom below ActivityKit's 4 KB limit, including JSON escaping.
     func bounded() -> Self {

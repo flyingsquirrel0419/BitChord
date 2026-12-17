@@ -45,3 +45,30 @@ struct LyricPreview {
         ) != nil
     }
 }
+
+/// A handoff may briefly have no timed document. Ending a card at this point
+/// prevents it from returning while playback continues behind the Lock Screen.
+struct LiveLyricsRecovery {
+    private var missingSince: Date?
+    private var retryAt = Date.distantPast
+    private var failures = 0
+
+    mutating func keepCard(synced: Bool, pending: Bool, now: Date) -> Bool {
+        if synced || pending {
+            missingSince = nil
+            return true
+        }
+        if let missingSince { return now.timeIntervalSince(missingSince) < 12 }
+        missingSince = now
+        return true
+    }
+
+    mutating func requestFailed(at now: Date) {
+        failures += 1
+        retryAt = now.addingTimeInterval(failures == 1 ? 3 : 15)
+    }
+
+    func canRequest(at now: Date) -> Bool {
+        failures < 3 && now >= retryAt
+    }
+}

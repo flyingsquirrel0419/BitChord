@@ -38,3 +38,24 @@ for text in ["\u{0300}", "🚀", "\u{0000}", "아"] {
     precondition(decoded.cover == nil && decoded.line != nil)
 }
 print("Live Lyrics timing, seek, translation payload and size limits passed")
+
+var chorus = normal
+chorus.row = 4
+var repeatLine = chorus
+repeatLine.row = 5
+precondition(chorus.bounded() != repeatLine.bounded())
+var recovery = LiveLyricsRecovery()
+precondition(recovery.keepCard(synced: false, pending: false, now: now))
+precondition(recovery.keepCard(synced: false, pending: true, now: now + 11))
+precondition(recovery.keepCard(synced: false, pending: false, now: now + 20))
+precondition(recovery.keepCard(synced: true, pending: false, now: now + 21))
+precondition(recovery.keepCard(synced: false, pending: false, now: now + 30))
+precondition(!recovery.keepCard(synced: false, pending: false, now: now + 42))
+precondition(recovery.canRequest(at: now))
+recovery.requestFailed(at: now)
+precondition(!recovery.canRequest(at: now + 2) && recovery.canRequest(at: now + 3))
+recovery.requestFailed(at: now + 3)
+precondition(!recovery.canRequest(at: now + 17) && recovery.canRequest(at: now + 18))
+recovery.requestFailed(at: now + 18)
+precondition(!recovery.canRequest(at: now + 120))
+print("Live Lyrics repeated rows, handoff, alignment and bounded retry passed")
