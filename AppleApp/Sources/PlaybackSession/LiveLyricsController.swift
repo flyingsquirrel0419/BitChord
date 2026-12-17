@@ -14,6 +14,7 @@ final class LiveLyricsController {
     private let authorization = ActivityAuthorizationInfo()
     private(set) var failure: String?
     private var enabled: Bool?
+    private var inPlayer = false
     private var worker: Task<Void, Never>?
     private var card: Card?
     private var suppressedTrack: String?
@@ -22,7 +23,7 @@ final class LiveLyricsController {
     private var needsResync = false
 
     func foregrounded() {
-        guard enabled == true else { return }
+        guard enabled == true, !inPlayer else { return }
         // ActivityKit may still report the submitted content after the visible
         // presentation stopped advancing. Re-publish once on the serial worker.
         needsResync = true
@@ -39,8 +40,10 @@ final class LiveLyricsController {
     private var cover: Data?
     private var artTask: Task<Void, Never>?
 
-    func configure(_ player: PlaybackController, enabled value: Bool) {
-        guard enabled != value else { return }
+    func configure(_ player: PlaybackController, enabled value: Bool, inPlayer usePlayer: Bool) {
+        guard enabled != value || inPlayer != usePlayer else { return }
+        inPlayer = usePlayer
+        player.nowPlaying.setLyric(nil, for: nil, position: player.livePosition(at: Date()))
         enabled = value
         recovery = LiveLyricsRecovery()
         lastTrack = nil
@@ -55,12 +58,31 @@ final class LiveLyricsController {
         lastState = nil
         worker = Task { [weak player] in
             for old in leftovers { await old.end(nil, dismissalPolicy: .immediate) }
-            guard value else { return }
+            guard value, !Task.isCancelled else { return }
+            if usePlayer {
+                PlaybackDebugLog.shared.record("Live Lyrics mode=nowPlaying")
+            } else {
+                PlaybackDebugLog.shared.record("Live Lyrics mode=activity frequentPushes=\(authorization.frequentPushesEnabled)")
+            }
             while !Task.isCancelled, let player {
-                await refresh(player)
+                if usePlayer { refreshSystemPlayer(player) }
+                else { await refresh(player) }
                 try? await Task.sleep(for: .milliseconds(player.playerPlaying ? 300 : 950))
             }
         }
+    }
+
+    private func refreshSystemPlayer(_ player: PlaybackController) {
+        let position = player.livePosition(at: Date())
+        let hidePaused = UserDefaults.standard.object(forKey: "live_lyrics_hide_paused") as? Bool ?? true
+        guard !player.followsRoom, let track = player.current, track.id == player.lyricTrackID,
+              player.state != .stopped, !player.isBuffering, player.isPlaying || !hidePaused,
+              position.isFinite, (0...604800).contains(position) else {
+            player.nowPlaying.setLyric(nil, for: nil, position: position)
+            return
+        }
+        let line = player.previewLyric(at: position, offsetMs: LyricsOffsetBridge.offsetMs())
+        player.nowPlaying.setLyric(line, for: track.id, position: position)
     }
 
     private func finish() async {

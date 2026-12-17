@@ -82,3 +82,28 @@ struct LiveLyricsRecovery {
         failures < 3 && now >= retryAt
     }
 }
+
+/// This override belongs only to the system player. Never edit the queue entry,
+/// Discord presence, or library metadata when a lyric changes.
+struct NowPlayingLyric {
+    private(set) var trackID: String?
+    private var artist = ""
+    private var line: String?
+    var displayedArtist: String { line ?? artist }
+
+    mutating func metadata(id: String, artist: String) {
+        if trackID != id { line = nil }
+        trackID = id
+        self.artist = artist
+    }
+
+    mutating func replace(_ text: String?, for id: String?) -> Bool {
+        guard trackID != nil, id == nil || id == trackID else { return false }
+        let value = text?.split(whereSeparator: { $0.isNewline }).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let next = value.flatMap { $0.isEmpty ? nil : String($0.prefix(160)) }
+        guard line != next else { return false }
+        line = next
+        return true
+    }
+}
