@@ -71,8 +71,14 @@ extension LiveLyricsState {
 }
 
 extension LiveLyricsState {
-    // Re-evaluate from the current playhead on the next tick. Never queue
-    // obsolete lines or resend based on ActivityKit's cached readback.
+    // Only retry a missed line that is still current. Compare bounded strings
+    // because the sent payload may have been truncated to fit ActivityKit.
+    func shouldRetry(sent: Self, observed: Self) -> Bool {
+        playing && line != nil && row != nil && !observed.matchesLyrics(sent)
+            && bounded().matchesLyrics(sent)
+    }
+
+    // Re-evaluate from the playhead instead of queuing obsolete lines.
     func shouldPublish(after previous: Self, age: TimeInterval) -> Bool {
         if playing != previous.playing || progress != previous.progress { return true }
         if self == previous { return false }

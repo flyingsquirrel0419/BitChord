@@ -80,54 +80,19 @@ precondition(gap.liveValidity(position: 89, offsetMs: 0, rate: 1, duration: 180)
 precondition(gap.liveValidity(position: 100, offsetMs: 0, rate: 1, duration: 180) == 95)
 print("Live Lyrics coalescing, immediate seek/pause and long instrumental passed")
 
-var system = NowPlayingLyric()
-system.metadata(id: "a", artist: "First")
-precondition(system.replace("One\nline", for: "a") && system.displayedArtist == "One line")
-precondition(!system.replace("One line", for: "a"))
-system.metadata(id: "a", artist: "Updated")
-precondition(system.displayedArtist == "One line")
-precondition(system.replace(nil, for: nil) && system.displayedArtist == "Updated")
-precondition(system.replace("Another", for: "a"))
-system.metadata(id: "b", artist: "Second")
-precondition(!system.replace("Late", for: "a") && system.displayedArtist == "Second")
-precondition(system.replace("가사", for: "b"))
-precondition(system.replace("  ", for: "b") && system.displayedArtist == "Second")
-print("Now Playing metadata deduplication, restoration and track isolation passed")
-
-// Build 76 stayed in the intro. Build 75 stopped at row 8. An unchanged
-// readback across later submissions must not restart the recovery clock.
-for (stuck, first) in [(nil, 1), (Optional(8), 9)] {
-    var delivery = LiveLyricsDelivery()
-    func check(_ time: Double, _ sent: Int?, _ observed: Int?, background: Bool = true,
-               enabled: Bool = true) -> LiveLyricsDelivery.Action {
-        delivery.check(sent: sent, observed: observed, background: background,
-                       canSwitch: enabled, now: now + time)
-    }
-    precondition(check(0, first, stuck) == .wait)
-    precondition(check(1, first, stuck) == .wait)
-    precondition(check(1.6, first, stuck) == .retry)
-    precondition(check(2.5, first + 1, stuck) == .wait)
-    precondition(check(4, first + 1, stuck, enabled: false) == .wait)
-    precondition(check(4.1, first + 1, stuck) == .switchPlayer)
-    precondition(check(5, first + 1, stuck, background: false) == .wait && !delivery.checking)
-    precondition(check(6, first, stuck) == .wait)
-    precondition(check(11, first + 1, first) == .wait)
-    precondition(check(12, first + 1, first + 1) == .wait && !delivery.checking)
-    precondition(check(13, first, stuck) == .wait)
-    precondition(check(18, nil, stuck) == .wait && !delivery.checking)
-}
-print("Background stalls, bounded retry, opt-in fallback and late delivery passed")
-
-// Preview 5, Atlantis. Row 5 arrives just after retrying row 4.
-var atlantis = LiveLyricsDelivery()
-func sample(_ seconds: Double, _ sent: Int, _ observed: Int) -> LiveLyricsDelivery.Action {
-    atlantis.check(sent: sent, observed: observed, background: true, canSwitch: true, now: now + seconds)
-}
-precondition(sample(41, 3, 3) == .wait)
-precondition(sample(47, 4, 3) == .wait)
-precondition(sample(48.5, 4, 3) == .retry)
-precondition(sample(49.4, 5, 3) == .wait)
-precondition(sample(49.5, 5, 3) == .switchPlayer)
-precondition(sample(50, 5, 4) == .wait)
-precondition(sample(51, 5, 5) == .wait && !atlantis.checking)
-print("Preview 5 stall across a new submission and delayed recovery passed")
+// Reproduce the Atlantis stall without changing system player metadata.
+var delivered = normal
+delivered.row = 3
+var missed = normal
+missed.row = 4
+var advanced = normal
+advanced.row = 5
+precondition(missed.shouldRetry(sent: missed, observed: delivered))
+precondition(!advanced.shouldRetry(sent: missed, observed: delivered))
+precondition(!missed.shouldRetry(sent: missed, observed: missed))
+precondition(!paused.shouldRetry(sent: paused, observed: delivered))
+precondition(!normal.shouldRetry(sent: normal, observed: delivered))
+var longLine = missed
+longLine.line = String(repeating: "가", count: 200)
+precondition(longLine.shouldRetry(sent: longLine.bounded(), observed: delivered))
+print("Live Activity retry skips stale, delivered, paused and instrumental rows")
