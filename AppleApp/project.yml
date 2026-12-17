@@ -106,7 +106,6 @@ targets:
         NSUserActivityTypes:
           - app.bitchord.playback
         NSSupportsLiveActivities: true
-        NSSupportsLiveActivitiesFrequentUpdates: true
         UIBackgroundModes:
           - audio
         UISupportedInterfaceOrientations:

@@ -29,22 +29,6 @@ final class NowPlayingController {
     private var handlers: [Any] = []
 #if os(iOS)
     private var modern: AnyObject?
-    private var lyric = NowPlayingLyric()
-
-    func setLyric(_ line: String?, for id: String?, position: Double) {
-        guard lyric.replace(line, for: id) else { return }
-        if #available(iOS 27, *) {
-            guard let model = modern as? ModernNowPlaying, model.contentID == lyric.trackID else { return }
-            model.artist = lyric.displayedArtist
-            return
-        }
-        let center = MPNowPlayingInfoCenter.default()
-        guard metadataKey == lyric.trackID, var info = center.nowPlayingInfo else { return }
-        info[MPMediaItemPropertyArtist] = lyric.displayedArtist
-        // Preserve elapsed time when republishing the legacy dictionary.
-        if position.isFinite && position >= 0 { info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position }
-        center.nowPlayingInfo = info
-    }
 #endif
 
     init() {
@@ -132,9 +116,8 @@ final class NowPlayingController {
                             artworkData: Data?, thumbnailUrl: String?, position: Double,
                             canNext: Bool, canPrevious: Bool, canSeek: Bool) {
 #if os(iOS)
-        lyric.metadata(id: id, artist: artist)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
-            model.prepare(id: id, title: title, artist: lyric.displayedArtist, duration: duration,
+            model.prepare(id: id, title: title, artist: artist, duration: duration,
                           artworkData: artworkData, thumbnailUrl: thumbnailUrl, position: position,
                           canNext: canNext, canPrevious: canPrevious, canSeek: canSeek)
         }
@@ -147,19 +130,13 @@ final class NowPlayingController {
         // iOS 27 publishes exclusively through the MediaSession (see init:
         // mixing in MPNowPlayingInfoCenter yields undefined behavior).
 #if os(iOS)
-        lyric.metadata(id: id, artist: artist)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
-            model.update(id: id, title: title, artist: lyric.displayedArtist, duration: duration,
+            model.update(id: id, title: title, artist: artist, duration: duration,
                          artworkData: artworkData, thumbnailUrl: thumbnailUrl,
                          isPlaying: isPlaying, position: position)
             return
         }
 #endif
-        #if os(iOS)
-        let systemArtist = lyric.displayedArtist
-        #else
-        let systemArtist = artist
-        #endif
         let key = id
         if metadataKey != key || artworkURL != thumbnailUrl {
             metadataKey = key
@@ -171,7 +148,7 @@ final class NowPlayingController {
         }
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
-            MPMediaItemPropertyArtist: systemArtist,
+            MPMediaItemPropertyArtist: artist,
             MPMediaItemPropertyPlaybackDuration: duration,
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)) : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
@@ -277,7 +254,6 @@ final class NowPlayingController {
 
     func stop() {
 #if os(iOS)
-        lyric = NowPlayingLyric()
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.stop()
             // A suspended framework call can retain the old representation.
