@@ -24,6 +24,26 @@ struct LiveLyricsSettings: View {
                 } else if let error = LiveLyricsController.shared.failure {
                     Text(error).font(.footnote).foregroundStyle(.secondary)
                 }
+                if #available(iOS 26.0, *), allowed {
+                    let controller = LiveLyricsController.shared
+                    let session = controller.syncSession
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            if session.requested { session.stop() }
+                            else { controller.startSync() }
+                        } label: {
+                            Label(session.requested ? "Stop Sync Session" : "Start 15-Minute Sync",
+                                  systemImage: session.requested ? "stop.circle.fill" : "waveform.circle.fill")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        Text("For lyrics that freeze when locked. Start while lyrics are playing. iOS may show a separate progress card or end sync early.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if let message = session.message {
+                            Text(message).font(.footnote.weight(.medium))
+                        }
+                    }
+                }
                 SettingsSubToggle(title: "Show Next Line", isOn: $next)
                 SettingsSubToggle(title: "Show Translation When Available", isOn: $translation)
                 SettingsSubToggle(title: "Match Album Colors", isOn: $tint)

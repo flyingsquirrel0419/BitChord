@@ -73,6 +73,12 @@ Device verification (iOS/iPadOS 27):
 10. Dismiss the card and confirm it stays dismissed for the song. Disable the
     setting and check immediate removal. Repeat with iOS Live Activities disabled,
     and as a direct listener following the shared clock.
+11. On iOS 26 or later start a 15-minute sync from Appearance during timed playback.
+    Lock for a full track and handoff. Compare visible lyrics with readbacks after
+    45 seconds. Check system cancellation, stopping in Settings, restarting and
+    the 30-second pause cutoff. Session completion must leave the lyrics card
+    intact during playback. On earlier iOS versions check ordinary Live Lyrics
+    without the session button.
 
 Apple documents application-primary publication separately from foreground-only
 system takeover. `requestToBecomeSystemPrimary()` is a request, not a guarantee:
