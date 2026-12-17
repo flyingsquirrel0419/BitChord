@@ -31,6 +31,7 @@ final class LiveLyricsController {
     }
     private var lastTrack: String?
     private var lastState: LiveLyricsState?
+    private var delivery = LiveLyricsDelivery()
     private var lastPayload: LiveLyricsState?
     private var lastUpdate = Date.distantPast
     private var pausedAt: Date?
@@ -146,14 +147,22 @@ final class LiveLyricsController {
             progress: running ? LiveLyricsState.interval(at: now, position: position,
                                                         duration: player.playerDuration, rate: rate) : nil, row: row)
         // Interpolate progress in the widget. A steady clock isn't a content change.
+        var retry = false
         if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)
-            if state == previous && !needsResync {
+            if state == previous && !needsResync, let lastPayload {
                 let age = now.timeIntervalSince(lastUpdate)
-                let behind = card.activityState == .stale || card.content.state != lastPayload
-                if !running || age < (behind ? 2 : 20) { return }
+                let observed = card.content.state
+                let matched = card.activityState != .stale && observed.matchesLyrics(lastPayload)
+                let result = delivery.check(age: age, matched: matched)
+                if result != .wait {
+                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(row ?? -1) observedRow=\(observed.row ?? -1) result=\(result) stale=\(card.activityState == .stale)")
+                }
+                retry = result == .retry
+                if !retry && (!running || age < 20) { return }
             }
         }
+        delivery.sent(retry: retry)
         let content = ActivityContent(state: state.bounded(), staleDate: now.addingTimeInterval(running ? 35 : 120))
         needsResync = false
         lastPayload = content.state
@@ -177,7 +186,7 @@ final class LiveLyricsController {
             guard !Task.isCancelled, self.card === card else { return }
             let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
             if report || elapsed >= 1000 {
-                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) elapsedMs=\(elapsed) stale=\(card.activityState == .stale) matched=\(card.content.state == content.state)")
+                PlaybackDebugLog.shared.record("Live Lyrics update row=\(row ?? -1) elapsedMs=\(elapsed) stale=\(card.activityState == .stale)")
             }
         } else {
             do {

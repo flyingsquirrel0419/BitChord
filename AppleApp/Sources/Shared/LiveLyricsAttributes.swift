@@ -59,3 +59,32 @@ struct LiveLyricsState: Codable, Hashable {
         return start...start.addingTimeInterval(duration / rate)
     }
 }
+
+// Compare the delivered lyric separately from the artwork and timer. Neither
+// date rounding nor a changed thumbnail should trigger another lyric update.
+extension LiveLyricsState {
+    func matchesLyrics(_ other: Self) -> Bool {
+        title == other.title && artist == other.artist && playing == other.playing &&
+        row == other.row && line == other.line && next == other.next &&
+        translation == other.translation
+    }
+}
+
+struct LiveLyricsDelivery {
+    private var checked = false
+    private var retried = false
+
+    mutating func sent(retry: Bool) {
+        checked = false
+        retried = retry
+    }
+
+    enum Action: Equatable { case wait, accepted, retry, missed }
+
+    mutating func check(age: TimeInterval, matched: Bool) -> Action {
+        guard !checked, age >= 1 else { return .wait }
+        checked = true
+        if matched { return .accepted }
+        return retried ? .missed : .retry
+    }
+}

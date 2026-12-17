@@ -59,3 +59,20 @@ precondition(!recovery.canRequest(at: now + 17) && recovery.canRequest(at: now +
 recovery.requestFailed(at: now + 18)
 precondition(!recovery.canRequest(at: now + 120))
 print("Live Lyrics repeated rows, handoff, alignment and bounded retry passed")
+
+var observed = chorus
+observed.cover = nil
+observed.progress = nil
+precondition(observed.matchesLyrics(chorus))
+precondition(!observed.matchesLyrics(repeatLine))
+var delivery = LiveLyricsDelivery()
+delivery.sent(retry: false)
+precondition(delivery.check(age: 0.3, matched: false) == .wait)
+precondition(delivery.check(age: 1.2, matched: true) == .accepted)
+precondition(delivery.check(age: 2, matched: false) == .wait)
+delivery.sent(retry: false)
+precondition(delivery.check(age: 1, matched: false) == .retry)
+delivery.sent(retry: true)
+precondition(delivery.check(age: 1, matched: false) == .missed)
+precondition(delivery.check(age: 5, matched: false) == .wait)
+print("Delayed Live Lyrics readback and single retry passed")
