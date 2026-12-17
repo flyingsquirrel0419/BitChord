@@ -5,6 +5,7 @@ import ActivityKit
 struct LiveLyricsSettings: View {
     @AppStorage("live_lyrics_enabled") private var enabled = false
     @AppStorage("live_lyrics_system_player") private var inPlayer = false
+    @AppStorage("live_lyrics_fallback") private var fallback = false
     @AppStorage("live_lyrics_next") private var next = true
     @AppStorage("live_lyrics_translation") private var translation = false
     @AppStorage("live_lyrics_tint") private var tint = true
@@ -34,6 +35,9 @@ struct LiveLyricsSettings: View {
                     } else if let error = LiveLyricsController.shared.failure {
                         Text(error).font(.footnote).foregroundStyle(.secondary)
                     }
+                    SettingsSubToggle(title: "Use Now Playing If Lyrics Freeze", isOn: $fallback)
+                    Text("During local playback, stalled lyrics can replace the artist on the Lock Screen, in Control Center and on connected displays until you reopen BitChord.")
+                        .font(.footnote).foregroundStyle(.secondary)
                     SettingsSubToggle(title: "Show Next Line", isOn: $next)
                     SettingsSubToggle(title: "Show Translation When Available", isOn: $translation)
                     SettingsSubToggle(title: "Match Album Colors", isOn: $tint)

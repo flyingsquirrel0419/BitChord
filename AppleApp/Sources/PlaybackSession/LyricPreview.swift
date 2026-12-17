@@ -107,3 +107,34 @@ struct NowPlayingLyric {
         return true
     }
 }
+
+/// Activity.update returning does not confirm delivery. Track an unchanged
+/// observed row across submissions, even if the desired row keeps advancing.
+struct LiveLyricsDelivery {
+    enum Action { case wait, retry, switchPlayer }
+    private var stalledSince: Date?
+    private var observedRow: Int?
+    private var retried = false
+    var checking: Bool { stalledSince != nil }
+
+    mutating func check(sent: Int?, observed: Int?, background: Bool,
+                        canSwitch: Bool, now: Date) -> Action {
+        guard background, let sent, sent != observed else {
+            self = Self()
+            return .wait
+        }
+        guard let stalledSince, observedRow == observed else {
+            self.stalledSince = now
+            observedRow = observed
+            retried = false
+            return .wait
+        }
+        let delay = now.timeIntervalSince(stalledSince)
+        if delay >= 4 && canSwitch { return .switchPlayer }
+        if delay >= 1.5 && !retried {
+            retried = true
+            return .retry
+        }
+        return .wait
+    }
+}
