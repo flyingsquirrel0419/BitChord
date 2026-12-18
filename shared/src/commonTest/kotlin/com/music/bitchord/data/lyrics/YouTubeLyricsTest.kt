@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertNotNull
 
 /**
- * The two video-id sources, tested against the response shapes they parse.
+ * The video-id sources, tested against the response shapes they parse.
  *
  * These are the only sources here that are not guessing — they are asked about
  * the exact video being played — so the risk in them is not a wrong match but a
