@@ -34,6 +34,8 @@ struct SettingsView: View {
     @State var wifiOnlyDownloads = PlatformSettings.shared.getBoolean(key: "wifi_only_downloads", default: true)
     @State var nerdStats = PlatformSettings.shared.getBoolean(key: "show_nerd_stats", default: false)
     @State var canvas = PlatformSettings.shared.getBoolean(key: "animated_canvas", default: true)
+    @AppStorage("canvas_backdrop_enabled") var canvasBackdropEnabled = true
+    @AppStorage("canvas_backdrop_blur") var canvasBackdropBlur: Double = 30
     @State var canvasCellular = PlatformSettings.shared.getBoolean(key: "canvas_over_cellular", default: false)
     @State var reduceBlur = PlatformSettings.shared.getBoolean(key: "reduce_dynamic_blur", default: false)
     @State var update = UpdateChecker.shared

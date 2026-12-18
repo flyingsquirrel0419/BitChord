@@ -62,9 +62,27 @@ extension NowPlayingView {
                             .ignoresSafeArea(edges: .bottom)
                     }
                     if usesBlurredArtworkBackdrop(width: geo.size.width, height: geo.size.height) {
-                        FullArtworkBlurBackdrop(entry: controller.playerTrack)
+                        // The lyrics pane gets the fullscreen Canvas backdrop
+                        // when a clip is available; every other surface keeps
+                        // the static blurred cover. CanvasBackdrop falls back
+                        // to FullArtworkBlurBackdrop internally when the canvas
+                        // is missing or disabled.
+                        if pane == .lyrics && !controller.followsRoom {
+                            CanvasBackdrop(
+                                entry: controller.current,
+                                canvasURL: controller.canvasBackdropURL,
+                                fallbackURL: controller.canvasFallbackURL,
+                                isPlaying: controller.isPlaying,
+                                blurRadius: canvasBackdropBlur,
+                                enabled: canvasBackdropEnabled
+                            )
                             .ignoresSafeArea()
                             .transition(.opacity)
+                        } else {
+                            FullArtworkBlurBackdrop(entry: controller.playerTrack)
+                                .ignoresSafeArea()
+                                .transition(.opacity)
+                        }
                     }
 
                     // One decision, then one of two arrangements. The
