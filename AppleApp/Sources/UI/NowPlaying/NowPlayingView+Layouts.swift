@@ -404,13 +404,8 @@ extension NowPlayingView {
     }
 
     var lyricsToolsButton: some View {
-        Menu {
-            Button("Change Lyrics Source", systemImage: "text.magnifyingglass") {
-                showLyricsSources = true
-            }
-            Button("Adjust Lyrics Timing", systemImage: "slider.horizontal.2.square") {
-                showLyricsOffset = true
-            }
+        Button {
+            showLyricsTools = true
         } label: {
             Image(systemName: "wand.and.stars")
                 .scaledFont(size: 16, weight: .semibold)
@@ -419,9 +414,33 @@ extension NowPlayingView {
                 .chromeGlass(in: Circle())
                 .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .help("Lyrics options")
+        .buttonStyle(.plain)
         .accessibilityLabel("Lyrics options")
+    }
+
+    var lyricsToolsSheet: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Button("Change Lyrics Source", systemImage: "text.magnifyingglass") {
+                        lyricsToolDestination = .source
+                        showLyricsTools = false
+                    }
+                    Button("Adjust Lyrics Timing", systemImage: "slider.horizontal.2.square") {
+                        lyricsToolDestination = .timing
+                        showLyricsTools = false
+                    }
+                }
+            }
+            .navigationTitle("Lyrics Options")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showLyricsTools = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 350, minHeight: 280)
+        #endif
     }
 }

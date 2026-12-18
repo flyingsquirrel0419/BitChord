@@ -51,6 +51,9 @@ struct NowPlayingView: View {
     @State var showPipeline = false
     @State var showLyricsOffset = false
     @State var showLyricsSources = false
+    enum LyricsToolDestination { case source, timing }
+    @State var showLyricsTools = false
+    @State var lyricsToolDestination: LyricsToolDestination?
     /// Lyric share-picking, driven from the lyrics header: upstream's header
     /// three-dot becomes the way in (and the way out) of picking lines for a
     /// share card while the lyrics pane is up.
@@ -111,6 +114,17 @@ struct NowPlayingView: View {
         .sheet(isPresented: $showOutputDevice) {
             OutputDeviceSheet()
                 .environment(controller)
+        }
+        .sheet(isPresented: $showLyricsTools, onDismiss: {
+            let destination = lyricsToolDestination
+            lyricsToolDestination = nil
+            switch destination {
+            case .source: showLyricsSources = true
+            case .timing: showLyricsOffset = true
+            case nil: break
+            }
+        }) {
+            lyricsToolsSheet
         }
         .sheet(isPresented: $showLyricsOffset) {
             LyricsOffsetSheet()
