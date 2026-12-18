@@ -40,7 +40,7 @@ struct LiveLyricsSettings: View {
                             if value { controller.playbackRequested(player) }
                             else { controller.disableExtendedSync() }
                         }))
-                    Text("Extended sync starts automatically during in-app playback for up to 15 minutes. iOS shows a separate progress card. With this off, lyrics may stop updating while locked.")
+                    Text("Sync starts when you play music in BitChord and extends automatically during playback. iOS can end it early. iOS shows a separate progress card. With this off, lyrics may stop updating while locked.")
                         .font(.footnote).foregroundStyle(.secondary)
                     if extended {
                         VStack(alignment: .leading, spacing: 8) {

@@ -187,7 +187,11 @@ final class LiveLyricsController {
         }
         let running = player.playerPlaying && !player.playerBuffering
         if !running && !player.playerBuffering { intent = LyricsSyncIntent() }
-        syncSession.tick(playing: running)
+        if syncSession.requested {
+            let speed = player.followsRoom ? DirectListening.shared.lyricClock.rate : player.effectivePlaybackRate
+            let remaining = (player.playerDuration - player.playerPosition) / max(0.01, Double(speed))
+            syncSession.tick(playing: running, remaining: remaining)
+        }
         if running || player.playerBuffering { pausedAt = nil }
         else {
             if pausedAt == nil { pausedAt = now }

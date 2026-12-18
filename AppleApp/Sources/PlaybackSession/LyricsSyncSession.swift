@@ -44,7 +44,7 @@ final class LyricsSyncSession {
                         self.stop("iOS ended the sync session.")
                     }
                 }
-                sync.progress.totalUnitCount = Int64(LyricsSyncWindow.duration)
+                sync.progress.totalUnitCount = Int64(LyricsSyncWindow.initialDuration)
                 self.message = "Syncing Lock Screen lyrics."
                 PlaybackDebugLog.shared.record("Live Lyrics extended sync started")
             }
@@ -57,7 +57,7 @@ final class LyricsSyncSession {
                                                        subtitle: "Syncing Lock Screen lyrics")
         request.strategy = .fail
         identifier = id
-        endDate = Date().addingTimeInterval(Double(LyricsSyncWindow.duration))
+        endDate = Date().addingTimeInterval(Double(LyricsSyncWindow.initialDuration))
         window = LyricsSyncWindow(start: ProcessInfo.processInfo.systemUptime)
         message = "Starting sync…"
         do {
@@ -72,19 +72,26 @@ final class LyricsSyncSession {
         }
     }
 
-    func tick(playing: Bool) {
+    func tick(playing: Bool, remaining: TimeInterval) {
+        let now = ProcessInfo.processInfo.systemUptime
         guard #available(iOS 26.0, *), requested,
-              let step = window?.step(at: ProcessInfo.processInfo.systemUptime,
-                                      playing: playing, launched: running) else { return }
+              let step = window?.step(at: now, playing: playing, launched: running, remaining: remaining),
+              let window else { return }
         switch step {
         case .syncing(let seconds):
-            if let task = job as? BGContinuedProcessingTask, task.progress.completedUnitCount != Int64(seconds) {
+            guard let task = job as? BGContinuedProcessingTask else { return }
+            if task.progress.totalUnitCount != Int64(window.duration) {
+                task.progress.totalUnitCount = Int64(window.duration)
+                endDate = Date().addingTimeInterval(window.start + Double(window.duration) - now)
+                PlaybackDebugLog.shared.record("Live Lyrics sync extended duration=\(window.duration)")
+            }
+            if task.progress.completedUnitCount != Int64(seconds) {
                 task.progress.completedUnitCount = Int64(seconds)
             }
         case .paused: stop("Sync ended after 30 seconds without playback.")
         case .launchTimeout: stop("iOS didn’t start sync in time. Try again.")
         case .finished:
-            (job as? BGContinuedProcessingTask)?.progress.completedUnitCount = Int64(LyricsSyncWindow.duration)
+            (job as? BGContinuedProcessingTask)?.progress.completedUnitCount = Int64(window.duration)
             stop("Sync finished. Tap Play or restart from Lyrics options.", success: true)
         }
     }

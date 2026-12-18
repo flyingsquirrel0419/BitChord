@@ -100,23 +100,31 @@ struct LiveLyricsRecovery {
     }
 }
 
-/// One user-started sync window. Seeking or changing tracks never extends it.
+/// Keep a single user-started task through a continuous listening session.
+/// Near its deadline, budget for the remaining audio and a brief handoff.
 struct LyricsSyncWindow {
-    static let duration = 15 * 60
+    static let initialDuration = 15 * 60
+    private(set) var duration = initialDuration
     enum Step: Equatable { case syncing(Int), finished, paused, launchTimeout }
     let start: TimeInterval
     private var idleSince: TimeInterval?
 
     init(start: TimeInterval) { self.start = start }
 
-    mutating func step(at now: TimeInterval, playing: Bool, launched: Bool) -> Step {
+    mutating func step(at now: TimeInterval, playing: Bool, launched: Bool, remaining: TimeInterval = 0) -> Step {
         let elapsed = max(0, now - start)
         if !launched && elapsed >= 10 { return .launchTimeout }
         if playing { idleSince = nil }
         else if let idleSince {
             if now - idleSince >= 30 { return .paused }
         } else { idleSince = now }
-        if elapsed >= Double(Self.duration) { return .finished }
+        if launched && playing && elapsed >= Double(duration - 15) {
+            // Unknown durations (including room streams) still have a finite
+            // horizon. A stopped player never extends the task.
+            let audio = remaining.isFinite && remaining > 0 ? min(remaining, 604800) : 0
+            duration = Int(elapsed.rounded(.up)) + Int(audio.rounded(.up)) + 45
+        }
+        if elapsed >= Double(duration) { return .finished }
         return .syncing(Int(elapsed))
     }
 }
