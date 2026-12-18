@@ -5,6 +5,7 @@ import com.metrolist.innertubex.InnerTubeLogger
 import com.metrolist.innertubex.cipher.PlayerConfigRepository
 import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
 import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.AudioCodecPreference
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.ExtractedStream
@@ -15,6 +16,7 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.http.Http
+import com.music.bitchord.data.settings.YtmCodecPreference
 import io.ktor.client.statement.bodyAsText
 import kotlin.concurrent.atomics.AtomicReference
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -163,13 +165,27 @@ internal object UpstreamPlaybackExtractor {
         return Session(generation, tube, extractor, cipher)
     }
 
-    suspend fun extract(videoId: String, maxKbps: Int): StreamResolver.ResolvedStream? {
+    suspend fun extract(
+        videoId: String,
+        maxKbps: Int,
+        codecPreference: YtmCodecPreference = YtmCodecPreference.AUTO,
+    ): StreamResolver.ResolvedStream? {
         val generation = Innertube.sessionGeneration
-        val clean = cleanFirst(videoId, maxKbps)
-        if (clean is CleanVisionClient.Outcome.Served) return clean.stream
-        Innertube.checkSession(generation)
+        var clean: CleanVisionClient.Outcome? = null
         val stream = try {
-            extractStream(videoId, maxKbps)
+            extractWithPaths(
+                videoId, maxKbps, codecPreference,
+                authenticated = Innertube.cookie != null,
+                cleanVision = { id, limit, pref ->
+                    Innertube.checkSession(generation)
+                    clean = cleanFirst(id, limit, pref)
+                    (clean as? CleanVisionClient.Outcome.Served)?.stream
+                },
+                vendor = { id, limit, pref ->
+                    Innertube.checkSession(generation)
+                    extractStream(id, limit, pref)?.let { resolved(it, id, limit, generation) }
+                },
+            ).also { Innertube.checkSession(generation) }
         } catch (failure: StreamResolveException) {
             Innertube.checkSession(generation)
             if (!shouldRetryUpload(
@@ -180,8 +196,8 @@ internal object UpstreamPlaybackExtractor {
             ) throw failure
             currentCoroutineContext().ensureActive()
             DebugLog.d("Retrying possible upload with the signed-in watch page")
-            try {
-                extractStream(videoId, maxKbps, uploaded = true)
+            val upload = try {
+                extractStream(videoId, maxKbps, codecPreference, uploaded = true)
             } catch (error: StreamResolveException) {
                 if (error.reason != StreamResolveException.Reason.UNAVAILABLE) throw error
                 Innertube.checkSession(generation)
@@ -192,15 +208,49 @@ internal object UpstreamPlaybackExtractor {
                 try {
                     Innertube.checkSession(generation)
                     isolated.innerTube.locale = locale
-                    extractStream(videoId, maxKbps, uploaded = true, isolated = isolated)
+                    extractStream(videoId, maxKbps, codecPreference, uploaded = true, isolated = isolated)
                 } finally {
                     isolated.innerTube.close()
                     isolated.cipher.dispose()
                 }
             }
-        } ?: return null
+            upload?.let { resolved(it, videoId, maxKbps, generation) }
+        }
+        return stream
+    }
+
+    /** Signed-out playback keeps the reliable anonymous fast path; accounts try authenticated formats first. */
+    internal suspend fun extractWithPaths(
+        videoId: String,
+        maxKbps: Int,
+        codecPreference: YtmCodecPreference,
+        authenticated: Boolean,
+        cleanVision: suspend (String, Int, YtmCodecPreference) -> StreamResolver.ResolvedStream?,
+        vendor: suspend (String, Int, YtmCodecPreference) -> StreamResolver.ResolvedStream?,
+    ): StreamResolver.ResolvedStream? {
+        if (!authenticated) cleanVision(videoId, maxKbps, codecPreference)?.let { return it }
+        var failure: Throwable? = null
+        val stream = try {
+            vendor(videoId, maxKbps, codecPreference)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            failure = e
+            null
+        }
+        if (stream != null) return stream
+        if (authenticated) cleanVision(videoId, maxKbps, codecPreference)?.let { return it }
+        failure?.let { throw it }
+        return null
+    }
+
+    private fun resolved(stream: ExtractedStream, videoId: String, maxKbps: Int, generation: Long): StreamResolver.ResolvedStream? {
         Innertube.checkSession(generation)
         check(stream.sabrBootstrap == null) { "This audio engine requires a progressive stream" }
+        if (!withinBudget(stream.bitrate, maxKbps)) {
+            DebugLog.d("$videoId: upstream ${stream.profileId} exceeded the ${maxKbps}kbps budget")
+            return null
+        }
         remember(stream.audioUrl, Issued(videoId, stream.profileId, Innertube.sessionGeneration))
         DebugLog.d("$videoId: upstream ${stream.profileId} selected ${(stream.bitrate ?: 0) / 1000}kbps")
         return StreamResolver.ResolvedStream(stream.audioUrl, (stream.bitrate ?: 0) / 1000,
@@ -209,14 +259,27 @@ internal object UpstreamPlaybackExtractor {
             stream.profileId)
     }
 
+    internal fun withinBudget(bitrateBps: Int?, maxKbps: Int): Boolean {
+        if (maxKbps == Int.MAX_VALUE) return true
+        return bitrateBps != null && bitrateBps > 0 &&
+            bitrateBps.toLong() <= maxKbps.toLong() * 1_000L
+    }
+
+    private fun YtmCodecPreference.toVendor(): AudioCodecPreference = when (this) {
+        YtmCodecPreference.AUTO -> AudioCodecPreference.AUTO
+        YtmCodecPreference.OPUS -> AudioCodecPreference.OPUS
+        YtmCodecPreference.AAC -> AudioCodecPreference.AAC
+    }
+
     /**
-     * [CleanVisionClient] before anything else, unless it already failed this
-     * track at the CDN. Null hands the track to the extraction stack.
+     * [CleanVisionClient] for anonymous reliability and as the signed-in fallback,
+     * unless it already failed this track at the CDN. Null hands the track to the
+     * extraction stack or returns its failure.
      */
-    private suspend fun cleanFirst(videoId: String, maxKbps: Int): CleanVisionClient.Outcome? {
+    private suspend fun cleanFirst(videoId: String, maxKbps: Int, codecPreference: YtmCodecPreference): CleanVisionClient.Outcome? {
         val generation = Innertube.sessionGeneration
         if (excludedProfiles(generation, videoId).contains(CleanVisionClient.PROFILE)) return null
-        val served = CleanVisionClient.resolve(videoId, maxKbps)
+        val served = CleanVisionClient.resolve(videoId, maxKbps, codecPreference)
         if (served !is CleanVisionClient.Outcome.Served) return served
         Innertube.checkSession(generation)
         remember(served.stream.url, Issued(videoId, CleanVisionClient.PROFILE, generation))
@@ -325,15 +388,26 @@ internal object UpstreamPlaybackExtractor {
         }.getOrDefault(false)
 
     private suspend fun extractStream(
-        videoId: String, maxKbps: Int, uploaded: Boolean? = null, isolated: Session? = null,
+        videoId: String,
+        maxKbps: Int,
+        codecPreference: YtmCodecPreference,
+        uploaded: Boolean? = null, isolated: Session? = null,
     ): ExtractedStream? {
         val session = isolated ?: current()
+        val authenticated = session.innerTube.hasSapCookieAuth()
         val stream = session.extractor.extract(
             videoId = videoId,
-            hints = ContentHints(wantVideo = false, isUploaded = uploaded)
-                .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+            hints = ContentHints(
+                wantVideo = false, isUploaded = uploaded,
+                maxAudioKbps = maxKbps,
+                audioCodecPreference = codecPreference.toVendor(),
+            ).withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
             excludedClients = excludedProfiles(session.generation, videoId) - CleanVisionClient.PROFILE,
-            audioQuality = if (maxKbps <= 64) AudioQuality.LOW else AudioQuality.AUTO,
+            audioQuality = when {
+                authenticated -> AudioQuality.HIGH
+                maxKbps <= 64 -> AudioQuality.LOW
+                else -> AudioQuality.AUTO
+            },
             clientPlaybackNonce = generateClientPlaybackNonce()) ?: return null
         Innertube.checkSession(session.generation)
         return stream
