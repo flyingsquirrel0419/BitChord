@@ -17,6 +17,10 @@ func track(_ id: String, order: Int? = nil, autoplay: Bool = false) -> QueueEntr
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: true) == 0, "no speculative loop traffic on cellular")
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: true, metered: false) == 1, "warm manual Next during a loop")
 check(PlaybackQueuePolicy.urlLookahead(repeatOne: false, metered: false) == 3, "regular queue prefetch")
+for (raw, credit) in [("Song • James Arthur", "James Arthur"), ("SONG • A, B • Album • 3:22", "A, B"),
+                      ("노래 · 이름", "이름"), ("A • B", "A • B"), ("Song", "Song")] {
+    check(QueueEntry.youtube(videoId: "test", title: "Title", artist: raw).artist == credit, raw)
+}
 for mode in [PlaybackController.RepeatMode.off, .all, .one] {
     for enabled in [true, false] {
         for action in [PlaybackQueuePolicy.ModeAction.off, .one, .all, .infinity] {

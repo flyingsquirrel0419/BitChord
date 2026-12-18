@@ -15,7 +15,7 @@ extension QueueEntry {
         QueueEntry(
             id: song.videoId,
             title: song.title,
-            artist: song.artist,
+            artist: song.localPath == nil ? youtubeArtist(song.artist) : song.artist,
             source: song.localPath ?? "",
             thumbnailUrl: song.thumbnailUrl,
             durationText: song.durationText,
