@@ -13,6 +13,15 @@ for (time, offset, current, next) in [
     precondition(rows.current == current && rows.next == next)
     if time.isFinite { precondition(rows.current == lyrics.row(at: time, offsetMs: Int32(offset))) }
 }
+for starts: [Int64] in [[500, 500, 1500], [500, 1500, 700], []] {
+    let preview = LyricPreview(starts: starts, texts: ["A", "B", "C"])
+    for ms: Int64 in [0, 500, 700, 1000, 1500, 2000] {
+        let expected = starts.lastIndex { $0 <= ms }
+        let rows = preview.liveRows(at: Double(ms) / 1000, offsetMs: 0)
+        precondition(rows.current == expected)
+        precondition(rows.next == starts.indices.first { $0 > (expected ?? -1) })
+    }
+}
 let now = Date(timeIntervalSince1970: 1000)
 let interval = LiveLyricsState.interval(at: now, position: 30, duration: 120, rate: 1.5)!
 precondition(interval.lowerBound == now - 20 && interval.upperBound == now + 60)

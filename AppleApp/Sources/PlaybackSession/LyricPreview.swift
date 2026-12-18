@@ -13,20 +13,39 @@ struct LyricPreview {
             guard !Self.isHeading(text) else { continue }
             // An instrumental gap clears the strip. A heading leaves the last
             // sung line in place until the next lyric starts.
+            if let last = entries.last, last.start > start { ordered = false }
+            if !text.isEmpty { hasTimedLines = true }
             entries.append((start, text.isEmpty ? nil : index))
         }
     }
 
+    private var ordered = true
+    private(set) var hasTimedLines = false
+
+    // Preserve document order for malformed timestamps and choose the last
+    // matching row when multiple lines start together.
+    private func currentIndex(_ ms: Int64) -> Int? {
+        guard ordered else { return entries.lastIndex { $0.start <= ms } }
+        var lower = 0, upper = entries.count
+        while lower < upper {
+            let mid = (lower + upper) / 2
+            if entries[mid].start <= ms { lower = mid + 1 }
+            else { upper = mid }
+        }
+        return lower == 0 ? nil : lower - 1
+    }
+
     func row(at position: Double, offsetMs: Int32) -> Int? {
+        guard position.isFinite, (0...604800).contains(position) else { return nil }
         let ms = max(0, Int64(position * 1000) - Int64(offsetMs))
-        return entries.last(where: { $0.start <= ms })?.row
+        return currentIndex(ms).flatMap { entries[$0].row }
     }
 
     /// A gap has no active line. The following sung line can still be previewed.
     func liveRows(at position: Double, offsetMs: Int32) -> (current: Int?, next: Int?) {
         guard position.isFinite, (0...604800).contains(position) else { return (nil, nil) }
         let ms = max(0, Int64(position * 1000) - Int64(offsetMs))
-        let index = entries.lastIndex { $0.start <= ms }
+        let index = currentIndex(ms)
         let upcoming = entries.dropFirst((index ?? -1) + 1).first { $0.row != nil }
         return (index.flatMap { entries[$0].row }, upcoming?.row)
     }
@@ -40,8 +59,6 @@ struct LyricPreview {
         guard boundary.isFinite else { return 35 }
         return max(35, (boundary - position) / rate + 15)
     }
-
-    var hasTimedLines: Bool { entries.contains { $0.row != nil } }
 
     // Keep bracketed vocals such as [oh oh oh] and inline lyrics.
     private static func isHeading(_ text: String) -> Bool {
