@@ -260,7 +260,7 @@ struct AccountProfileSheet: View {
         return Button {
             auth.select(accountId: account.id, profileId: profile.id)
             #if os(iOS)
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            Haptics.play(.tick)
             #endif
         } label: {
             HStack(spacing: 12) {

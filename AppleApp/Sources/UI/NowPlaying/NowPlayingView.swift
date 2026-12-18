@@ -21,6 +21,7 @@ struct NowPlayingView: View {
     @Environment(PartyStore.self) var party
     @Environment(\.dismiss) var dismiss
     #if os(iOS)
+    @AppStorage("hide_player_handle") var hidePlayerHandle = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @Environment(AuthController.self) var auth
@@ -81,6 +82,7 @@ struct NowPlayingView: View {
             #endif
         }
         #if os(iOS)
+        .modifier(PlayerIdleTimer(playing: controller.playerPlaying))
         .statusBarHidden(hideStatusBarInPlayer)
         .overlay(alignment: .top) {
             let notice = DirectListening.shared.notice

@@ -38,6 +38,12 @@ extension NowPlayingView {
                 Text(controller.playerTrack?.title ?? "Nothing playing")
                     .font(.headline.weight(.semibold))
                     .lineLimit(1)
+                #if os(iOS)
+                if #available(iOS 26.0, *), let end = LiveLyricsController.shared.syncSession.endDate {
+                    Text("Lyrics sync · \(end, style: .timer)")
+                        .font(.caption2.monospacedDigit()).foregroundStyle(.mint)
+                }
+                #endif
                 ArtistCreditText(
                     credit: controller.playerTrack?.artist ?? "",
                     artistId: controller.playerTrack?.artistId,

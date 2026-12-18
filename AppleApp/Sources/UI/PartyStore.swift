@@ -339,7 +339,12 @@ final class PartyStore {
     func setHostOnlyControl(_ on: Bool) { PartyCoordinator.shared.setHostOnlyControl(enabled: on) }
     func kick(_ memberId: String) { PartyCoordinator.shared.kick(memberId: memberId) }
     func addToPartyQueue(_ entry: QueueEntry) { PartyCoordinator.shared.queueAdd(tracks: [entry.asPartyTrack()], playNext: false) }
-    func removeFromPartyQueue(_ videoId: String) { PartyCoordinator.shared.queueRemove(videoId: videoId) }
+    func editQueue(_ queue: PartyQueue, from: Int, to: Int?) -> Bool {
+        if let to {
+            return PartyCoordinator.shared.queueMove(expected: queue, fromIndex: Int32(from), toIndex: Int32(to))
+        }
+        return PartyCoordinator.shared.queueRemove(expected: queue, index: Int32(from))
+    }
 
     /**
      * Put a track in the party's running order, and tell the party it is now playing.

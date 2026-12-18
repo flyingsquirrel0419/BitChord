@@ -15,7 +15,7 @@ extension QueueEntry {
         QueueEntry(
             id: song.videoId,
             title: song.title,
-            artist: song.artist,
+            artist: song.localPath == nil ? youtubeArtist(song.artist) : song.artist,
             source: song.localPath ?? "",
             thumbnailUrl: song.thumbnailUrl,
             durationText: song.durationText,
@@ -151,11 +151,17 @@ final class PlaybackController {
     @ObservationIgnored var contextWindowInstalling = false
     @ObservationIgnored var contextWindowGeneration: UInt64 = 0
     @ObservationIgnored var contextContinuationTask: Task<Void, Never>?
+    // Relative room offsets expire on every queue mutation, even a swap of identical tracks.
+    @ObservationIgnored private(set) var roomQueueRevision = UUID()
     var queue: [QueueEntry] = [] {
-        didSet { refreshUpcomingURLPrefetch() }
+        didSet {
+            roomQueueRevision = UUID()
+            refreshUpcomingURLPrefetch()
+        }
     }
     var playingIndex: Int = 0 {
         didSet {
+            if playingIndex != oldValue { roomQueueRevision = UUID() }
             refreshUpcomingURLPrefetch()
             maintainContextWindow()
         }
@@ -342,7 +348,7 @@ final class PlaybackController {
                 : LyricPreview()
         }
     }
-    private var lyricPreview = LyricPreview()
+    private(set) var lyricPreview = LyricPreview()
 
     func previewLyric(at position: Double, offsetMs: Int32) -> String? {
         guard let index = lyricPreview.row(at: position, offsetMs: offsetMs) else { return nil }

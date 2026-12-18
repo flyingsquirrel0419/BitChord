@@ -2,7 +2,7 @@
 import ActivityKit
 
 /// Migration only: dismiss cards left by the previous version. Playback uses
-/// native Now Playing; this app never requests an ActivityKit activity.
+/// native Now Playing. Opt-in lyrics use separate LiveLyricsAttributes.
 enum NowPlayingActivityController {
     static func endLegacyActivities() {
         Task {

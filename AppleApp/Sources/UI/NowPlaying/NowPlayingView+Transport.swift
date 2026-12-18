@@ -186,7 +186,7 @@ extension NowPlayingView {
 
             Button {
                 Haptics.play(controller.playerPlaying ? .pause : .resume)
-                controller.togglePlayPause()
+                controller.toggleFromPlayerUI()
             } label: {
                 ZStack {
                     if controller.playerBuffering {

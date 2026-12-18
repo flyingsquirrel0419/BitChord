@@ -134,11 +134,14 @@ extension NowPlayingView {
             // On iPhone the artwork swipe and close button dismiss the player.
             .overlay(alignment: .top) {
                 if NowPlayingTakeover.usesTabletControls {
+                    // Keep the VoiceOver target and top-edge gesture when the handle is hidden.
                     Capsule()
-                        .fill(.white.opacity(0.35))
+                        .fill(Color.white.opacity(hidePlayerHandle ? 0 : 0.35))
                         .frame(width: 42, height: 5)
                         .padding(.top, 10)
-                        .accessibilityLabel("Close")
+                        .accessibilityElement()
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel("Close player")
                         .accessibilityAction { dismiss() }
                 }
             }
@@ -439,6 +442,17 @@ extension NowPlayingView {
     var lyricsToolsSheet: some View {
         NavigationStack {
             Form {
+                #if os(iOS)
+                if #available(iOS 26.0, *), UserDefaults.standard.bool(forKey: "live_lyrics_enabled"),
+                   UserDefaults.standard.bool(forKey: LiveLyricsController.extendedKey) {
+                    let live = LiveLyricsController.shared
+                    Button(live.syncSession.requested ? "Stop Lock Screen Sync" : "Start Lock Screen Sync",
+                           systemImage: live.syncSession.requested ? "stop.circle" : "waveform.circle") {
+                        if live.syncSession.requested { live.syncSession.stop() }
+                        else { live.startSync() }
+                    }
+                }
+                #endif
                 Section {
                     Button("Change Lyrics Source", systemImage: "text.magnifyingglass") {
                         lyricsToolDestination = .source

@@ -40,9 +40,13 @@ struct SettingsView: View {
     @State var canvasCellular = PlatformSettings.shared.getBoolean(key: "canvas_over_cellular", default: false)
     @State var reduceBlur = PlatformSettings.shared.getBoolean(key: "reduce_dynamic_blur", default: false)
     @State var update = UpdateChecker.shared
+    @AppStorage(Haptics.preferenceKey) var hapticFeedback = true
     @State var reduceAnimation = PlatformSettings.shared.getBoolean(key: "reduce_animation", default: false)
     @State var fullBleed = PlatformSettings.shared.getBoolean(key: "full_bleed_artwork", default: true)
     @AppStorage("lyrics_blur") var lyricsBlur = true
+    #if os(iOS)
+    @AppStorage("keep_player_awake") var keepPlayerAwake = false
+    #endif
     @AppStorage("player_lyric_line") var playerLyricLine = true
     @AppStorage("show_music_videos") var showMusicVideos = false
     @State var videoOverCellular = PlatformSettings.shared.getBoolean(key: "video_over_cellular", default: false)
@@ -82,8 +86,12 @@ struct SettingsView: View {
     @State var playbackSpeed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
     @State var stopBackground = PlatformSettings.shared.getBoolean(key: "stop_when_backgrounded", default: false)
     @State var stopMusicOnClose = PlatformSettings.shared.getBoolean(key: "stop_music_on_close", default: false)
+    #if os(iOS)
+    @AppStorage("hide_player_handle") var hidePlayerHandle = false
+    #endif
     @State var hidePlayerStatusBar = PlatformSettings.shared.getBoolean(key: "hide_status_bar_in_player", default: false)
     @State var showQueueHistory = PlatformSettings.shared.getBoolean(key: "show_queue_history", default: false)
+    @AppStorage("home_speed_dial") var homeSpeedDial = false
     @State var artistSignatures = PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true)
     @State var artistSignaturesWikimediaUrl = PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
     @State var syllableSync = PlatformSettings.shared.getBoolean(key: "prioritize_syllable_sync", default: true)

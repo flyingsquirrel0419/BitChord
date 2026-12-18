@@ -20,8 +20,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5"
-    MARKETING_VERSION: "1.1.2"
-    CURRENT_PROJECT_VERSION: "71"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "82"
     BITCHORD_BUILD_REVISION: "unknown"
     # Typed asset symbols (Image(.bchHome)) — Xcode 15+ asset codegen.
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: "YES"
@@ -105,6 +105,9 @@ targets:
         # `PlaybackHandoffPayload.activityType`.
         NSUserActivityTypes:
           - app.bitchord.playback
+        NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - "$(PRODUCT_BUNDLE_IDENTIFIER).lyrics-sync.*"
         UIBackgroundModes:
           - audio
         UISupportedInterfaceOrientations:
@@ -144,6 +147,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.bitchord.BitChord.widget
     sources:
       - Sources/Widget
+      - Sources/Shared/LiveLyricsAttributes.swift
     info:
       path: BitChordWidget-Info.plist
       properties:

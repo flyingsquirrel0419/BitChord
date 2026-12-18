@@ -70,7 +70,7 @@ struct VideoTheaterView: View {
                             .accessibilityLabel("Back 10 seconds")
 
                             Button {
-                                controller.togglePlayPause()
+                                controller.toggleFromPlayerUI()
                                 revealControls()
                             } label: {
                                 Image(systemName: controller.isPlaying ? "pause.fill" : "play.fill")

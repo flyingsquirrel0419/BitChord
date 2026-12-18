@@ -61,11 +61,16 @@ async function test() {
         assert(await guest.evaluate(() => events.some(m => m.event==="state" && m.value.position===32)));
         await guest.evaluate(() => control({action:"next"}));
         await wait(host,"control");
+        const edits = [{action:"move",offset:2,destination:1,revision:randomUUID()},
+                       {action:"remove",offset:1,revision:randomUUID()}];
+        await guest.evaluate(edits => edits.forEach(control), edits);
+        await wait(host,"control",3);
+        assert.deepEqual(await host.evaluate(()=>events.filter(m=>m.event==="control").slice(1).map(m=>m.value)), edits);
         await host.evaluate(() => setLocked(true));
         await wait(guest,"locked",2);
-        await guest.evaluate(() => control({action:"previous"}));
+        await guest.evaluate(edits => edits.forEach(control), edits);
         await new Promise(r=>setTimeout(r,300));
-        assert.equal(await host.evaluate(()=>events.filter(m=>m.event==="control").length),1);
+        assert.equal(await host.evaluate(()=>events.filter(m=>m.event==="control").length),3);
         await host.evaluate(() => setLocked(false));
         await wait(guest,"locked",3);
         await guest.evaluate(() => offer());

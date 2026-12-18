@@ -24,6 +24,14 @@ extension SettingsView {
             }
             .padding(.vertical, 4)
         }
+        rows.row("Haptic Feedback", "vibration", "touch", "feedback", "controls") {
+            SettingsToggleLine(
+                glyph: .swipe,
+                title: "Haptic Feedback",
+                subtitle: "Feel taps when using playback controls and other actions",
+                isOn: $hapticFeedback
+            )
+        }
         rows.row("Reduce Animation", "reduce motion", "animation", "gradient", "drift") {
             SettingsToggleLine(
                 glyph: .reduceMotion,
@@ -41,6 +49,18 @@ extension SettingsView {
                 isOn: $reduceBlur
             )
         }
+        #if os(iOS)
+        if NowPlayingTakeover.usesTabletControls {
+            rows.row("Hide Player Handle", "grabber", "swipe", "iPad", "dismiss") {
+                SettingsToggleLine(
+                    glyph: .swipe,
+                    title: "Hide Player Handle",
+                    subtitle: "Swipe down from the top of the player to close it, even when the handle is hidden",
+                    isOn: $hidePlayerHandle
+                )
+            }
+        }
+        #endif
         rows.row("Full-Screen Cover Art", "artwork", "full bleed", "cover", "sleeve", "art") {
             SettingsToggleLine(
                 glyph: .fullBleed,
@@ -81,6 +101,14 @@ extension SettingsView {
                 SettingsSubToggle(title: "Play Animated Cover over Cellular", isOn: $canvasCellular)
             }
         }
+        rows.row("Speed Dial", "home", "listen now", "listen again", "grid") {
+            SettingsToggleLine(
+                glyph: .genres,
+                title: "Speed Dial",
+                subtitle: "Show YouTube Music’s Listen Again picks in a grid at the top of Listen Now when available",
+                isOn: $homeSpeedDial
+            )
+        }
         rows.row("Artist Signatures", "artist", "signature", "wikimedia", "commons", "url", "logo", "experimental") {
             VStack(alignment: .leading, spacing: 8) {
                 SettingsToggleLine(
@@ -120,6 +148,16 @@ extension SettingsView {
                 isOn: $syncedLyrics
             )
         }
+        #if os(iOS)
+        rows.row("Keep Screen On", "auto-lock", "sleep", "display", "lyrics", "player") {
+            SettingsToggleLine(
+                glyph: .lyrics,
+                title: "Keep Screen On",
+                subtitle: "Prevent auto-lock while music plays with Now Playing open",
+                isOn: $keepPlayerAwake
+            )
+        }
+        #endif
         rows.row("Lyrics on Player", "lyrics", "inline", "player", "line", "hide") {
             SettingsToggleLine(
                 glyph: .lyrics,
@@ -128,6 +166,11 @@ extension SettingsView {
                 isOn: $playerLyricLine
             )
         }
+        #if os(iOS)
+        rows.row("Live Lyrics", "lock screen", "dynamic island", "live activity", "translation") {
+            LiveLyricsSettings()
+        }
+        #endif
         if syncedLyrics {
             rows.row("Blur Unfocused Lyrics", "blur", "lyrics", "focus") {
                 SettingsToggleLine(glyph: .reduceBlur, title: "Blur Unfocused Lyrics",

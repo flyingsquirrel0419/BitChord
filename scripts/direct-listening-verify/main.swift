@@ -105,3 +105,29 @@ precondition(RoomCover.squareSide(width: 480, height: 360) == 270)
 precondition(RoomCover.squareSide(width: 1280, height: 720) == 720)
 precondition(RoomCover.squareSide(width: 1200, height: 1200) == 1200)
 print("Room cover, legacy thumbnail crop and metadata checks passed")
+
+let revision = UUID()
+let window = RoomQueueWindow(revision: revision, count: 5, autoplayStart: 3)
+let repeated = DirectFrame(songs: [track, local, local, track, track], playing: true, position: 0, window: window)
+let received = try JSONDecoder().decode(DirectFrame.self, from: JSONEncoder().encode(repeated))
+precondition(received.valid && received.window == window && decoded.window == nil)
+precondition(!DirectFrame(songs: [track], playing: true, position: 0, window: window).valid)
+let removeCopy = RoomCommand(action: .remove, offset: 2, revision: revision)
+let wire = try JSONEncoder().encode(removeCopy)
+let removal = try JSONDecoder().decode(RoomCommand.self, from: wire)
+precondition(removal.editOffset(in: window) == 2 && removal.song == nil)
+let changed = RoomQueueWindow(revision: UUID(), count: 5, autoplayStart: 3)
+precondition(removal.editOffset(in: changed) == nil)
+precondition(!RoomCommand(action: .remove, offset: 1).valid)
+precondition(!RoomCommand(action: .remove, offset: 1, destination: 2, revision: revision).valid)
+for source in [-1, 0, 1, 2, 3, 4, 5, 8, Int.max] {
+    let deletion = RoomCommand(action: .remove, offset: source, revision: revision)
+    precondition((deletion.editOffset(in: window) != nil) == (1...4).contains(source))
+    for target in -1...8 {
+        let move = RoomCommand(action: .move, offset: source, destination: target, revision: revision)
+        let allowed = [(1,2), (2,1), (3,4), (4,3)].contains { $0 == (source, target) }
+        precondition((move.editOffset(in: window) != nil) == allowed)
+        precondition(move.editOffset(in: changed) == nil)
+    }
+}
+print("Room queue duplicate, stale revision, cursor and AutoPlay boundary checks passed")

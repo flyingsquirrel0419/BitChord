@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 /// banner over the anonymous home feed (FEmusic_home + new releases),
 /// skeleton while loading, retry on error. Local music lives in Library.
 struct HomeView: View {
+    @AppStorage("home_speed_dial") private var homeSpeedDial = false
     @Bindable var feed: FeedLoader
     @Environment(PlaybackController.self) private var controller
     @Environment(AuthController.self) private var auth
@@ -68,7 +69,7 @@ struct HomeView: View {
     private var content: some View {
         switch feed.phase {
         case .loading:
-            ScrollView { HomeFeedSkeleton() }
+            ScrollView { HomeFeedSkeleton(speedDial: homeSpeedDial && auth.signedIn) }
         case .failed(let message):
             EmptyStateView(
                 icon: Image(.bchMusicNote),
@@ -77,29 +78,29 @@ struct HomeView: View {
                 buttonTitle: "Retry"
             ) { Task { await feed.load() } }
         case .loaded(let shelves):
+            let layout = HomeSpeedDial.layout(
+                shelves.map { $0.items.isEmpty ? nil : $0.title }, enabled: homeSpeedDial
+            )
+            let ordered = layout.order.map { (index: $0, shelf: shelves[$0]) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     if !auth.signedIn {
                         SignInBanner { auth.loginPresented = true }
                     }
-                    ForEach(Array(shelves.enumerated()), id: \.element.id) { index, shelf in
-                        if index == 0, isRecentsShelf(shelf) {
-                            RecentShelf(shelf: shelf)
-                                .onAppear {
-                                    if shelf.id == shelves.last?.id { Task { await feed.loadMore() } }
-                                }
-                        } else if index == 0 {
-                            HeroShelf(shelf: shelf, preferTrack: true)
-                                .onAppear {
-                                    if shelf.id == shelves.last?.id { Task { await feed.loadMore() } }
-                                }
-                        } else {
-                            ShelfCarousel(shelf: shelf, preferTrack: true)
-                                .onAppear {
-                                    if shelf.id == shelves.last?.id {
-                                        Task { await feed.loadMore() }
-                                    }
-                                }
+                    ForEach(ordered, id: \.shelf.id) { index, shelf in
+                        Group {
+                            if index == layout.dial {
+                                SpeedDialGrid(cards: shelf.items)
+                            } else if index == 0, isRecentsShelf(shelf) {
+                                RecentShelf(shelf: shelf)
+                            } else if index == 0 {
+                                HeroShelf(shelf: shelf, preferTrack: true)
+                            } else {
+                                ShelfCarousel(shelf: shelf, preferTrack: true)
+                            }
+                        }
+                        .onAppear {
+                            if index == layout.order.last { Task { await feed.loadMore() } }
                         }
                     }
                 }
@@ -120,6 +121,69 @@ struct HomeView: View {
     }
 }
 
+/// A nil list reserves the same grid while the signed-in feed loads.
+private struct SpeedDialGrid: View {
+    let cards: [ShelfCard]?
+    @State private var width: CGFloat = 336
+    @Environment(PlaybackController.self) private var controller
+
+    var body: some View {
+        let side = HomeSpeedDial.tileSide(width: width)
+        let rows = max(1, min(3, cards?.count ?? 3))
+        VStack(alignment: .leading, spacing: 10) {
+            if cards == nil {
+                RecentsSkeletonBlock(height: 22, cornerRadius: 6).frame(width: 120)
+            } else {
+                Text("Speed Dial").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            }
+            ShelfScroller {
+                LazyHGrid(rows: Array(repeating: GridItem(.fixed(side), spacing: 8), count: rows), spacing: 8) {
+                    if let cards {
+                        ForEach(Array(cards.enumerated()), id: \.offset) { _, card in
+                            tile(card, side: side)
+                        }
+                    } else {
+                        ForEach(0..<(3 * (Int(width / side) + 2)), id: \.self) { _ in
+                            RecentsSkeletonBlock(height: side, cornerRadius: 12).frame(width: side)
+                        }
+                    }
+                }
+            }
+            .frame(height: CGFloat(rows) * (side + 8) - 8)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private func tile(_ card: ShelfCard, side: CGFloat) -> some View {
+        let current = card.videoId != nil && controller.current?.id == card.videoId
+        return ShelfCardTap(card: card, preferTrack: true) {
+            ArtworkView(url: card.thumbnailUrl, data: nil, side: side)
+                .frame(width: side, height: side)
+                .overlay {
+                    LinearGradient(colors: [.clear, .black.opacity(0.82)],
+                                   startPoint: .center, endPoint: .bottom)
+                }
+                .overlay(alignment: .bottomLeading) {
+                    Text(card.title)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(2)
+                        .foregroundStyle(.white)
+                        .padding(7)
+                }
+                .overlay(alignment: .topTrailing) {
+                    if current && controller.isPlaying {
+                        PlayingBars(color: .white)
+                            .padding(6).background(.black.opacity(0.6), in: Capsule()).padding(5)
+                    }
+                }
+                .clipShape(.rect(cornerRadius: 12))
+                .contentShape(.rect)
+                .accessibilityLabel([card.title, card.subtitle].compactMap { $0 }.joined(separator: ", "))
+                .shelfCardContextMenu(card)
+        }
+    }
+}
+
 private enum RecentShelfLayout {
     static let columnSpacing: CGFloat = 12
 
@@ -135,6 +199,7 @@ private enum RecentShelfLayout {
 /// The upstream Home loading state reserves the Recents shelf and matches the
 /// saved list/grid layout so content does not jump when the feed arrives.
 private struct HomeFeedSkeleton: View {
+    let speedDial: Bool
     @State private var viewType = PlatformSettings.shared.getString(
         key: "home_recents_view_type", default: "LIST"
     )
@@ -143,6 +208,7 @@ private struct HomeFeedSkeleton: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
+            if speedDial { SpeedDialGrid(cards: nil) }
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     RecentsSkeletonBlock(height: 22, cornerRadius: 6).frame(width: 112)

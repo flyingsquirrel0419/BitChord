@@ -106,6 +106,22 @@ struct RoomCover: Codable, Equatable {
     }
 }
 
+// The wire queue is a window starting at the playing song. Only send an
+// opaque version and the section boundary, never local file identifiers.
+struct RoomQueueWindow: Codable, Equatable {
+    let revision: UUID
+    let count: Int
+    let autoplayStart: Int
+
+    var valid: Bool { (1...8).contains(count) && (1...count).contains(autoplayStart) }
+
+    func allows(from: Int, to: Int?) -> Bool {
+        guard valid, from > 0, from < count else { return false }
+        guard let to else { return true }
+        return to > 0 && to < count && to != from && (from < autoplayStart) == (to < autoplayStart)
+    }
+}
+
 struct DirectFrame: Codable {
     let songs: [DirectSong]
     let playing: Bool
@@ -118,19 +134,29 @@ struct DirectFrame: Codable {
     var supportsSelection: Bool? = nil
     var rate: Double? = nil
     var cover: RoomCover? = nil
+    var window: RoomQueueWindow? = nil
 
     var valid: Bool {
-        (0.5...2).contains(rate ?? 1) && songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
+        if let window, !window.valid || window.count != songs.count { return false }
+        return (0.5...2).contains(rate ?? 1) && songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
             (0...604800).contains(position) && (0...604800).contains(duration)
     }
 }
 
 struct RoomCommand: Codable {
-    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext, playNow, jump }
+    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext, playNow, jump, remove, move }
     let action: Action
     var seconds: Double? = nil
     var song: DirectSong? = nil
     var offset: Int? = nil
+    var destination: Int? = nil
+    var revision: UUID? = nil
+
+    func editOffset(in window: RoomQueueWindow) -> Int? {
+        guard action == .move || action == .remove, valid, revision == window.revision,
+              let offset, window.allows(from: offset, to: destination) else { return nil }
+        return offset
+    }
 
     func selectedOffset(in songs: [DirectSong]) -> Int? {
         guard action == .jump, valid, let offset, songs.indices.contains(offset),
@@ -140,6 +166,11 @@ struct RoomCommand: Codable {
 
     var valid: Bool {
         switch action {
+        case .move, .remove:
+            guard let offset, (1...7).contains(offset), revision != nil, seconds == nil, song == nil else { return false }
+            if action == .remove { return destination == nil }
+            guard let destination else { return false }
+            return (1...7).contains(destination) && destination != offset
         case .seek: return seconds.map { (0...604800).contains($0) } == true
         case .jump:
             guard let offset, let song else { return false }
