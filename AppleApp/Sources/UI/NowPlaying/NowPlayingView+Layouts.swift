@@ -431,15 +431,6 @@ extension NowPlayingView {
                         showLyricsTools = false
                     }
                 }
-                if controller.canvasBackdropURL != nil {
-                    Section("Backdrop") {
-                        Toggle("Animated Backdrop", isOn: $canvasBackdropEnabled)
-                        LabeledContent("Backdrop Blur", value: "\(Int(canvasBackdropBlur)) pt")
-                        Slider(value: $canvasBackdropBlur, in: 0...60, step: 5) {
-                            Text("Backdrop Blur")
-                        }
-                    }
-                }
             }
             .navigationTitle("Lyrics Options")
             .toolbar {
