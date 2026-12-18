@@ -66,6 +66,17 @@ extension SettingsView {
             )
         }
         if canvas {
+            rows.row("Animated Lyrics Background", "lyrics", "blur", "canvas") {
+                VStack(alignment: .leading) {
+                    SettingsSubToggle(title: "Animated Lyrics Background", isOn: $canvasBackdropEnabled)
+                    if canvasBackdropEnabled {
+                        LabeledContent("Background Blur", value: "\(Int(canvasBackdropBlur)) pt")
+                        Slider(value: $canvasBackdropBlur, in: 0...60, step: 5) {
+                            Text("Background Blur")
+                        }
+                    }
+                }
+            }
             rows.row("Play Animated Cover over Cellular", "canvas", "cellular", "mobile data", "animated") {
                 SettingsSubToggle(title: "Play Animated Cover over Cellular", isOn: $canvasCellular)
             }

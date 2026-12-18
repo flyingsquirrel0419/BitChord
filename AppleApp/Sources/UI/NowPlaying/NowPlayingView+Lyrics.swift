@@ -24,6 +24,7 @@ extension NowPlayingView {
                 SleeveArt(
                     entry: controller.playerTrack,
                     canvasURL: controller.followsRoom ? nil : controller.canvasURL,
+                    squareCanvasURL: controller.followsRoom ? nil : controller.canvasSquareURL,
                     fallbackURL: controller.followsRoom ? nil : controller.canvasFallbackURL,
                     isPlaying: controller.playerPlaying,
                     side: PlayerLayout.sleeveCollapsedSide
