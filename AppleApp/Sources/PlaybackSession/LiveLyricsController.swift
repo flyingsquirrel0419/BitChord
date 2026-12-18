@@ -49,8 +49,16 @@ final class LiveLyricsController {
     private var intent = LyricsSyncIntent()
     private var lastReadbackReport = Date.distantPast
 
+    static let extendedKey = "live_lyrics_extended_sync"
+
+    func disableExtendedSync() {
+        intent = LyricsSyncIntent()
+        syncSession.stop()
+    }
+
     func playbackRequested(_ player: PlaybackController) {
         guard #available(iOS 26.0, *), enabled == true, !syncSession.requested,
+              UserDefaults.standard.bool(forKey: Self.extendedKey),
               authorization.areActivitiesEnabled, UIApplication.shared.applicationState == .active,
               player.intentSuppression == 0, player.playerPlaying || player.playerBuffering,
               let track = player.playerTrack, suppressedTrack != track.id else { return }

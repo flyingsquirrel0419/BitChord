@@ -18,7 +18,7 @@ final class LyricsSyncSession {
 
     @available(iOS 26.0, *)
     func start(ready: Bool) {
-        guard !requested else { return }
+        guard !requested, UserDefaults.standard.bool(forKey: LiveLyricsController.extendedKey) else { return }
         guard ready, UIApplication.shared.applicationState == .active else {
             message = "Play a song with synced lyrics and wait for the lyrics card to appear."
             return

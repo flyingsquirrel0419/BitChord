@@ -9,6 +9,7 @@ struct LiveLyricsSettings: View {
     @AppStorage("live_lyrics_translation") private var translation = false
     @AppStorage("live_lyrics_tint") private var tint = true
     @AppStorage("live_lyrics_hide_paused") private var hidePaused = true
+    @AppStorage(LiveLyricsController.extendedKey) private var extended = false
     @State private var allowed = ActivityAuthorizationInfo().areActivitiesEnabled
 
     var body: some View {
@@ -32,23 +33,32 @@ struct LiveLyricsSettings: View {
                 if #available(iOS 26.0, *), allowed {
                     let controller = LiveLyricsController.shared
                     let session = controller.syncSession
-                    VStack(alignment: .leading, spacing: 8) {
-                        Button {
-                            if session.requested { session.stop() }
-                            else { controller.startSync() }
-                        } label: {
-                            Label(session.requested ? "Stop Sync Session" : "Start Sync Now",
-                                  systemImage: session.requested ? "stop.circle.fill" : "waveform.circle.fill")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        .buttonStyle(.bordered)
-                        Text("Sync starts automatically when you play a song in BitChord. Each session lasts up to 15 minutes. iOS may show a progress card or end sync early.")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        if let end = session.endDate {
-                            Text("Time remaining: \(end, style: .timer)").monospacedDigit().font(.caption)
-                        }
-                        if let message = session.message {
-                            Text(message).font(.footnote.weight(.medium))
+                    SettingsSubToggle(title: "Extended Background Sync", isOn: Binding(
+                        get: { extended },
+                        set: { value in
+                            extended = value
+                            if value { controller.playbackRequested(player) }
+                            else { controller.disableExtendedSync() }
+                        }))
+                    Text("Extended sync starts automatically during in-app playback for up to 15 minutes. iOS shows a separate progress card. With this off, lyrics may stop updating while locked.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if extended {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Button {
+                                if session.requested { session.stop() }
+                                else { controller.startSync() }
+                            } label: {
+                                Label(session.requested ? "Stop Sync Session" : "Start Sync Now",
+                                      systemImage: session.requested ? "stop.circle.fill" : "waveform.circle.fill")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                            .buttonStyle(.bordered)
+                            if let end = session.endDate {
+                                Text("Time remaining: \(end, style: .timer)").monospacedDigit().font(.caption)
+                            }
+                            if let message = session.message {
+                                Text(message).font(.footnote.weight(.medium))
+                            }
                         }
                     }
                 }
