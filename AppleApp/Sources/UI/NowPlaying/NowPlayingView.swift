@@ -38,6 +38,7 @@ struct NowPlayingView: View {
     @State var lyricsControlActivity = 0
     @State var lyricsScrubbing = false
     @State var volumeDragging = false
+    @State var showSpeedPitch = false
     @State var showOutputDevice = false
     @State var confirmAudioMixing = false
     /// The same switch as Settings ▸ Playback ▸ Show Music Videos, flipped
@@ -121,6 +122,10 @@ struct NowPlayingView: View {
             // (NowPlayingScreen.kt:1970): the picker is about THIS track's
             // lyric, and the sources settings stay in Settings.
             LyricsProviderSheet()
+        }
+        .sheet(isPresented: $showSpeedPitch) {
+            SpeedPitchSheet()
+                .environment(controller)
         }
         // The offset is adjusted *against the track playing*, so the effect has to
         // be visible while the sheet is still open — a control that only took
