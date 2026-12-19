@@ -19,3 +19,12 @@
 
 - [ ] I updated relevant docs or release notes, or they are not needed.
 - [ ] I kept credentials, private URLs, and personal diagnostics out of the diff and attachments.
+
+## Diagnostics and regression checks
+
+- [ ] Log key success, failure and recovery paths for new features. Time potentially slow operations.
+- [ ] Record automatic retry counts and termination reasons. Deduplicate or aggregate repeated events.
+- [ ] Keep file writes, performance measurements and expensive string work out of audio render callbacks.
+- [ ] Avoid unnecessary string construction and measurement when developer mode is off.
+- [ ] For fixes, document reproduction conditions, cause, change and verification results.
+- [ ] For performance changes, compare before and after measurements where feasible.
