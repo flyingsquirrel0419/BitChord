@@ -524,6 +524,12 @@ extension PlaybackController {
                     // matters most. Each file is tried once it is complete; a
                     // seeded rhythm grid lets the native planner skip the CPU
                     // Beat This! pass for that file.
+                    // The safety overlap is already queued. Avoid launching a
+                    // full CPU beat pass while the system is under pressure.
+                    guard AnalysisPressure.current.allowsPlanning else {
+                        PlaybackDebugLog.shared.record("automix: thermal or memory pressure, keeping queued transition")
+                        return
+                    }
                     if MusicUnderstandingAnalyzer.isAvailable, !(muOutgoingDone && muIncomingDone) {
                         let decoder: (Double, [String: String]) -> MusicUnderstandingAnalyzer.Decode = { length, headers in
                             { path, destination in
@@ -540,7 +546,7 @@ extension PlaybackController {
                         if !muOutgoingDone {
                             let decode = decoder(outgoingDuration, currentSourceHeaders)
                             outOk = await AnalysisTurns.take {
-                                guard !Task.isCancelled else { return false }
+                                guard !Task.isCancelled, AnalysisPressure.current.allowsPlanning else { return false }
                                 return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: currentSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
@@ -554,7 +560,7 @@ extension PlaybackController {
                             let decode = decoder(incomingDuration, resolved.headers)
                             let incomingSource = resolved.source
                             inOk = await AnalysisTurns.take {
-                                guard !Task.isCancelled else { return false }
+                                guard !Task.isCancelled, AnalysisPressure.current.allowsPlanning else { return false }
                                 return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: incomingSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
@@ -574,9 +580,9 @@ extension PlaybackController {
                     let incomingSource = resolved.source
                     let incomingHeaders = resolved.headers
                     let rawPlan: TransitionPlanRec? = await AnalysisTurns.take {
+                        guard !Task.isCancelled, AnalysisPressure.current.allowsPlanning else { return nil }
                         let measuredAt = PlaybackDebugLog.beginTiming()
                         defer { PlaybackDebugLog.finish(measuredAt, "AutoMix transition planning") }
-                        guard !Task.isCancelled else { return nil }
                         return engine.planAutomix(
                             outgoingPath: currentSource,
                             incomingPath: incomingSource,

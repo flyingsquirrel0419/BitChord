@@ -151,7 +151,14 @@ struct LyricModelSession: View {
         }
         .translationTask(configuration) { session in
             do {
-                try await session.prepareTranslation()
+                if batch != nil {
+                    try await AnalysisTurns.translation {
+                        try await session.prepareTranslation()
+                    }
+                } else {
+                    // Installation may wait for user consent.
+                    try await session.prepareTranslation()
+                }
                 try Task.checkCancellation()
                 if let batch {
                     let result = try await Self.translate(batch, using: session, resume: resume, progress: progress)
@@ -205,9 +212,11 @@ struct LyricModelSession: View {
                 TranslationSession.Request(sourceText: text, clientIdentifier: String(index))
             }
             var results: [Int: String] = [:]
-            for response in try await session.translations(from: requests) {
-                guard let key = response.clientIdentifier, let index = Int(key) else { continue }
-                results[index] = response.targetText
+            try await AnalysisTurns.translation {
+                for response in try await session.translations(from: requests) {
+                    guard let key = response.clientIdentifier, let index = Int(key) else { continue }
+                    results[index] = response.targetText
+                }
             }
             return results
         }
