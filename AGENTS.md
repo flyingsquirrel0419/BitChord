@@ -7,8 +7,15 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance and
 ## Communication
 
 - Communicate with the maintainer in Korean unless they request another language.
-- Write GitHub PR titles, descriptions, review comments, commit messages and release notes in English. Keep localized app strings in their target languages.
+- Write GitHub PR titles, descriptions, review comments, commit messages and release notes in English.
 - Report completed work, checks, limitations and outstanding device tests in Korean. Link the relevant PRs, workflow run and release when available.
+
+## App implementation language
+
+- English is the default implementation and fallback language for BitChord. Write source code, comments, UI strings, accessibility labels, widget copy, diagnostic events, performance summaries, report headings, errors and test fixtures in English.
+- Keep the project development language and string catalog source language set to English. Use English source strings for new features. A Korean conversation does not request Korean app strings or translations.
+- Add translations only when requested, in the appropriate localization resources. Preserve existing translations, user language choices and user-provided content.
+- Before publishing a PR or building an integrated preview, review new strings and the localization diff. Check that the app and extension use English defaults.
 
 ## Branches and pull requests
 
