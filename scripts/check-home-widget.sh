@@ -16,7 +16,7 @@ for host in [original, original + ".TEAMID1234", "custom.bundle.TEAMID1234"] {
 let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
 defer { try? FileManager.default.removeItem(at: file) }
 precondition(Snapshot.read(file) == nil)
-let song = Snapshot(title: "노래", artist: "Artist", playing: true, canNext: true,
+let song = Snapshot(title: "Song", artist: "Artist", playing: true, canNext: true,
                     canPrevious: false, artwork: Data([1,2,3]))
 let next = Snapshot(title: "Next", artist: "Artist", playing: false, canNext: false,
                     canPrevious: true, artwork: nil)
