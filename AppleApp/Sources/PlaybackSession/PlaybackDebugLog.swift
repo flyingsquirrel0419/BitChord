@@ -44,6 +44,15 @@ final class PlaybackDebugLog: @unchecked Sendable {
         }
     }
     deinit { for observer in observers { NotificationCenter.default.removeObserver(observer) } }
+    // Emit a fixed classification for the known provider message. Never
+    // relax the credential filter for arbitrary provider text or headers.
+    static func upgradeEvent(_ explanation: String) -> String {
+        if explanation == "A preferred source failed while searching or opening its stream. Check the source's connection and authorization." {
+            return "quality upgrade: source_error stage=search_or_open"
+        }
+        return "quality upgrade: " + explanation
+    }
+
     static func sanitize(_ text: String, limit: Int? = 32768) -> String {
         var value = limit.map { String(text.prefix($0)) } ?? text
         let patterns: [(String, String)] = [
