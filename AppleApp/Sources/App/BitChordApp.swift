@@ -59,6 +59,8 @@ struct BitChordApp: App {
                 #endif
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -347,6 +349,8 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -358,6 +362,8 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -373,6 +379,8 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -390,11 +398,12 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
                 .preferredColorScheme(appModel.preferredScheme)
-                .environment(\.locale, appModel.appLanguage.isEmpty ? .autoupdatingCurrent : Locale(identifier: appModel.appLanguage))
         }
         // One unified titlebar row, as System Settings has: the traffic
         // lights, back and forward, the title and the search field together,
@@ -509,7 +518,12 @@ final class AppModel {
     var queueRevealRequested = false
     var lyricsRevealRequested = false
     var themeMode = PlatformSettings.shared.getString(key: "theme_mode", default: "dark")
-    var appLanguage = PlatformSettings.shared.getString(key: "app_language", default: "")
+    var appLanguage = AppLanguage.identifier(PlatformSettings.shared.getString(key: "app_language", default: "")) {
+        didSet {
+            guard oldValue != appLanguage else { return }
+            PlatformSettings.shared.putString(key: "app_language", value: appLanguage)
+        }
+    }
     var pinLimitAlert = false
     var playlistRename: PlaylistRenameRequest?
 

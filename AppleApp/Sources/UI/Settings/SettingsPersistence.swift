@@ -150,10 +150,8 @@ struct SettingsExtrasPersist: ViewModifier {
     @Binding var lyricsSourceOrder: String
     @Binding var stopBackground: Bool
     @Binding var syllableSync: Bool
-    @Binding var language: String
     @Binding var spotifyCookie: String
     @Binding var replayGenres: Bool
-    var appModel: AppModel
 
     func body(content: Content) -> some View {
         content
@@ -161,10 +159,6 @@ struct SettingsExtrasPersist: ViewModifier {
             .onChange(of: lyricsSourceOrder) { _, value in AppSettings.shared.setLyricsSourceOrder(value: value) }
             .onChange(of: stopBackground) { _, value in AppSettings.shared.setStopWhenBackgrounded(value: value) }
             .onChange(of: syllableSync) { _, value in AppSettings.shared.setPrioritizeSyllableSync(value: value) }
-            .onChange(of: language) { _, value in
-                PlatformSettings.shared.putString(key: "app_language", value: value)
-                appModel.appLanguage = value
-            }
             .onChange(of: spotifyCookie) { _, value in AppSettings.shared.setSpotifySpdc(value: value) }
             .onChange(of: replayGenres) { _, value in AppSettings.shared.setReplayGenres(value: value) }
     }

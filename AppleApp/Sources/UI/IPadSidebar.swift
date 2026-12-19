@@ -158,13 +158,13 @@ enum SidebarArtwork {
 /// the rest.
 final class SidebarSelectionGuard: NSObject, UITabBarControllerDelegate {
     static let shared = SidebarSelectionGuard()
-    static let sectionTitle = String(localized: "Playlists")
+    var sectionTitle = "Playlists"
 
     weak var original: UITabBarControllerDelegate?
     var onPlaylist: (Int) -> Void = { _ in }
 
     func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
-        if let section = tab.parent, section.title == Self.sectionTitle,
+        if let section = tab.parent, section.title == sectionTitle,
            let index = section.children.firstIndex(where: { $0 === tab }) {
             onPlaylist(index)
             return false
@@ -183,8 +183,11 @@ final class SidebarSelectionGuard: NSObject, UITabBarControllerDelegate {
 
 /// Installs the `SidebarSelectionGuard` on the tab bar controller above it.
 struct SidebarSelectionGuardInstaller: UIViewRepresentable {
+    let language: String
     func makeUIView(context: Context) -> ProbeView { ProbeView() }
-    func updateUIView(_ view: ProbeView, context: Context) {}
+    func updateUIView(_ view: ProbeView, context: Context) {
+        SidebarSelectionGuard.shared.sectionTitle = AppLanguage.text("Playlists", bundle: AppLanguage.bundle(language))
+    }
 
     final class ProbeView: UIView {
         override func didMoveToWindow() {
