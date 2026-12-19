@@ -1,6 +1,19 @@
 import Foundation
 
 enum AppLanguage {
+    // Use native names so a listener can recover from a mistaken selection.
+    static let choices = ["en", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko",
+                          "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-Hans", "zh-Hant", "zh-HK"]
+
+    static func name(_ code: String) -> String {
+        let locale = Locale(identifier: code)
+        return locale.localizedString(forIdentifier: code) ?? code
+    }
+
+    static func isRightToLeft(_ saved: String) -> Bool {
+        locale(saved).language.characterDirection == .rightToLeft
+    }
+
     static func identifier(_ saved: String) -> String {
         saved == "pt" ? "pt-BR" : saved
     }

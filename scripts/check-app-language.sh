@@ -8,6 +8,10 @@ printf '"Search" = "Pesquisar";\n' > "$work/Fixture.bundle/pt-BR.lproj/Localizab
 printf '"Search" = "Search";\n' > "$work/Fixture.bundle/en.lproj/Localizable.strings"
 cat > "$work/main.swift" <<'SWIFT'
 import Foundation
+precondition(AppLanguage.isRightToLeft("he") && !AppLanguage.isRightToLeft("en"))
+for choice in AppLanguage.choices {
+    precondition(!AppLanguage.name(choice).isEmpty && AppLanguage.name(choice) != choice)
+}
 let fixture = Bundle(path: CommandLine.arguments[1])!
 precondition(AppLanguage.locale("") == .autoupdatingCurrent)
 precondition(AppLanguage.identifier("pt") == "pt-BR")

@@ -171,15 +171,9 @@ extension SettingsView {
                 set: { appModel.appLanguage = $0 }
             )) {
                 Text("System").tag("")
-                Text("English").tag("en")
-                Text("Spanish").tag("es")
-                Text("French").tag("fr")
-                Text("German").tag("de")
-                Text("Portuguese").tag("pt-BR")
-                Text("Hindi").tag("hi")
-                Text("Japanese").tag("ja")
-                Text("Korean").tag("ko")
-                Text("Chinese").tag("zh-Hans")
+                ForEach(AppLanguage.choices, id: \.self) { code in
+                    Text(verbatim: AppLanguage.name(code)).tag(code)
+                }
             } label: {
                 SettingsLine(glyph: .theme, title: "App Language", subtitle: "Follows system unless you pick one") {
                     EmptyView()
