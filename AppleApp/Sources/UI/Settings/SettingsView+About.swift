@@ -166,13 +166,16 @@ extension SettingsView {
             }
         }
         rows.row("App Language", "language", "locale", "translate", "english", "spanish", "french", "german", "portuguese", "hindi", "japanese", "korean", "chinese") {
-            Picker(selection: $language) {
+            Picker(selection: Binding(
+                get: { appModel.appLanguage },
+                set: { appModel.appLanguage = $0 }
+            )) {
                 Text("System").tag("")
                 Text("English").tag("en")
                 Text("Spanish").tag("es")
                 Text("French").tag("fr")
                 Text("German").tag("de")
-                Text("Portuguese").tag("pt")
+                Text("Portuguese").tag("pt-BR")
                 Text("Hindi").tag("hi")
                 Text("Japanese").tag("ja")
                 Text("Korean").tag("ko")

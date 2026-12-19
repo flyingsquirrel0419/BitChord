@@ -260,7 +260,7 @@ struct RootView: View {
         }
         #endif
         .preferredColorScheme(appModel.preferredScheme)
-        .environment(\.locale, appModel.appLanguage.isEmpty ? .autoupdatingCurrent : Locale(identifier: appModel.appLanguage))
+        .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
         .overlay {
             // One host, at the top of the tree, so a notice raised from a sheet or
             // a context menu is never clipped by the view that raised it. Same
@@ -1094,7 +1094,7 @@ struct iPadPlaybackChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         pill(content)
-            .background { if sizeClass == .regular { SidebarSelectionGuardInstaller() } }
+            .background { if sizeClass == .regular { SidebarSelectionGuardInstaller(language: appModel.appLanguage) } }
             // The search pill takes the tab bar's place while it is open.
             .toolbar(appModel.iPadSearchExpanded ? .hidden : .automatic, for: .tabBar)
     }
