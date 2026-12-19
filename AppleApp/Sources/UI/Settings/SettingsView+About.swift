@@ -212,8 +212,8 @@ extension SettingsView {
                  "acknowledgements", "privacy policy") {
             LabeledContent("Version", value: update.currentVersion)
         }
-        rows.row("Diagnostic Reports", "debug", "log", "report", "diagnostics") {
-            PushLink("Diagnostic Reports") { DiagnosticReportsView() }
+        rows.row("Diagnostics", "debug", "log", "report", "diagnostics") {
+            PushLink("Diagnostics") { DiagnosticReportsView() }
         }
         buildUpdateRows(&rows)
         rows.row("GitHub", "github", "source", "code", "repository") {
