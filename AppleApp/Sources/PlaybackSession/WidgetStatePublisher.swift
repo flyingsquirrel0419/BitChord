@@ -44,7 +44,7 @@ final class WidgetStatePublisher {
                 WidgetCenter.shared.reloadTimelines(ofKind: MediaWidgetSnapshot.kind)
                 PlaybackDebugLog.shared.record("widget snapshot published")
             } catch {
-                PlaybackDebugLog.shared.record("widget snapshot failed code=\((error as NSError).code)")
+                PlaybackDebugLog.shared.record("widget snapshot failed errorNumber=\((error as NSError).code)")
                 Task { @MainActor in self?.initialized = false }
             }
         }
