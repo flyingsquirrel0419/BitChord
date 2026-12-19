@@ -130,6 +130,8 @@ struct DetailView: View {
             Button("Cancel", role: .cancel) {}
         }
         .task(id: auth.sessionEpoch) {
+            let measuredAt = PlaybackDebugLog.beginTiming()
+            defer { PlaybackDebugLog.finish(measuredAt, "screen detail") }
             page = nil; continuation = nil; headerArt = nil
             saving = false; subscribing = false; subscriptionOverride = nil
             pinned = PlaylistPinning.pinnedIds().contains(browseId)

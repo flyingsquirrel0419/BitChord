@@ -542,7 +542,11 @@ final class DownloadStore {
             let version = UUID(); taskVersions[id] = version
             tasks[id] = Task { [weak self] in
                 guard let self else { return }
-                do { try await self.transfer(job, version: version) }
+                let startedAt = PlaybackDebugLog.beginTiming()
+                do {
+                    try await self.transfer(job, version: version)
+                    PlaybackDebugLog.finish(startedAt, "download retries=\(job.attempts - 1) completed")
+                }
                 catch {
                     if let i = self.jobs.firstIndex(where: { $0.id == id && $0.runID == job.runID && $0.status == .running }), !Task.isCancelled {
                         let failure = error as NSError
@@ -560,7 +564,7 @@ final class DownloadStore {
                             self.jobs[i].status = self.jobs[i].attempts < 3 ? .queued : .failed
                             self.jobs[i].retryAt = Date().addingTimeInterval(pow(2, Double(self.jobs[i].attempts)) * 2)
                         }
-                        PlaybackDebugLog.shared.record("download failed: \(error)", about: id)
+                        PlaybackDebugLog.finish(startedAt, "download retries=\(job.attempts - 1) status=\(self.jobs[i].status) errorCode=\(failure.code)")
                     }
                 }
                 if self.taskVersions[id] == version { self.tasks.removeValue(forKey: id); self.taskVersions[id] = nil }

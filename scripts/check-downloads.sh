@@ -34,6 +34,7 @@ xcrun swiftc -module-cache-path "$WORK/modules" -parse-as-library -o "$WORK/veri
  "$ROOT/AppleApp/Sources/PlaybackSession/LocalArtwork.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/OfflineArtworkStore.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/ArtworkRequests.swift" \
+ "$ROOT/AppleApp/Sources/App/NetworkTiming.swift" \
  "$ROOT/AppleApp/Sources/App/GuardedHTTP.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/PlaybackDebugLog.swift" \
  "$ROOT/AppleApp/Sources/PlaybackSession/PlaybackRegionStore.swift" \

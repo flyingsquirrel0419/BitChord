@@ -13,6 +13,7 @@ xcrun swiftc -parse-as-library -module-cache-path "$work/modules" \
   "$repo/AppleApp/Sources/UI/SignInUserAgent.swift" \
   "$repo/AppleApp/Sources/UI/SignInCapture.swift" \
   "$repo/AppleApp/Sources/UI/YtMusicLoginView.swift" \
+  "$repo/AppleApp/Sources/App/NetworkTiming.swift" \
   "$repo/AppleApp/Sources/App/GuardedHTTP.swift" \
   "$repo/scripts/signin-webview-verify/main.swift" -o "$work/check"
 "$work/check"

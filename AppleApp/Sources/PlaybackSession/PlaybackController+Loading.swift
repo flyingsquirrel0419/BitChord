@@ -30,11 +30,14 @@ extension PlaybackController {
            state == .buffering || state == .playing {
             return
         }
-        let latencyStartedAt = ProcessInfo.processInfo.systemUptime
-        pendingPlaybackLatency = PlaybackLatencySample(
-            entryID: entry.id, startedAt: latencyStartedAt, initialPosition: startAt ?? 0
-        )
-        PlaybackLatencySignposts.record("tap", entryID: entry.id, elapsed: 0)
+        pendingPlaybackLatency = nil
+        if debugLog.developerEnabled {
+            let latencyStartedAt = ProcessInfo.processInfo.systemUptime
+            pendingPlaybackLatency = PlaybackLatencySample(
+                entryID: entry.id, startedAt: latencyStartedAt, initialPosition: startAt ?? 0
+            )
+            PlaybackLatencySignposts.record("tap", entryID: entry.id, elapsed: 0)
+        }
         let latencyRecorder: PlaybackLatencyRecorder = { [weak self] resolvedAt, cacheState, client in
             await MainActor.run { [weak self] in
                 guard let self, var sample = self.pendingPlaybackLatency,

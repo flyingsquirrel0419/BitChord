@@ -4,7 +4,7 @@ enum VideoAudioDownloader {
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
     static func download(
         source: URL, headers: [String: String], to destination: URL,
-        fetch: @escaping Fetch = { try await URLSession.shared.data(for: $0) }
+        fetch: @escaping Fetch = { try await NetworkTiming.data($0) }
     ) async throws {
         let chunk: Int64 = 1 << 20
         @Sendable func request(_ start: Int64, _ end: Int64) async throws -> (Data, HTTPURLResponse) {

@@ -136,7 +136,7 @@ enum SidebarArtwork {
         let scale = await UIScreen.main.scale
         guard let sized = SharedArtwork.sized(url, Int(side * scale)),
               let address = URL(string: sized),
-              let (data, _) = try? await URLSession.shared.data(from: address),
+              let (data, _) = try? await NetworkTiming.data(URLRequest(url: address)),
               let image = UIImage(data: data) else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale

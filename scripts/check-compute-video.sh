@@ -10,6 +10,7 @@ xcrun swiftc -O -parse-as-library -module-cache-path "$work/modules" -o "$work/v
  "$repo/AppleApp/Sources/PlaybackSession/MusicAnalysisQueue.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/AutomixOverlayCache.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/VideoSegmentIndex.swift" \
+ "$repo/AppleApp/Sources/App/NetworkTiming.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/VideoIndexCache.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/VideoRangeDelivery.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/VideoAudioDownloader.swift" \

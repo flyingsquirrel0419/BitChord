@@ -723,6 +723,7 @@ extension PlaybackController {
     static func streamViaKtor(
         videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0, codecPreference: String = "AUTO"
     ) async throws -> String {
+        let streamStart = PlaybackDebugLog.beginTiming()
         let taskKey = videoId + "|" + StreamFileCache.qualityIdentity + "|" + codecPreference + "|" + DiskCache.hashName(url)
         let flight: (id: UUID, task: Task<String, Error>) = streamGate.lock.withLock {
             if let existing = streamGate.tasks[taskKey] { return existing }
@@ -733,11 +734,13 @@ extension PlaybackController {
         }
         do {
             let path = try await flight.task.value
+            PlaybackDebugLog.finish(streamStart, "stream retries=\(firstRangeRetry) ready")
             streamGate.lock.withLock {
                 if streamGate.tasks[taskKey]?.id == flight.id { streamGate.tasks[taskKey] = nil }
             }
             return path
         } catch {
+            PlaybackDebugLog.finish(streamStart, "stream retries=\(firstRangeRetry) errorCode=\((error as NSError).code)")
             streamGate.lock.withLock {
                 if streamGate.tasks[taskKey]?.id == flight.id { streamGate.tasks[taskKey] = nil }
             }

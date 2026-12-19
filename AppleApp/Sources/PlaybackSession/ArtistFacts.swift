@@ -64,7 +64,7 @@ actor ArtistFacts {
             URLQueryItem(name: "format", value: "json"),
         ]
         guard let url = comps.url,
-              let (data, _) = try? await URLSession.shared.data(from: url),
+              let (data, _) = try? await NetworkTiming.data(URLRequest(url: url)),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let toptags = obj["toptags"] as? [String: Any] else {
             fetchedAt[Self.key(name)] = Date()
