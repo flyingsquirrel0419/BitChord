@@ -6,12 +6,16 @@ This repository tracks the independently maintained iPhone and iPad release line
 
 ## Before opening a pull request
 
-1. Search existing issues, especially for fixes that might already be in a preview build.
+Read the [repository rules](AGENTS.md) and use the [PR template](.github/pull_request_template.md). Write commits and GitHub contributions in English.
+
+1. Search existing issues, open PRs and recent releases. Continue related work on the existing PR branch when possible.
 2. For a large feature, describe the user problem and expected behavior in an issue first. Small fixes and docs improvements can go straight to a PR.
-3. Branch from this repository’s `main`, keep unrelated changes separate, and update any affected docs. Preserve attribution, source notices, and license headers.
+3. Start independent PRs from this repository’s latest `main`. Target the prerequisite branch for dependent PRs and explain review order. Update affected docs. Preserve attribution, source notices, and license headers.
 4. In the PR, say what changed and how you verified it. Add screenshots for visible changes and report any checks you could not run.
 
 Use [Build from source](docs/BUILD.md) to set up a Mac checkout and [Architecture](docs/ARCHITECTURE.md) to find the relevant layer.
+
+Include translations for every supported locale and regional variant with each UI change. Follow the [localization checks](AGENTS.md#english-source-and-localization) and [diagnostic safeguards](AGENTS.md#diagnostics-and-performance). Use the [preview checklist](APPLE_RELEASES.md#integrate-an-ios-preview) for release integration.
 
 ## Verify your changes
 

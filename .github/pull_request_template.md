@@ -6,11 +6,16 @@
 
 <!-- Use Fixes #123 if this resolves it; otherwise link the discussion or write “None”. -->
 
+## Dependencies and compatibility
+
+<!-- Link prerequisite PRs in review order and cite upstream commits if applicable. Explain how existing behavior and saved preferences were checked. -->
+
 ## Verification
 
 <!-- List commands and results. For device checks, include the model, OS, BitChord build, and audio route where relevant. State what you did not test. -->
 
 - Checks run:
+- Physical-device results:
 - Not tested:
 
 ## Screenshots or recording
@@ -19,6 +24,8 @@
 
 - [ ] I updated relevant docs or release notes, or they are not needed.
 - [ ] I kept credentials, private URLs, and personal diagnostics out of the diff and attachments.
+
+Mark inapplicable checks N/A and explain skipped checks.
 
 ## Localization
 
@@ -34,3 +41,6 @@
 - [ ] Avoid unnecessary string construction and measurement when developer mode is off.
 - [ ] For fixes, document reproduction conditions, cause, change and verification results.
 - [ ] For performance changes, compare before and after measurements where feasible.
+- [ ] Check that general reports, clipboard and exports exclude developer-only details and that neither channel exposes credentials.
+- [ ] Run `bash scripts/check-diagnostics.sh` when available. For diagnostics changes, report the same-device comparison in the Integrated iOS previews section of `AGENTS.md`.
+- [ ] For preview integration, verify prior fixes, companion translations and the requested PR heads using the preview checklist in `APPLE_RELEASES.md`.

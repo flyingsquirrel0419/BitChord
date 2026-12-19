@@ -9,6 +9,7 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance and
 - Communicate with the maintainer in Korean unless they request another language.
 - Write GitHub PR titles, descriptions, review comments, commit messages and release notes in English.
 - Report completed work, checks, limitations and outstanding device tests in Korean. Link the relevant PRs, workflow run and release when available.
+- Resolve routine implementation choices independently. Ask the maintainer about material changes to product direction when the available context leaves them open.
 
 ## English source and localization
 
@@ -21,11 +22,12 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance and
 
 ## Branches and pull requests
 
-- Check the working tree and search open PRs and related issues before starting. Preserve unrelated changes.
+- Check the working tree, recent commits, open PRs, related issues and available prior task context. Verify what already shipped or is under review before repeating work. Preserve unrelated changes, existing features and saved preferences. Avoid unnecessary resets.
+- Evaluate upstream changes individually for compatibility and benefit to this fork. Cite the source repository and commit in the PR and preserve authorship and license notices.
 - Keep each independently reviewable feature or fix in its own branch and PR. Continue an existing PR on its head branch when it covers the same work. A shared file alone does not make two tasks related.
-- Start independent changes from the current upstream main branch. For dependent changes, target the prerequisite branch and describe the dependency and review order in the PR.
+- Start independent changes from the latest `main` of `flyingsquirrel0419/BitChord`. For dependent changes, target the prerequisite branch and describe the dependency and review order in the PR.
 - Follow the PR template. Explain the user-visible change, include relevant checks and results, disclose skipped checks, and include screenshots for visible changes when available.
-- For fixes, document reproduction conditions, cause, change and verification results. For performance changes, compare before and after measurements where feasible.
+- For fixes, document reproduction conditions, cause, change and verification results. For performance changes, compare before and after measurements where feasible. Check for memory leaks, CPU load, thermal pressure, battery drain, main-thread delays and audio gaps. Distinguish automated results from physical-device evidence.
 - Run focused automated tests for each PR. Preserve iPhone and iPad support and macOS compatibility in shared code. Keep attribution, licenses and affected documentation up to date.
 
 ## Diagnostics and performance
@@ -40,6 +42,6 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance and
 
 ## Integrated iOS previews
 
-- When the maintainer requests a prerelease, collect the requested changes on a separate release branch after preparing the feature PRs. Check the latest preview tag and build number, keep app and widget versions aligned, and update the English release notes.
-- Run Release iOS on the integration branch in prerelease mode. Verify the workflow conclusion, tag, commit, prerelease status, IPA, checksum and installation files. Keep stable publication separate.
+- Prepare the feature PRs first. Start a separate release branch from the latest published preview tag in the requested version line, or from this repository’s current `main` for its first preview. Check prior fixes and integrate the requested PR heads and dependencies, including translations. Keep separate experiments out unless requested.
+- Follow [the preview checklist](APPLE_RELEASES.md#integrate-an-ios-preview). Align app and widget versions, increment the build and update English release notes. Run Release iOS with `mode=prerelease`, `prerelease_number` and `discord_sdk=true`. Verify the workflow, public prerelease, tag, commit and downloaded assets. Publish stable releases and update store feeds only on explicit request.
 - For diagnostics changes, compare developer mode off and on using the same device and route. Include at least 30 minutes of background playback, AutoMix, Live Lyrics and repeated skips. Record CPU, memory, battery and audible gaps. Clearly identify any missing device evidence.
