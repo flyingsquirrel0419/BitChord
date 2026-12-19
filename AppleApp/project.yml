@@ -143,6 +143,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.bitchord.BitChord.widget
     sources:
+      - path: Resources/Localization
+        buildPhase: resources
       - Sources/Widget
     info:
       path: BitChordWidget-Info.plist
