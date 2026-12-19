@@ -136,6 +136,7 @@ final class PlaybackController {
 
     var state: PlaybackState = .stopped {
         didSet {
+            if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
         }
     }
@@ -578,6 +579,8 @@ final class PlaybackController {
     var restoredStart: (entryId: String, position: Double)?
     private var lastPersistAt = Date.distantPast
 
+    @ObservationIgnored private var previousUnderruns: UInt64 = 0
+    @ObservationIgnored private var previousRebuilds: UInt64 = 0
     private var positionTimer: Timer?
     var started = false
     /// The output stream must exist before a restored track is loaded into the
@@ -610,7 +613,7 @@ final class PlaybackController {
 #if os(iOS)
         debugLog.record("audio mixing preference restored value=\(mixWithOtherAudio) saved=\(UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil)")
 #endif
-        _ = LoadingMonitor.shared
+        LoadingMonitor.shared.attach(self)
         _ = LaunchReadiness.shared
         let configuredSpeed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
         playbackRate = configuredSpeed.isFinite ? min(max(configuredSpeed, 0.5), 2.0) : 1.0
@@ -831,6 +834,17 @@ final class PlaybackController {
             Task { @MainActor in
                 guard let self else { return }
                 for event in drainTechnicalEvents() { self.debugLog.record(event) }
+                let health = self.engine.outputHealth()
+                if health.callbackUnderruns > self.previousUnderruns {
+                    let delta = health.callbackUnderruns - self.previousUnderruns
+                    self.debugLog.health(.underruns(delta))
+                    LoadingMonitor.shared.underrun(delta)
+                }
+                self.previousUnderruns = health.callbackUnderruns
+                if health.outputRebuilds != self.previousRebuilds {
+                    self.previousRebuilds = health.outputRebuilds
+                    self.debugLog.record("audio output rebuilds=\(health.outputRebuilds)")
+                }
                 self.pollWidgetCommands()
                 self.pollStreamRecovery()
                 guard self.state == .playing else { return }
@@ -848,17 +862,20 @@ final class PlaybackController {
                    let resolvedAt = sample.resolvedAt,
                    let firstBufferAt = sample.firstBufferAt,
                    self.position > sample.initialPosition + 0.01 {
-                    let audibleAt = ProcessInfo.processInfo.systemUptime
-                    let summary = String(
-                        format: "latency: tap→resolved %.0fms, →first buffer %.0fms, →first audible %.0fms (%@, %@)",
-                        (resolvedAt - sample.startedAt) * 1_000,
-                        (firstBufferAt - sample.startedAt) * 1_000,
-                        (audibleAt - sample.startedAt) * 1_000,
-                        sample.cacheState as NSString,
-                        sample.client as NSString
-                    )
-                    PlaybackDebugLog.shared.record(summary, about: sample.entryID)
                     self.pendingPlaybackLatency = nil
+                    if self.debugLog.developerEnabled {
+                        let audibleAt = ProcessInfo.processInfo.systemUptime
+                        let summary = String(
+                            format: "latency: tap→resolved %.0fms, →first buffer %.0fms, →first audible %.0fms (%@, %@)",
+                            (resolvedAt - sample.startedAt) * 1_000,
+                            (firstBufferAt - sample.startedAt) * 1_000,
+                            (audibleAt - sample.startedAt) * 1_000,
+                            sample.cacheState as NSString,
+                            sample.client as NSString
+                        )
+                        PlaybackDebugLog.shared.record(summary, about: sample.entryID)
+                        LoadingMonitor.shared.playbackLatency((audibleAt - sample.startedAt) * 1000)
+                    }
                 }
                 // The periodic output-health NSLog that used to sit here is
                 // gone: every figure it carried — buffered frames, silent

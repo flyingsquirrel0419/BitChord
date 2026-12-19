@@ -443,7 +443,7 @@ actor CanvasFileCache {
             DiskCache.allowLockedPlayback(dest)
             return dest
         }
-        guard let (data, response) = try? await URLSession.shared.data(for: CanvasMediaRequest.download(remote)),
+        guard let (data, response) = try? await NetworkTiming.data(CanvasMediaRequest.download(remote)),
               !data.isEmpty, let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               ["video/mp4", "video/quicktime", "video/x-m4v"].contains(response.mimeType?.lowercased() ?? "") else { return nil }
         do {
@@ -560,7 +560,7 @@ actor CanvasFileCache {
     }
 
     private func download(_ remote: URL, to dest: URL) async -> URL {
-        guard let (data, response) = try? await URLSession.shared.data(for: CanvasMediaRequest.download(remote)),
+        guard let (data, response) = try? await NetworkTiming.data(CanvasMediaRequest.download(remote)),
               !data.isEmpty else { return remote }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             PlaybackDebugLog.shared.record("animated artwork download failed HTTP \(http.statusCode) host=\(remote.host ?? "unknown")")

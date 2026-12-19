@@ -93,6 +93,8 @@ final class BeatThisCoreML: BeatAccelerator, @unchecked Sendable {
     }
 
     func infer(mel: Data) -> BeatLogits? {
+        let measuredAt = PlaybackDebugLog.beginTiming()
+        defer { PlaybackDebugLog.finish(measuredAt, "AutoMix analysis model=BeatThisCoreML") }
         guard isAvailable() else { return nil }
         let valueCount = Self.inputFrames * Self.melBins
         guard mel.count == valueCount * MemoryLayout<Float>.size else {

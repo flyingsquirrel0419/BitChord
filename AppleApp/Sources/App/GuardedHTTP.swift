@@ -17,7 +17,7 @@ final class GuardedHTTP: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func data(for request: URLRequest) async throws -> Data {
         guard let endpoint = request.url, ["http", "https"].contains(endpoint.scheme ?? ""),
               endpoint.user == nil, endpoint.password == nil else { throw URLError(.unsupportedURL) }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await NetworkTiming.data(request, session: session)
         guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
             throw URLError(.badServerResponse)
         }

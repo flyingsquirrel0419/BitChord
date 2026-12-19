@@ -483,6 +483,10 @@ struct LyricBatch: Sendable {
     // lines, in which case only its constituent lines are requested again.
     @MainActor
     func translate(progress: ((Int, String) -> Void)? = nil, resume: Resume? = nil, using perform: ([String]) async throws -> [Int: String]) async throws -> [Int: String] {
+        #if canImport(BitChordShared)
+        let measuredAt = PlaybackDebugLog.beginTiming()
+        defer { PlaybackDebugLog.finish(measuredAt, "lyrics translation") }
+        #endif
         let state = resume ?? Resume()
         func fetch(_ texts: [String]) async throws {
             var seen = Set<String>()

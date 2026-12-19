@@ -11,7 +11,7 @@ actor VideoIndexCache {
     private var flights: [String: Task<VideoSegmentIndex, Error>] = [:]
     private let fetch: Fetch
 
-    init(fetch: @escaping Fetch = { try await URLSession.shared.data(for: $0) }) { self.fetch = fetch }
+    init(fetch: @escaping Fetch = { try await NetworkTiming.data($0) }) { self.fetch = fetch }
 
     func index(source: URL, headers: [String: String]) async throws -> VideoSegmentIndex {
         let identity = source.absoluteString + headers.sorted { $0.key < $1.key }

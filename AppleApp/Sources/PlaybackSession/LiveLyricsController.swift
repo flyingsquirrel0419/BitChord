@@ -258,6 +258,9 @@ final class LiveLyricsController {
                 (pendingTask != nil && card.content.state.matchesLyrics(lastPayload)) {
                 pendingReadback = false
                 let observed = card.content.state
+                if UIApplication.shared.applicationState == .background {
+                    LoadingMonitor.shared.readback(observed.matchesLyrics(lastPayload))
+                }
                 let active = UIApplication.shared.applicationState == .active
                 if !active && !needsResync && !lastWasRetry {
                     retry = state.shouldRetry(sent: lastPayload, observed: observed)

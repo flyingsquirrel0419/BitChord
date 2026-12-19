@@ -577,6 +577,8 @@ extension PlaybackController {
                     let incomingSource = resolved.source
                     let incomingHeaders = resolved.headers
                     let rawPlan: TransitionPlanRec? = await AnalysisTurns.take {
+                        let measuredAt = PlaybackDebugLog.beginTiming()
+                        defer { PlaybackDebugLog.finish(measuredAt, "AutoMix transition planning") }
                         guard !Task.isCancelled else { return nil }
                         return engine.planAutomix(
                             outgoingPath: currentSource,

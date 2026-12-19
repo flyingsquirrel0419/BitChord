@@ -152,6 +152,8 @@ enum MusicUnderstandingAnalyzer {
 
     @available(iOS 27.0, macOS 27.0, tvOS 27.0, watchOS 27.0, visionOS 27.0, *)
     private static func analyzeAvailable(path: String, decode: Decode?) async -> Bool {
+        let measuredAt = PlaybackDebugLog.beginTiming()
+        defer { PlaybackDebugLog.finish(measuredAt, "AutoMix analysis model=MusicUnderstanding") }
         #if canImport(MusicUnderstanding)
         // Synchronous pre-check before the MainActor hop below narrows the
         // race further: a backgrounding that landed between the caller's check

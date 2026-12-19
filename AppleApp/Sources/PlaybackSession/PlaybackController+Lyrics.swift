@@ -73,6 +73,7 @@ extension PlaybackController {
         let knownDuration = playerDuration > 0 ? playerDuration : entry.durationSeconds
         let durationMs = Swift.Int64(knownDuration * 1000)
         lyricsNeedsDurationRefresh = !followsRoom && durationMs <= 0
+        let searchStart = PlaybackDebugLog.beginTiming()
         LyricsBridge.shared.fetchWithSourceStates(
             title: entry.title,
             artist: entry.artist,
@@ -82,6 +83,7 @@ extension PlaybackController {
             localPath: localPath,
             refresh: refresh,
             callback: AttributedLyricsAdapter { [weak self] _, label, lines in
+                PlaybackDebugLog.finish(searchStart, "lyrics search")
                 Task { @MainActor in
                     guard let self,
                           self.playerTrack?.id == entry.id,
@@ -211,6 +213,8 @@ extension PlaybackController {
 
         lyricsAligning = true
         lyricsAlignmentTask = Task { @MainActor [weak self] in
+            let measuredAt = PlaybackDebugLog.beginTiming()
+            defer { PlaybackDebugLog.finish(measuredAt, "lyrics alignment") }
             let coverage = await LyricsAudioAligner.align(
                 lines: lines,
                 durationSeconds: trackDuration,

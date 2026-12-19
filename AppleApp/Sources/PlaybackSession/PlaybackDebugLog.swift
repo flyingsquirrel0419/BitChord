@@ -195,3 +195,14 @@ final class PlaybackDebugLog: @unchecked Sendable {
         }
     }
 }
+
+extension PlaybackDebugLog {
+    static func beginTiming() -> Double? {
+        shared.developerEnabled ? ProcessInfo.processInfo.systemUptime : nil
+    }
+
+    static func finish(_ start: Double?, _ operation: @autoclosure () -> String) {
+        guard let start else { return }
+        shared.record("\(operation()) durationMs=\(Int((ProcessInfo.processInfo.systemUptime - start) * 1000))")
+    }
+}
