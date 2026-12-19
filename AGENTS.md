@@ -10,12 +10,14 @@ Follow [CONTRIBUTING.md](CONTRIBUTING.md) for contributor guidance and
 - Write GitHub PR titles, descriptions, review comments, commit messages and release notes in English.
 - Report completed work, checks, limitations and outstanding device tests in Korean. Link the relevant PRs, workflow run and release when available.
 
-## App implementation language
+## English source and localization
 
-- English is the default implementation and fallback language for BitChord. Write source code, comments, UI strings, accessibility labels, widget copy, diagnostic events, performance summaries, report headings, errors and test fixtures in English.
-- Keep the project development language and string catalog source language set to English. Use English source strings for new features. A Korean conversation does not request Korean app strings or translations.
-- Add translations only when requested, in the appropriate localization resources. Preserve existing translations, user language choices and user-provided content.
-- Before publishing a PR or building an integrated preview, review new strings and the localization diff. Check that the app and extension use English defaults.
+- Implement every feature in every supported language. Include translations for all new or changed user-facing text in the same work, without waiting for a separate translation request. If translations have their own PR, link it to the feature and integrate both before release.
+- Keep English as the implementation, development, catalog source and fallback language. Write code, comments, source strings and test fixtures in English. Keep machine-readable keys, technical logs and diagnostic export fields stable in English.
+- Use the current supported locales in `AppleApp/project.yml` and the app language picker. Reconcile mismatches and cover every locale, including regional variants. Adding a locale also requires updating the picker, project configuration, resources and tests.
+- Use the appropriate target’s localization resources for screens, settings, search labels, dialogs, consent notices, errors, empty states, accessibility labels, widgets, Live Activities and App Intents. Keep user content, song titles and artist names intact. Preserve format arguments, plural rules and named placeholders.
+- English fallback is a runtime safeguard. Missing translations and English copies used as placeholders count as unfinished work. Preserve saved language preferences and the System option.
+- Before opening a PR or building a preview, compare the changed strings with every supported locale. Run `python3 scripts/check-localizations.py` and `bash scripts/check-app-language.sh` where available, extending coverage for the affected strings. Check live switching, relaunch, truncation and right-to-left layout. Report the checks run, any gaps and device checks still pending.
 
 ## Branches and pull requests
 
