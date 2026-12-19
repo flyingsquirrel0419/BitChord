@@ -76,7 +76,7 @@ struct MediaWidgetView: View {
                         HStack(spacing: 6) {
                             Image(systemName: entry.playing ? "pause.fill" : "play.fill")
                                 .font(.system(size: 10, weight: .bold))
-                            Text(entry.playing ? "Playing" : "Ready to play")
+                            Text(entry.playing ? LocalizedStringKey("Playing") : LocalizedStringKey("Ready to play"))
                                 .font(.caption2.weight(.medium))
                         }
                         .foregroundStyle(entry.playing ? Color.accentColor : .secondary)
@@ -86,14 +86,15 @@ struct MediaWidgetView: View {
                 if family != .systemSmall {
                     HStack(spacing: 16) {
                         Button(intent: WidgetTransportIntent(command: "previous")) {
-                            Image(systemName: "backward.fill")
+                            Image(systemName: "backward.fill").accessibilityLabel(Text("Previous"))
                         }
                         .disabled(!entry.canPrevious)
                         Button(intent: WidgetTransportIntent(command: "toggle")) {
                             Image(systemName: entry.playing ? "pause.fill" : "play.fill")
+                                .accessibilityLabel(entry.playing ? Text("Pause") : Text("Play"))
                         }
                         Button(intent: WidgetTransportIntent(command: "next")) {
-                            Image(systemName: "forward.fill")
+                            Image(systemName: "forward.fill").accessibilityLabel(Text("Next"))
                         }
                         .disabled(!entry.canNext)
                         Spacer(minLength: 0)
@@ -108,12 +109,12 @@ struct MediaWidgetView: View {
                 Image(systemName: "music.note")
                     .foregroundStyle(.secondary)
                 Text(entry.title).font(.callout.weight(.semibold))
-                Text(entry.artist).font(.caption).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(entry.artist)).font(.caption).foregroundStyle(.secondary)
                 if entry.canNext {
                     HStack {
-                        Button(intent: WidgetTransportIntent(command: "previous")) { Image(systemName: "backward.fill") }
-                        Button(intent: WidgetTransportIntent(command: "toggle")) { Image(systemName: "playpause.fill") }
-                        Button(intent: WidgetTransportIntent(command: "next")) { Image(systemName: "forward.fill") }
+                        Button(intent: WidgetTransportIntent(command: "previous")) { Image(systemName: "backward.fill").accessibilityLabel(Text("Previous")) }
+                        Button(intent: WidgetTransportIntent(command: "toggle")) { Image(systemName: "playpause.fill").accessibilityLabel(Text("Play or pause")) }
+                        Button(intent: WidgetTransportIntent(command: "next")) { Image(systemName: "forward.fill").accessibilityLabel(Text("Next")) }
                     }
                     .buttonStyle(.plain)
                 }

@@ -73,7 +73,7 @@ struct WidgetTransportIntent: AudioPlaybackIntent {
         case "previous" where player.canPlayPrevious: player.previous()
         default:
             PlaybackDebugLog.shared.record("widget transport rejected: unavailable")
-            throw BitChordIntentError.refused("This control is unavailable.")
+            throw BitChordIntentError.refused(String(localized: "This control is unavailable."))
         }
         PlaybackDebugLog.shared.record("widget transport dispatched")
         #endif
