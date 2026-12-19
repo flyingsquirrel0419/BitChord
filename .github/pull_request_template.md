@@ -20,6 +20,12 @@
 - [ ] I updated relevant docs or release notes, or they are not needed.
 - [ ] I kept credentials, private URLs, and personal diagnostics out of the diff and attachments.
 
+## Localization
+
+- [ ] I kept English as the source and fallback language and translated every new or changed user-facing string into all supported locales, including regional variants.
+- [ ] I checked placeholders, plurals, accessibility labels and the affected app and extension resources. I linked any companion translation PR.
+- [ ] I reported locale coverage, switching and relaunch checks, layout checks including right-to-left text, and any untested cases.
+
 ## Diagnostics and regression checks
 
 - [ ] Log key success, failure and recovery paths for new features. Time potentially slow operations.
