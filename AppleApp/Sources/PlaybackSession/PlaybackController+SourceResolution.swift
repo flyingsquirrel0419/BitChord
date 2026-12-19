@@ -225,16 +225,18 @@ extension PlaybackController {
         )
     }
 
-    /// Upstream `resolveWithModulePriority`: start YouTube and substitutes
-    /// together. The selected upload starts without waiting for a catalogue
-    /// search. The preferred lookup is retained for an audio-verified upgrade.
+    /// Queued and video selections can start a catalogue lookup here.
+    /// Direct song selections use the post-load, format-aware upgrade path.
     private static func resolveWithModulePriority(
         _ entry: QueueEntry, videoId: String, prefs: ResolvePrefs,
         preparationBudget: TimeInterval?,
         latencyResolved: PlaybackLatencyRecorder? = nil
     ) async throws -> ResolveOutcome {
         let report = PlaybackLookupReport()
-        let lookup = Task<QualityUpgrade.Candidate?, Never> {
+        let early = PlaybackPreparationPolicy.startCatalogueEarly(
+            queued: preparationBudget != nil, video: entry.isVideo, canSubstitute: prefs.canSubstitute
+        )
+        let lookup = early ? Task<QualityUpgrade.Candidate?, Never> {
             if preparationBudget != nil && prefs.canSubstitute && !entry.isVideo {
                 let stream = await SourceSubstitution.prefetch(
                     title: entry.title, artist: entry.artist,
@@ -250,7 +252,7 @@ extension PlaybackController {
                 ) }
             }
             return await Self.resolveSubstitute(entry, prefs: prefs, diagnostic: report.record)?.asCandidate()
-        }
+        } : nil
         let fallback = Task<ResolvedSource, Error> {
             try await Self.resolveYouTube(videoId: videoId, prefs: prefs)
         }
@@ -261,14 +263,14 @@ extension PlaybackController {
                 latencyResolved: latencyResolved, report: report, lookup: lookup, fallback: fallback)
         } onCancel: {
             fallback.cancel()
-            lookup.cancel()
+            lookup?.cancel()
         }
     }
 
     private static func selectPlaybackSource(
         _ entry: QueueEntry, videoId: String, prefs: ResolvePrefs,
         latencyResolved: PlaybackLatencyRecorder?, report: PlaybackLookupReport,
-        lookup: Task<QualityUpgrade.Candidate?, Never>, fallback: Task<ResolvedSource, Error>
+        lookup: Task<QualityUpgrade.Candidate?, Never>?, fallback: Task<ResolvedSource, Error>
     ) async throws -> ResolveOutcome {
         // Prefer-music-only for a music video: the video's own upload is the
         // wrong answer when the catalogue audio was asked for, so the race is
@@ -277,7 +279,7 @@ extension PlaybackController {
         // same switch after the fact (`switchToMusicOnly`); here the wait
         // happens before anything starts, so the video never plays first.
         if prefs.preferMusicOnly, entry.isVideo {
-            if let stream = await lookup.value {
+            if let stream = await lookup?.value {
                 _ = try await fallback.value
                 let selected = ResolveOutcome(
                     source: ResolvedSource(
@@ -329,10 +331,10 @@ extension PlaybackController {
     /// Try the official duration-matched counterpart without waiting for it.
     private static func recoverRefusedTrack(
         _ entry: QueueEntry, videoId: String, prefs: ResolvePrefs,
-        lookup: Task<QualityUpgrade.Candidate?, Never>, error: Error
+        lookup: Task<QualityUpgrade.Candidate?, Never>?, error: Error
     ) async throws -> ResolvedSource {
         try Task.checkCancellation()
-        lookup.cancel()
+        lookup?.cancel()
         // The counterpart is another YouTube ask, which a bot check refuses too.
         if !InnertubeStreamResolver.StreamError.isBotCheck(error),
            let twin = await counterpart(of: entry, videoId: videoId) {
@@ -620,7 +622,10 @@ extension PlaybackController {
     func warmUpcoming(around index: Int, generation: UInt64) {
         // A paused cold restore has no reader and its URLs may expire
         // before the first tap. Keep warm skips for a retained pause.
-        guard (state == .playing || state == .buffering || (state == .paused && engineLoadedId != nil)),
+        // Queue updates can arrive before the selected stream is ready.
+        // syncEngineQueueNext calls again after the load succeeds.
+        guard engineLoadedId != nil, engineLoadedId == current?.id,
+              (state == .playing || state == .paused),
               NetworkQuality.shared.connected else {
             urlPrefetchTask?.cancel(); urlPrefetchFingerprint = nil
             return
