@@ -266,20 +266,24 @@ final class FixtureBackend: DownloadBackend, @unchecked Sendable {
         let logDirectory = root.appendingPathComponent("diagnostics")
         try FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
         for n in 0..<6 { try Data("RUN START interrupted".utf8).write(to: logDirectory.appendingPathComponent("old-\(n).log")) }
-        let log = PlaybackDebugLog(directory: logDirectory)
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let log = PlaybackDebugLog(directory: logDirectory, defaults: defaults)
+        log.setDeveloperEnabled(true)
         log.record("Authorization: Bearer secret credential")
         log.record("url=https://example.com/audio?signature=secret accountId=secret /Users/private/Music/file.wav")
         log.record("access_token=secret user@example.com")
-        for _ in 0..<90 { log.record(String(repeating: "x", count: 32768)) }
-        let report = try log.saveReport(snapshot: "accountId=secret https://example.com?token=secret")
+        for _ in 0..<170 { log.record(String(repeating: "x", count: 32768)) }
+        let report = try log.export(.developer, snapshot: "accountId=secret https://example.com?token=secret")
         let reportText = try String(contentsOf: report, encoding: .utf8)
         assert(!reportText.contains("secret") && !reportText.contains("/Users/private") && !reportText.contains("user@example.com"), "diagnostic redaction removes credentials accounts URLs and paths")
         assert(reportText.contains("interrupted; no clean-exit marker"), "diagnostics identify interrupted previous runs")
-        let runs = try FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil)
+        let runs = try FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "log" }
         assert(runs.count == 5, "diagnostics retain five recent runs")
-        assert(runs.allSatisfy { ((try? FileManager.default.attributesOfItem(atPath: $0.path)[.size]) as? NSNumber)?.intValue ?? 0 <= 2097152 }, "each diagnostic run remains below 2 MiB")
-        log.markCleanExit(); log.clearHistory()
-        assert(try! FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil).count == 1, "clear diagnostic history starts a fresh run")
+        assert(runs.allSatisfy { ((try? FileManager.default.attributesOfItem(atPath: $0.path)[.size]) as? NSNumber)?.intValue ?? 0 <= 5242880 }, "each diagnostic run remains below 5 MiB")
+        log.markCleanExit(); try log.clear(.developer)
+        assert(try! FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "log" }.count == 1, "clear diagnostic history starts a fresh run")
         try? FileManager.default.removeItem(at: report)
         try await NetworkChecks.run(root: root)
         try await ArtworkChecks.run(root: root)

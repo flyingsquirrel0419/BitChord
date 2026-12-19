@@ -134,7 +134,11 @@ final class PlaybackController {
 
     let engine = PlayerEngine()
 
-    var state: PlaybackState = .stopped {\n        didSet { if state == .playing \var state: PlaybackState = .stopped\var state: PlaybackState = .stopped oldValue != state { debugLog.health(.recovered) } }\n    }
+    var state: PlaybackState = .stopped {
+        didSet {
+            if state == .playing && oldValue != state { debugLog.health(.recovered) }
+        }
+    }
     var current: QueueEntry?
     /// Shelf or collection that started this queue, for the player caption.
     var playbackContext: String?

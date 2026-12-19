@@ -183,7 +183,9 @@ final class PlaybackDebugLog: @unchecked Sendable {
             for source in [Channel.general, .developer] where source == .general || channel == .developer {
                 for file in files(source).suffix(5) {
                     let body = String(decoding: try Data(contentsOf: file), as: UTF8.self)
-                    report += "\n\(source) RUN \(file.lastPathComponent == filename ? "current" : "previous")\n"
+                    let state = file.lastPathComponent == filename ? "current" :
+                        (body.contains("RUN CLEAN EXIT") ? "clean exit" : "interrupted; no clean-exit marker")
+                    report += "\n\(source) RUN \(state)\n"
                     report += source == .general ? body : Self.sanitize(body, limit: nil)
                 }
             }
