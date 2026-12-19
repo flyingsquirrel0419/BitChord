@@ -86,6 +86,33 @@ actor AnalysisTurns {
         if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
     }
 
+    // Keep TranslationSession and its requests on the main actor. Yield the
+    // turn between batches, including while waiting for a cooler device.
+    @MainActor
+    static func translation<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
+        while true {
+            try Task.checkCancellation()
+            if AnalysisPressure.current == .critical {
+                try await Task.sleep(for: .seconds(5))
+                continue
+            }
+            await shared.acquire()
+            if AnalysisPressure.current == .critical {
+                await shared.release()
+                continue
+            }
+            do {
+                try Task.checkCancellation()
+                let result = try await operation()
+                await shared.release()
+                return result
+            } catch {
+                await shared.release()
+                throw error
+            }
+        }
+    }
+
     /// Runs `job` once no other heavy analysis is running.
     static func take<T: Sendable>(_ job: @Sendable () async throws -> T) async rethrows -> T {
         await shared.acquire()
@@ -98,4 +125,19 @@ actor AnalysisTurns {
             throw error
         }
     }
+}
+
+
+enum AnalysisPressure: Int {
+    case nominal, fair, serious, critical
+
+    static var current: Self {
+        #if canImport(Darwin)
+        Self(rawValue: ProcessInfo.processInfo.thermalState.rawValue) ?? .critical
+        #else
+        .nominal
+        #endif
+    }
+
+    var allowsPlanning: Bool { self == .nominal || self == .fair }
 }

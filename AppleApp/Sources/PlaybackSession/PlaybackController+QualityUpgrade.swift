@@ -362,7 +362,7 @@ extension PlaybackController {
             let shouldPlan = await MainActor.run {
                 guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
                       self.loadedSourcePath == outgoing, self.current?.id == outgoingId else { return false }
-                if !PlaybackPreparationPolicy.canReplanUpgrade(
+                if !AnalysisPressure.current.allowsPlanning || !PlaybackPreparationPolicy.canReplanUpgrade(
                     enabled: self.automixEnabled, playing: self.isPlaying,
                     background: MusicUnderstandingAnalyzer.isBackgrounded,
                     duration: self.duration > 0 ? self.duration : outgoingDuration,

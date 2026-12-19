@@ -44,6 +44,29 @@ struct Check {
         }
         precondition(progressive.reused == 0 && progressive.retainedBytes == 0)
 
+        precondition(AnalysisPressure.nominal.allowsPlanning && AnalysisPressure.fair.allowsPlanning)
+        precondition(!AnalysisPressure.serious.allowsPlanning && !AnalysisPressure.critical.allowsPlanning)
+        var entered = false
+        let queued = await AnalysisTurns.take { @MainActor in
+            let job = Task { @MainActor in
+                try await AnalysisTurns.translation { entered = true }
+            }
+            try? await Task.sleep(for: .milliseconds(20))
+            precondition(!entered)
+            job.cancel()
+            return job
+        }
+        _ = await queued.result
+        precondition(!entered)
+        enum Failure: Error { case expected }
+        do {
+            try await AnalysisTurns.translation { throw Failure.expected }
+            fatalError("expected translation failure")
+        } catch {}
+        try! await AnalysisTurns.translation { entered = true }
+        precondition(entered)
+        print("Thermal policy, exclusive translation, cancellation and error release passed")
+
         let before = decoder.calls
         let cancelled = await AnalysisTurns.take {
             let task = Task { await single.read(start: 0, length: 8, lastPass: true) }
