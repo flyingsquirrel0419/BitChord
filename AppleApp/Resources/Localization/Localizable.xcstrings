@@ -2364,6 +2364,166 @@
     "Finds the singing at the start and end of each track so two vocals do not overlap during a transition.": {},
     "Developer": {},
     "Diagnostic Reports": {},
+    "Clear General Logs": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 로그 삭제"
+          }
+        }
+      }
+    },
+    "Share General Report": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 보고서 공유"
+          }
+        }
+      }
+    },
+    "Export General Report": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 보고서 내보내기"
+          }
+        }
+      }
+    },
+    "Clear Developer Logs": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개발자 로그 삭제"
+          }
+        }
+      }
+    },
+    "Share Developer Report": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개발자 보고서 공유"
+          }
+        }
+      }
+    },
+    "Export Developer Report": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개발자 보고서 내보내기"
+          }
+        }
+      }
+    },
+    "Records track identifiers, source searches, AutoMix, lyrics, service activity and device performance. Monitoring may use more battery and stays on after restarting. Reports are shared only when you choose.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "곡 식별자, 음원 검색, AutoMix, 가사, 외부 서비스 활동과 기기 성능을 기록합니다. 배터리 사용량이 늘어날 수 있으며 앱을 다시 실행해도 유지됩니다. 직접 공유할 때만 보고서가 전송됩니다."
+          }
+        }
+      }
+    },
+    "Developer reports include general logs, detailed playback history and a performance summary. Review the file before sharing.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개발자 보고서에는 일반 로그, 상세 재생 기록, 성능 요약이 포함됩니다. 공유 전에 파일을 확인하세요."
+          }
+        }
+      }
+    },
+    "Playback errors, interruptions and environment details stay on this device for up to five launches. Audio capture requires separate consent in Audio Pipeline.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생 오류, 중단 및 재생 환경 정보를 최근 5회 실행까지 기기에 보관합니다. 오디오 캡처는 오디오 파이프라인에서 별도로 동의해야 합니다."
+          }
+        }
+      }
+    },
+    "Delete saved logs?": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장된 로그를 삭제할까요?"
+          }
+        }
+      }
+    },
+    "Enable": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "켜기"
+          }
+        }
+      }
+    },
+    "Enable Developer Mode?": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개발자 모드를 켤까요?"
+          }
+        }
+      }
+    },
+    "Performance Monitoring": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "성능 모니터링"
+          }
+        }
+      }
+    },
+    "Developer Mode": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개발자 모드"
+          }
+        }
+      }
+    },
+    "General Logs": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 로그"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진단"
+          }
+        }
+      }
+    },
     "Discard": {},
     "Disconnect": {
       "localizations": {
