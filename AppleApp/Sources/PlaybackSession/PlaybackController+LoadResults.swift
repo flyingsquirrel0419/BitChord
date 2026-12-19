@@ -90,9 +90,6 @@ extension PlaybackController {
         )
         nowPlaying.playbackDidStart()
         recoverArtistCredit(for: entry)
-        widgetPublisher.publish(entry: entry, isPlaying: true,
-                                canNext: playingIndex + 1 < queue.count,
-                                canPrevious: index > 0)
         if dolbyRenderer == nil { lookForBetterCopy(entry, codec: info.codec, kbps: info.kbps) }
         let output = engine.outputDevice()
         let sourceKind: String
