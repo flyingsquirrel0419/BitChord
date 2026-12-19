@@ -147,6 +147,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.bitchord.BitChord.widget
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) BITCHORD_WIDGET"
     sources:
+      - path: Resources/Localization
+        buildPhase: resources
       - Sources/Widget
       - Sources/Shared/LiveLyricsAttributes.swift
       - Sources/Shared/MediaWidgetSnapshot.swift

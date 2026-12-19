@@ -21,6 +21,8 @@ required = {
     "Enable Developer Mode?", "Delete saved logs?", "Cancel", "Clear", "Done",
 }
 required.update(key for key in strings if key.startswith(("Playback errors,", "Developer reports include", "Records track identifiers")))
+required.update(['Nothing queued', 'Shared storage unavailable', 'Ready to play', 'Paused', 'Open BitChord to refresh lyrics', 'Now-playing state, transport controls, and a tap back into the player.', 'BitChord Transport', 'This control is unavailable.', 'Play or pause', 'Playing'])
+assert project.count("- path: Resources/Localization") == 2
 for channel in ["General", "Developer"]:
     required.update([f"Export {channel} Report", f"Share {channel} Report", f"Clear {channel} Logs"])
 
