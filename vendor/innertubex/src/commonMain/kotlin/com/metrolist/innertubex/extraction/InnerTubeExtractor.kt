@@ -629,14 +629,14 @@ class InnerTubeExtractor internal constructor(
             throwExtractionFailure(diagnostics)
         }
 
-        val authenticatedPremiumHighQuality =
-            hints.premium && audioQuality == AudioQuality.HIGH && innerTube.hasSapCookieAuth()
+        val authenticatedHighQuality =
+            audioQuality == AudioQuality.HIGH && innerTube.hasSapCookieAuth()
         val configFreeEligible =
             hints.playbackClientOverrideId == null &&
                 (!hints.wantVideo || !innerTube.sessionSnapshot().visitorData.isNullOrBlank()) &&
                 hints.isAgeRestricted != true &&
                 hints.isUploaded != true && hints.isLive != true &&
-                !authenticatedPremiumHighQuality
+                !authenticatedHighQuality
         val deferConfigFree =
             configFreeEligible && hints.isKidsContent != true && !hints.sabrFirst &&
                 innerTube.sessionSnapshot().visitorData.isNullOrBlank() &&
@@ -687,7 +687,7 @@ class InnerTubeExtractor internal constructor(
             hints.playbackClientOverrideId == null &&
                 innerTube.hasSapCookieAuth() &&
                 (
-                    authenticatedPremiumHighQuality ||
+                    authenticatedHighQuality ||
                         hints.isExplicit == true ||
                         hints.isAgeRestricted == true ||
                         hints.isUploaded == true ||
@@ -1116,7 +1116,8 @@ class InnerTubeExtractor internal constructor(
                 acceptCipherOnlyResponse = allowCipherProcessing,
                 directAudioOnlyClients = !allowCipherProcessing,
                 wantVideo = hints.wantVideo,
-                premiumHighQuality = hints.premium && audioQuality == AudioQuality.HIGH,
+                // Route authenticated HIGH through login-capable clients. Token bypass still requires hints.premium.
+                premiumHighQuality = audioQuality == AudioQuality.HIGH && innerTube.hasSapCookieAuth(),
                 requestBudget = diagnostics.requestBudget,
                 tvBearerCredential = tvBearerCredential,
                 prepareCipher = prepareCipher,
@@ -1142,6 +1143,16 @@ class InnerTubeExtractor internal constructor(
             logger.w(TAG, "no playable clients")
             return null
         }
+
+        fun selectAudio(formats: List<Format>, requireUrl: Boolean = true): Format? =
+            selectBestAudioFormat(
+                formats = formats,
+                audioQuality = audioQuality,
+                requireUrl = requireUrl,
+                maxAudioKbps = hints.maxAudioKbps,
+                codecPreference = hints.audioCodecPreference,
+            )
+        val hlsWithinBudget = hints.maxAudioKbps == null || hints.maxAudioKbps == Int.MAX_VALUE
 
         for (result in results) {
             val response = result.response
@@ -1173,9 +1184,8 @@ class InnerTubeExtractor internal constructor(
                     continue
                 }
                 val audioFormat =
-                    selectBestAudioFormat(
+                    selectAudio(
                         formats = allFormats.filter { response.isSabrAudioCandidate(it) },
-                        audioQuality = audioQuality,
                         requireUrl = false,
                     )
                 if (audioFormat == null) {
@@ -1305,6 +1315,7 @@ class InnerTubeExtractor internal constructor(
             if (
                 !hlsManifestUrl.isNullOrBlank() &&
                 hints.allowHls &&
+                hlsWithinBudget &&
                 isAllowedHlsUrl(hlsManifestUrl) &&
                 (
                     isLive || allFormats.isEmpty() || needsVideoButNoVideoFormats || result.clientName == "TVHTML5_SIMPLY" ||
@@ -1362,9 +1373,9 @@ class InnerTubeExtractor internal constructor(
                         !it.url.isNullOrBlank() &&
                         (it.itag in directAudioItags)
                 }
-            val directFastPathCandidate = selectBestAudioFormat(directAudioFormats, audioQuality)
+            val directFastPathCandidate = selectAudio(directAudioFormats)
             val bestAvailableAudioFormat =
-                selectBestAudioFormat(
+                selectAudio(
                     allFormats.filter { format ->
                         format.isAudio &&
                             (
@@ -1373,7 +1384,6 @@ class InnerTubeExtractor internal constructor(
                                     !format.cipher.isNullOrBlank()
                             )
                     },
-                    audioQuality,
                     requireUrl = false,
                 )
             val directAudioIsBest = directFastPathCandidate === bestAvailableAudioFormat
@@ -1497,7 +1507,7 @@ class InnerTubeExtractor internal constructor(
 
             val cipherStart = Clock.System.now().toEpochMilliseconds()
             val rawAudioFormats = allFormats.filter { it.width == null }
-            val preferredRawAudioFormat = selectBestAudioFormat(rawAudioFormats, audioQuality, requireUrl = false)
+            val preferredRawAudioFormat = selectAudio(rawAudioFormats, requireUrl = false)
             val audioFormatsForCipher = preferredRawAudioFormat?.let { listOf(it) } ?: rawAudioFormats
             val rawVideoFormats = if (hints.wantVideo) preferredVideoFormats(streamingData, requireUrl = false) else emptyList()
             val preferredRawVideoFormat =
@@ -1551,7 +1561,7 @@ class InnerTubeExtractor internal constructor(
             var directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
             var selectionPool =
                 directUrlAudioFormats.ifEmpty { usableAudioFormats }
-            var audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
+            var audioFormat = selectAudio(selectionPool)
 
             if (audioFormat == null && audioFormatsForCipher.size != rawAudioFormats.size) {
                 val fallbackCipherStart = Clock.System.now().toEpochMilliseconds()
@@ -1576,7 +1586,7 @@ class InnerTubeExtractor internal constructor(
                 directUrlAudioFormats = usableAudioFormats.filter { it.itag in directAudioItags }
                 selectionPool =
                     directUrlAudioFormats.ifEmpty { usableAudioFormats }
-                audioFormat = selectBestAudioFormat(selectionPool, audioQuality)
+                audioFormat = selectAudio(selectionPool)
             }
 
             if (audioFormat == null) {
@@ -1702,7 +1712,7 @@ class InnerTubeExtractor internal constructor(
 
         // Fallback to HLS if no playable direct URLs were found across all clients
         val fallbackResult = results.firstOrNull { it.response.streamingData?.hlsManifestUrl != null }
-        if (hints.allowHls && fallbackResult != null) {
+        if (hints.allowHls && hlsWithinBudget && fallbackResult != null) {
             val hlsManifestUrl =
                 fallbackResult.response.streamingData
                     ?.hlsManifestUrl
