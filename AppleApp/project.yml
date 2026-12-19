@@ -142,8 +142,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.bitchord.BitChord.widget
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) BITCHORD_WIDGET"
     sources:
       - Sources/Widget
+      - Sources/Shared/MediaWidgetSnapshot.swift
     info:
       path: BitChordWidget-Info.plist
       properties:
