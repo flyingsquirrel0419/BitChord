@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import os
+#endif
 
 /// One accelerator analysis at a time, shared by overlapping requests for the
 /// same file. Obsolete consumers release their interest instead of multiplying
@@ -139,5 +142,17 @@ enum AnalysisPressure: Int {
         #endif
     }
 
-    var allowsPlanning: Bool { self == .nominal || self == .fair }
+    // Leave room for a CPU beat pass (observed bursts around 800 MiB)
+    // and for the active player. This is an admission check, not a hard cap.
+    func permitsAnalysis(availableBytes: UInt64) -> Bool {
+        (self == .nominal || self == .fair) && availableBytes >= 1_024 * 1_024 * 1_024
+    }
+
+    var allowsPlanning: Bool {
+        #if os(iOS)
+        permitsAnalysis(availableBytes: UInt64(os_proc_available_memory()))
+        #else
+        permitsAnalysis(availableBytes: .max)
+        #endif
+    }
 }

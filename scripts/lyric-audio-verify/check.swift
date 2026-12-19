@@ -44,7 +44,9 @@ struct Check {
         }
         precondition(progressive.reused == 0 && progressive.retainedBytes == 0)
 
-        precondition(AnalysisPressure.nominal.allowsPlanning && AnalysisPressure.fair.allowsPlanning)
+        precondition(AnalysisPressure.nominal.permitsAnalysis(availableBytes: 1 << 30))
+        precondition(!AnalysisPressure.nominal.permitsAnalysis(availableBytes: (1 << 30) - 1))
+        precondition(AnalysisPressure.fair.permitsAnalysis(availableBytes: .max))
         precondition(!AnalysisPressure.serious.allowsPlanning && !AnalysisPressure.critical.allowsPlanning)
         var entered = false
         let queued = await AnalysisTurns.take { @MainActor in
