@@ -195,25 +195,29 @@ internal object UpstreamPlaybackExtractor {
                 )
             ) throw failure
             currentCoroutineContext().ensureActive()
-            DebugLog.d("Retrying possible upload with the signed-in watch page")
-            val upload = try {
-                extractStream(videoId, maxKbps, codecPreference, uploaded = true)
-            } catch (error: StreamResolveException) {
-                if (error.reason != StreamResolveException.Reason.UNAVAILABLE) throw error
-                Innertube.checkSession(generation)
-                currentCoroutineContext().ensureActive()
-                val locale = uploadLanguageFallback(current().innerTube.locale) ?: throw error
-                // Never mutate the locale of parallel playback or prefetch requests.
-                val isolated = newSession(generation)
-                try {
+            val upload = retryUpload(
+                failure,
+                watchPage = {
+                    DebugLog.d("Retrying possible upload attempt=1 with the signed-in watch page")
+                    extractStream(videoId, maxKbps, codecPreference, uploaded = true)
+                },
+                language = { error, attempt ->
                     Innertube.checkSession(generation)
-                    isolated.innerTube.locale = locale
-                    extractStream(videoId, maxKbps, codecPreference, uploaded = true, isolated = isolated)
-                } finally {
-                    isolated.innerTube.close()
-                    isolated.cipher.dispose()
-                }
-            }
+                    currentCoroutineContext().ensureActive()
+                    val locale = uploadLanguageFallback(current().innerTube.locale) ?: throw error
+                    DebugLog.d("Retrying possible upload attempt=$attempt with en-US")
+                    // Never mutate the locale of parallel playback or prefetch requests.
+                    val isolated = newSession(generation)
+                    try {
+                        Innertube.checkSession(generation)
+                        isolated.innerTube.locale = locale
+                        extractStream(videoId, maxKbps, codecPreference, uploaded = true, isolated = isolated)
+                    } finally {
+                        isolated.innerTube.close()
+                        isolated.cipher.dispose()
+                    }
+                },
+            )
             upload?.let { resolved(it, videoId, maxKbps, generation) }
         }
         return stream
@@ -415,16 +419,33 @@ internal object UpstreamPlaybackExtractor {
 }
 
 // A guest login prompt alone is ambiguous. Retry only the observed Music
-// error when extraction never reached the account's watch page.
+// error. The watch page may already have been used by the first attempt.
 internal fun shouldRetryUpload(signedIn: Boolean, decline: String?, failure: StreamResolveException): Boolean {
     if (!signedIn || decline != "playability:LOGIN_REQUIRED") return false
     if (failure.reason != StreamResolveException.Reason.UNAVAILABLE &&
         failure.reason != StreamResolveException.Reason.NO_PLAYABLE_STREAM
     ) return false
     val diagnostics = failure.diagnostics ?: return false
-    return !diagnostics.usedAuthenticatedWatchPage && diagnostics.attempts.any {
+    return diagnostics.attempts.any {
         it.clientName in uploadErrorClients && it.outcome == "playability:ERROR"
     }
+}
+
+// Only an unavailable recording qualifies for the language fallback.
+// An authenticated first pass already did the work of the watch-page retry.
+internal inline fun <T> retryUpload(
+    failure: StreamResolveException,
+    watchPage: () -> T,
+    language: (StreamResolveException, Int) -> T,
+): T {
+    val alreadyTried = failure.diagnostics?.usedAuthenticatedWatchPage == true
+    val error = if (alreadyTried) failure else try {
+        return watchPage()
+    } catch (e: StreamResolveException) {
+        e
+    }
+    if (error.reason != StreamResolveException.Reason.UNAVAILABLE) throw error
+    return language(error, if (alreadyTried) 1 else 2)
 }
 
 private val uploadErrorClients = setOf("WEB_REMIX", "WEB_CREATOR", "VISIONOS")
