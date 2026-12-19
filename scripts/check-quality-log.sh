@@ -37,6 +37,34 @@ import Foundation
 let report = "failure\n[clients] A=x, B=y, B=y, C=z, B=y"
 precondition(PlaybackDebugLog.compactClientReport(report) == "failure\n[clients] A=x, B=y, C=z (2 duplicates omitted)")
 precondition(PlaybackDebugLog.compactClientReport("other, other") == "other, other")
+let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let suite = UUID().uuidString
+let defaults = UserDefaults(suiteName: suite)!
+defer { try? FileManager.default.removeItem(at: folder); defaults.removePersistentDomain(forName: suite) }
+try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+try Data("legacy\nCookie: secret123".utf8).write(to: folder.appendingPathComponent("1.log"))
+let log = PlaybackDebugLog(directory: folder, defaults: defaults)
+func unexpected() -> String { fatalError("eager developer log") }
+log.record(unexpected())
+log.health(.playbackError)
+func read(_ channel: PlaybackDebugLog.Channel) throws -> String {
+    let url = try log.export(channel, summary: "summary", snapshot: "snapshot")
+    defer { try? FileManager.default.removeItem(at: url) }
+    return try String(contentsOf: url, encoding: .utf8)
+}
+let general = try read(.general)
+precondition(general.contains("playbackError") && !general.contains("legacy") && !general.contains("snapshot"))
+log.setDeveloperEnabled(true)
+log.record("detail", about: "song")
+log.record("accessToken=private123")
+let dev = try read(.developer)
+for item in ["summary","snapshot","legacy","song","playbackError"] { precondition(dev.contains(item)) }
+precondition(!dev.contains("private123") && !dev.contains("secret123"))
+try log.clear(.developer)
+let cleared = try read(.developer)
+precondition(!cleared.contains("song") && cleared.contains("playbackError") && log.dump().isEmpty)
+log.setDeveloperEnabled(false)
+precondition((try? read(.developer)) == nil)
 SWIFT
 swiftc "$root/AppleApp/Sources/PlaybackSession/PlaybackDebugLog.swift" "$work/main.swift" -o "$work/test"
 "$work/test"

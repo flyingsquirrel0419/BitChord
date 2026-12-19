@@ -81,6 +81,7 @@ extension PlaybackController {
         wakeGrowingReader(source)
         recoveringEntryID = entry.id
         sourceDecisionNotes[entry.id] = explanation
+        debugLog.health(.recoveryStarted)
         debugLog.record(explanation, about: entry.id)
         QualityUpgrade.forget(entry.id)
         // A fresh resolution bypasses growing/completed playback caches and clears

@@ -9,7 +9,7 @@ struct DiagnosticReportsView: View {
             Section {
                 Text("Recent technical events stay on this device. Reports exclude credentials and private paths. Audio capture is available separately in Audio Pipeline.")
                 Button("Save Diagnostic Report") {
-                    do { report = try PlaybackDebugLog.shared.saveReport(snapshot: controller.diagnosticSnapshot) }
+                    do { report = try PlaybackDebugLog.shared.export(.general) }
                     catch { message = error.localizedDescription }
                 }
                 if let report { ShareLink("Share Diagnostic Report", item: report) }
@@ -17,7 +17,7 @@ struct DiagnosticReportsView: View {
             }
             Section {
                 Button("Clear Diagnostic History", role: .destructive) {
-                    PlaybackDebugLog.shared.clearHistory(); report = nil; message = "Diagnostic history cleared."
+                    try? PlaybackDebugLog.shared.clear(.general); report = nil; message = "Diagnostic history cleared."
                 }
             }
         }.navigationTitle("Diagnostic Reports")
