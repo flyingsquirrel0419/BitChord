@@ -526,7 +526,7 @@ extension PlaybackController {
                     // The safety overlap is already queued. Avoid launching a
                     // full CPU beat pass while the system is under pressure.
                     guard AnalysisPressure.current.allowsPlanning else {
-                        PlaybackDebugLog.shared.record("automix: thermal limit, keeping queued transition")
+                        PlaybackDebugLog.shared.record("automix: thermal or memory pressure, keeping queued transition")
                         return
                     }
                     if MusicUnderstandingAnalyzer.isAvailable, !(muOutgoingDone && muIncomingDone) {
