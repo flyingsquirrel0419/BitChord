@@ -97,6 +97,7 @@ extension PlaybackController {
                                 canPrevious: index > 0)
         if dolbyRenderer == nil { lookForBetterCopy(entry, codec: info.codec, kbps: info.kbps) }
         let output = engine.outputDevice()
+        debugLog.health(.environment(rate: output.sampleRate, bitPerfect: output.bitPerfectActive))
         let sourceKind: String
         switch resolvedOrigin[entry.id] {
         case .local: sourceKind = "local"
@@ -151,6 +152,7 @@ extension PlaybackController {
     }
 
     func loadDidFail(entry: QueueEntry, error: Error) {
+        debugLog.health(.playbackError)
         if let pending = pendingPlaybackLatency, pending.entryID == entry.id {
             let resolved = pending.resolvedAt.map { String(format: "%.0fms", ($0 - pending.startedAt) * 1_000) } ?? "unresolved"
             PlaybackDebugLog.shared.record(

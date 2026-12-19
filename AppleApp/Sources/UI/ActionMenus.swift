@@ -119,7 +119,7 @@ struct SongActionButtons: View {
         if showSleepTimer {
             SleepTimerMenu()
         }
-        if showDebugLog {
+        if showDebugLog && PlaybackDebugLog.shared.developerEnabled {
             Button("Track Log…", systemImage: "doc.text") {
                 toast.showTrackLog(entry)
             }

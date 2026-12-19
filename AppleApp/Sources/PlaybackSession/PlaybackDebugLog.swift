@@ -9,20 +9,35 @@ final class PlaybackDebugLog: @unchecked Sendable {
     private let capacity: Int
     private let writer = DispatchQueue(label: "app.bitchord.BitChord.diagnostics", qos: .utility)
     private let directory: URL
-    private let runFile: URL
+    enum Channel { case general, developer }
+    enum Health: Equatable {
+        case playbackError, recoveryStarted, recovered, interruptionBegan, interruptionEnded
+        case underruns(UInt64), environment(rate: UInt32, bitPerfect: Bool)
+    }
+    static let preference = "diagnostics.developerMode"
+    private let defaults: UserDefaults
+    private var enabled: Bool
+    private var environment: Health?
+    private var needsRecovery = false
+    private let filename = String(format: "%.6f", Date().timeIntervalSince1970) + "-" + UUID().uuidString + ".log"
     private let limit = 2 * 1024 * 1024
     private var observers: [NSObjectProtocol] = []
+    var developerEnabled: Bool { lock.withLock { enabled } }
 
-    init(capacity: Int = 80, directory: URL? = nil) {
+    init(capacity: Int = 80, directory: URL? = nil, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        enabled = defaults.bool(forKey: Self.preference)
         self.capacity = capacity
         self.directory = directory ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("BitChord/Diagnostics", isDirectory: true)
-        self.runFile = self.directory.appendingPathComponent(String(format: "%.6f", Date().timeIntervalSince1970) + "-" + UUID().uuidString + ".log")
         writer.async { [self] in
-            try? FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
-            let old = self.runFiles()
-            for file in old.dropLast(4) { try? FileManager.default.removeItem(at: file) }
-            self.append("RUN START version=\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "development") build=\(Bundle.main.infoDictionary?["CFBundleVersion"] ?? "unknown") os=\(ProcessInfo.processInfo.operatingSystemVersionString)\n")
+            var root = self.directory
+            try? FileManager.default.createDirectory(at: folder(.general), withIntermediateDirectories: true)
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? root.setResourceValues(values)
+            start(.general)
+            if developerEnabled { start(.developer) }
         }
         for name in ["NSApplicationWillTerminateNotification", "UIApplicationWillTerminateNotification"] {
             observers.append(NotificationCenter.default.addObserver(forName: .init(name), object: nil, queue: nil) { [weak self] _ in self?.markCleanExit() })
@@ -39,11 +54,13 @@ final class PlaybackDebugLog: @unchecked Sendable {
             (#"(?<![A-Z0-9._%+-])[A-Z0-9._%+-]{1,256}@[A-Z0-9.-]{1,253}\.[A-Z]{2,63}"#, "<email redacted>"),
             (#"/(?:Users|private|var|home|Volumes)/[^\n\"']+"#, "<path redacted>")
         ]
+        let sensitive = #"(?im)^.*(?:authorization|cookie|bearer\s|token|password|secret|api[_-]?key|sp_dc|sapisid|sessionid|credential|[?&]sig=).*$"#
+        value = value.replacingOccurrences(of: sensitive, with: "<credential redacted>", options: .regularExpression)
         for (pattern, replacement) in patterns {
             if pattern.contains("@["), !value.contains("@") { continue }
             if pattern.contains("authorization"), !value.localizedCaseInsensitiveContains("authorization"), !value.localizedCaseInsensitiveContains("cookie") { continue }
             if pattern.contains("bearer"), !value.localizedCaseInsensitiveContains("bearer") { continue }
-            if pattern.contains("https?"), !value.contains("http") { continue }
+            if pattern.contains("https?"), !value.localizedCaseInsensitiveContains("http") { continue }
             if pattern.contains("access_token"), !value.contains("="), !value.contains(":") { continue }
             if pattern.contains("Users|private"), !value.contains("/") { continue }
             if let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) {
@@ -61,47 +78,118 @@ final class PlaybackDebugLog: @unchecked Sendable {
         return String(message[..<marker.upperBound]) + unique.joined(separator: ", ") + " (\(items.count - unique.count) duplicates omitted)"
     }
 
-    func record(_ message: String, about mediaId: String? = nil) {
-        let value = Self.sanitize("\(Date().ISO8601Format()) \(mediaId.map { "media=\($0) " } ?? "")\(message)")
-        let compact = Self.compactClientReport(value)
-        lock.lock(); lines.append(compact); if lines.count > capacity { lines.removeFirst(lines.count - capacity) }; lock.unlock()
-        writer.async { [self] in append(compact + "\n") }
+    func setDeveloperEnabled(_ on: Bool) {
+        lock.withLock {
+            guard enabled != on else { return }
+            defaults.set(on, forKey: Self.preference)
+            enabled = on
+            lines.removeAll()
+            if on { writer.async { [self] in start(.developer) } }
+        }
     }
-    func dump() -> String { lock.lock(); defer { lock.unlock() }; return lines.joined(separator: "\n") }
-    private func runFiles() -> [URL] {
-        ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+
+    func health(_ event: Health) {
+        writer.async { [self] in
+            switch event {
+            case .playbackError, .recoveryStarted, .interruptionBegan: needsRecovery = true
+            case .recovered:
+                guard needsRecovery else { return }
+                needsRecovery = false
+            default: break
+            }
+            if case .environment = event {
+                guard environment != event else { return }
+                environment = event
+            }
+            append("\(Date().ISO8601Format()) \(event)\n", to: .general)
+        }
+    }
+
+    func record(_ message: @autoclosure () -> String, about mediaId: String? = nil) {
+        guard developerEnabled else { return }
+        let compact = Self.compactClientReport(Self.sanitize("\(Date().ISO8601Format()) \(mediaId.map { "media=\($0) " } ?? "")\(message())"))
+        lock.withLock {
+            guard enabled else { return }
+            lines.append(compact)
+            if lines.count > capacity { lines.removeFirst(lines.count - capacity) }
+            writer.async { [self] in append(compact + "\n", to: .developer) }
+        }
+    }
+
+    func dump() -> String { lock.withLock { enabled ? lines.joined(separator: "\n") : "" } }
+
+    // Pre-split files live directly in the root. Only developer exports read them.
+    private func folder(_ channel: Channel) -> URL {
+        channel == .general ? directory.appendingPathComponent("General") : directory
+    }
+
+    private func files(_ channel: Channel) -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder(channel), includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.pathExtension == "log" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
-    private func append(_ line: String) {
-        guard let data = line.data(using: .utf8) else { return }
+
+    private func start(_ channel: Channel) {
+        let old = files(channel).filter { $0.lastPathComponent != filename }
+        for file in old.dropLast(4) { try? FileManager.default.removeItem(at: file) }
+        let info = Bundle.main.infoDictionary
+        append("RUN START version=\(info?["CFBundleShortVersionString"] ?? "development") build=\(info?["CFBundleVersion"] ?? "unknown") os=\(ProcessInfo.processInfo.operatingSystemVersionString)\n", to: channel)
+    }
+
+    private func append(_ line: String, to channel: Channel) {
+        let file = folder(channel).appendingPathComponent(filename)
+        let maximum = channel == .general ? limit : 5 * 1024 * 1024
+        let data = Data(line.utf8.prefix(maximum / 4))
         do {
-            if !FileManager.default.fileExists(atPath: runFile.path) { try data.write(to: runFile, options: .atomic); return }
-            let size = ((try FileManager.default.attributesOfItem(atPath: runFile.path)[.size]) as? NSNumber)?.intValue ?? 0
-            if size + data.count > limit {
-                let old = try Data(contentsOf: runFile)
-                var compact = Data(old.prefix(512)); compact += Data("\nEVENT HISTORY COMPACTED\n".utf8)
-                compact += old.suffix(limit / 2); compact += data
-                try compact.write(to: runFile, options: .atomic)
-            } else {
-                let handle = try FileHandle(forWritingTo: runFile); defer { try? handle.close() }
-                try handle.seekToEnd(); try handle.write(contentsOf: data)
+            guard FileManager.default.fileExists(atPath: file.path) else {
+                try data.write(to: file, options: .atomic)
+                return
             }
-        } catch { /* Disk failure never interrupts transport. */ }
+            let handle = try FileHandle(forWritingTo: file)
+            defer { try? handle.close() }
+            if try handle.seekToEnd() + UInt64(data.count) > UInt64(maximum) {
+                let old = try Data(contentsOf: file)
+                var compact = Data(old.prefix { $0 != 10 }.prefix(512))
+                compact += Data("\nEVENT HISTORY COMPACTED\n".utf8)
+                compact += old.suffix(maximum / 2).drop(while: { $0 != 10 })
+                compact += data
+                try compact.write(to: file, options: .atomic)
+            } else { try handle.write(contentsOf: data) }
+        } catch { /* Disk failures must not interrupt playback. */ }
     }
-    func markCleanExit() { writer.sync { append("RUN CLEAN EXIT\n") } }
-    func clearHistory() {
-        writer.sync { for file in runFiles() { try? FileManager.default.removeItem(at: file) }; append("RUN START history cleared\n") }
-        lock.lock(); lines.removeAll(); lock.unlock()
+
+    func markCleanExit() {
+        writer.sync {
+            append("RUN CLEAN EXIT\n", to: .general)
+            if developerEnabled { append("RUN CLEAN EXIT\n", to: .developer) }
+        }
     }
-    func saveReport(snapshot: String) throws -> URL {
+
+    func clear(_ channel: Channel) throws {
+        if channel == .developer { lock.withLock { lines.removeAll() } }
         try writer.sync {
-            var report = "BitChord diagnostic report\n\(Date().ISO8601Format())\n\nENGINE SNAPSHOT\n\(Self.sanitize(snapshot))\n"
-            for file in runFiles() {
-                let text = (try? String(contentsOf: file, encoding: .utf8)) ?? "unavailable"
-                let state = file == runFile ? "current" : (text.contains("RUN CLEAN EXIT") ? "clean exit" : "interrupted; no clean-exit marker")
-                report += "\nRUN \(file.lastPathComponent) (\(state))\n" + Self.sanitize(text, limit: nil)
+            for file in files(channel) { try FileManager.default.removeItem(at: file) }
+            if channel == .general { environment = nil }
+            if channel == .general || developerEnabled { start(channel) }
+        }
+    }
+
+    func export(_ channel: Channel, summary: String = "", snapshot: String = "") throws -> URL {
+        try writer.sync {
+            var report = "BitChord \(channel) report\n"
+            if channel == .developer {
+                guard developerEnabled else { throw CocoaError(.fileReadNoPermission) }
+                report += Self.sanitize(summary + "\nENGINE SNAPSHOT\n" + snapshot) + "\n"
             }
-            let target = FileManager.default.temporaryDirectory.appendingPathComponent("BitChord-Diagnostics-\(UUID().uuidString).txt")
+            for source in [Channel.general, .developer] where source == .general || channel == .developer {
+                for file in files(source).suffix(5) {
+                    let body = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+                    let state = file.lastPathComponent == filename ? "current" :
+                        (body.contains("RUN CLEAN EXIT") ? "clean exit" : "interrupted; no clean-exit marker")
+                    report += "\n\(source) RUN \(state)\n"
+                    report += source == .general ? body : Self.sanitize(body, limit: nil)
+                }
+            }
+            let target = FileManager.default.temporaryDirectory.appendingPathComponent("BitChord-\(channel)-\(UUID()).txt")
             try Data(report.utf8).write(to: target, options: .atomic)
             return target
         }

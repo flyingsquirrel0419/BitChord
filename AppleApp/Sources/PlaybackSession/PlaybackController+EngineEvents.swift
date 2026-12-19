@@ -300,6 +300,7 @@ extension PlaybackController {
     }
 
     func handleError(_ message: String) {
+        debugLog.health(.playbackError)
         lastError = message
         if let id = current?.id, QualityUpgrade.forcedStream(id) != nil {
             QualityUpgrade.refuseUpgrades(id)

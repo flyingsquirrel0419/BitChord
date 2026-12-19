@@ -13,12 +13,14 @@ import AppKit
 // Transport: play/pause, next and previous, repeat, shuffle and seeking.
 extension PlaybackController {
     func audioInterruptionBegan() {
+        debugLog.health(.interruptionBegan)
         guard isPlaying || isBuffering else { return }
         pausePlayback(releaseAudioSession: true)
         wasInterrupted = true
     }
 
     func audioInterruptionEnded(shouldResume: Bool) {
+        debugLog.health(.interruptionEnded)
         let resumePending = wasInterrupted
         wasInterrupted = false
         guard resumePending, shouldResume, state == .paused else { return }
