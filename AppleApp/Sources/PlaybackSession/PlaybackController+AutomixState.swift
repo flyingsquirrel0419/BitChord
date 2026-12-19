@@ -148,7 +148,6 @@ extension PlaybackController {
                     thumbnailUrl: entry.thumbnailUrl, isPlaying: self.isPlaying, position: self.position,
                     isExplicit: entry.isExplicit
                 )
-                self.widgetPublisher.publish(entry: self.current, isPlaying: self.isPlaying, canNext: self.canPlayNext, canPrevious: self.canPlayPrevious)
             }
         }
     }

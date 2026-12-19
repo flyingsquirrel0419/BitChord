@@ -10,7 +10,7 @@ import AVFoundation
 import AppKit
 #endif
 
-// The periodic ticks: sleep, history, scrobbling, listening and widgets.
+// The periodic ticks: sleep, history, scrobbling and listening.
 extension PlaybackController {
     func tickSleep() {
         if let mixFadeUntil, Date() >= mixFadeUntil {
@@ -57,18 +57,6 @@ extension PlaybackController {
             album: current.albumName, albumId: current.albumId, artistId: current.artistId,
             art: current.thumbnailUrl, duration: duration
         )
-    }
-
-    func pollWidgetCommands() {
-        guard let defaults = UserDefaults(suiteName: "group.app.bitchord.BitChord"),
-              let cmd = defaults.string(forKey: "widget.command") else { return }
-        defaults.removeObject(forKey: "widget.command")
-        switch cmd {
-        case "toggle": togglePlayPause()
-        case "next": next()
-        case "previous": previous()
-        default: break
-        }
     }
 
     func pauseForBackground() {

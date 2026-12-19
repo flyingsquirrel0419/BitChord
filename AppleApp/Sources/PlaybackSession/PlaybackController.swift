@@ -600,7 +600,9 @@ final class PlaybackController {
     @ObservationIgnored var playbackStartTask: Task<Void, Never>?
 #endif
     let nowPlaying = NowPlayingController()
-    let widgetPublisher = WidgetStatePublisher()
+    #if os(iOS)
+    private let widgetPublisher = WidgetStatePublisher()
+    #endif
     let headTracker = HeadTracker()
     /// Session route-change observers. Held so they stay registered for the
     /// life of the controller; releasing them is what unsubscribes.
@@ -746,6 +748,9 @@ final class PlaybackController {
         // session was up never gets pulled, so the track played in silence.
         QualityUpgrade.forgetLastSession()
         restoreSession()
+        #if os(iOS)
+        widgetPublisher.observe(self)
+        #endif
     }
 
     @ObservationIgnored private let modelReload = AutomixReload()
@@ -845,7 +850,6 @@ final class PlaybackController {
                     self.previousRebuilds = health.outputRebuilds
                     self.debugLog.record("audio output rebuilds=\(health.outputRebuilds)")
                 }
-                self.pollWidgetCommands()
                 self.pollStreamRecovery()
                 guard self.state == .playing else { return }
                 // Load/handoff snapshots precede the first rendered chunk. Refresh
