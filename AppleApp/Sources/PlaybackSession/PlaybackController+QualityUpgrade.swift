@@ -246,7 +246,7 @@ extension PlaybackController {
             }
             guard let better else {
                 let explanation = lookupReport.explanation ?? "No verified upgrade was found. Playback continues from the original source."
-                log.record("quality upgrade: \(explanation)", about: mediaId)
+                log.record(PlaybackDebugLog.upgradeEvent(explanation), about: mediaId)
                 await MainActor.run { [weak self] in
                     guard let self, self.playGeneration == generation, self.current?.id == mediaId else { return }
                     self.sourceDecisionNotes[mediaId] = explanation

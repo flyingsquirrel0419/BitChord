@@ -56,9 +56,16 @@ let general = try read(.general)
 precondition(general.contains("playbackError") && !general.contains("legacy") && !general.contains("snapshot"))
 log.setDeveloperEnabled(true)
 log.record("detail", about: "song")
+let reason = "A preferred source failed while searching or opening its stream. Check the source's connection and authorization."
+log.record(PlaybackDebugLog.upgradeEvent(reason))
+log.record(PlaybackDebugLog.upgradeEvent(reason + " Authorization: sensitive123"))
+log.record("code=private456")
+
 log.record("accessToken=private123")
 let dev = try read(.developer)
 for item in ["summary","snapshot","legacy","song","playbackError"] { precondition(dev.contains(item)) }
+precondition(dev.contains("source_error stage=search_or_open"))
+precondition(!dev.contains("sensitive123") && !dev.contains("private456"))
 precondition(!dev.contains("private123") && !dev.contains("secret123"))
 try log.clear(.developer)
 let cleared = try read(.developer)
