@@ -60,9 +60,9 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
     private func announce(_ code: String) {
         switch code {
         case "queued": notice = "Song added to the queue."
-        case "queuedBatch": notice = "Songs added to the queue."
-        case "batchUpdate": notice = "Update the shared player to queue collections."
-        case "batchLimit": notice = "This collection is too large to queue at once."
+        case "queuedBatch": notice = String(localized: "Songs added to the queue.", bundle: .main)
+        case "batchUpdate": notice = String(localized: "Update the shared player to queue collections.", bundle: .main)
+        case "batchLimit": notice = String(localized: "This collection is too large to queue at once.", bundle: .main)
         case "busy": notice = "Another add-on search is running. Try again shortly."
         case "missing": notice = "No matching song on the shared player’s add-ons."
         case "declined": notice = "Sharing request declined or another request is pending."

@@ -11466,6 +11466,124 @@
         }
       }
     },
+    "Songs added to the queue.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel wurden zur Warteschlange hinzugefügt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Songs added to the queue."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se añadieron las canciones a la cola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les titres ont été ajoutés à la file d’attente."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "השירים נוספו לתור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "गाने कतार में जोड़ दिए गए।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lagu ditambahkan ke antrean."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I brani sono stati aggiunti alla coda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲をキューに追加しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "곡을 대기열에 추가했어요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utwory dodano do kolejki."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As músicas foram adicionadas à fila."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Треки добавлены в очередь."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เพิ่มเพลงลงในคิวแล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şarkılar sıraya eklendi."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã thêm bài hát vào hàng đợi."
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲已加入播放佇列。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲已加入播放队列。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲已加入播放佇列。"
+          }
+        }
+      }
+    },
     "Songs you add to your YouTube Music library — or a folder you scan on this device.": {},
     "Songs you add to your library show up here.": {},
     "Sort": {
@@ -12938,6 +13056,124 @@
     "There isn't much from this month yet. Play a few songs and it will fill in.": {},
     "There was one **artist** you never got tired of.": {},
     "There was one **genre** you came back to again and again.": {},
+    "This collection is too large to queue at once.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Sammlung ist zu groß, um sie auf einmal einzureihen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This collection is too large to queue at once."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta colección es demasiado grande para añadirla a la cola de una vez."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette collection est trop volumineuse pour être ajoutée à la file d’attente en une seule fois."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "האוסף הזה גדול מדי להוספה לתור בבת אחת."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह संग्रह एक बार में कतार में जोड़ने के लिए बहुत बड़ा है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koleksi ini terlalu besar untuk ditambahkan ke antrean sekaligus."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa raccolta è troppo grande per essere aggiunta alla coda in una sola volta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコレクションは大きすぎるため、一度にキューへ追加できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 컬렉션은 한 번에 대기열에 추가하기에는 너무 커요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta kolekcja jest zbyt duża, aby dodać ją do kolejki za jednym razem."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta coleção é grande demais para ser adicionada à fila de uma só vez."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта коллекция слишком велика, чтобы добавить её в очередь целиком."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คอลเลกชันนี้มีขนาดใหญ่เกินกว่าจะเพิ่มลงในคิวพร้อมกัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu koleksiyon tek seferde sıraya eklenemeyecek kadar büyük."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bộ sưu tập này quá lớn để thêm vào hàng đợi trong một lần."
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此合集太大，無法一次加入播放佇列。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此合集过大，无法一次加入播放队列。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此合輯太大，無法一次加入播放佇列。"
+          }
+        }
+      }
+    },
     "This connection is set below High quality, so streams are transcoded to fit that limit. Downloads are unaffected.": {
       "localizations": {
         "de": {
@@ -13390,6 +13626,124 @@
     },
     "Unpin from Library": {},
     "Up next": {},
+    "Update the shared player to queue collections.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiere den Player, der die Wiedergabe teilt, um Sammlungen einzureihen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update the shared player to queue collections."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza el reproductor compartido para añadir colecciones a la cola."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettez à jour le lecteur partagé pour ajouter des collections à la file d’attente."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש לעדכן את הנגן המשותף כדי להוסיף אוספים לתור."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "संग्रहों को कतार में जोड़ने के लिए साझा प्लेयर को अपडेट करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perbarui pemutar yang dibagikan untuk menambahkan koleksi ke antrean."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna il lettore condiviso per aggiungere raccolte alla coda."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コレクションをキューに追加するには、共有中のプレーヤーをアップデートしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앨범이나 재생목록을 대기열에 추가하려면 공유 중인 플레이어를 업데이트해 주세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaktualizuj udostępniany odtwarzacz, aby dodawać kolekcje do kolejki."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualize o player compartilhado para adicionar coleções à fila."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновите проигрыватель, который транслирует музыку, чтобы добавлять коллекции в очередь."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อัปเดตเครื่องเล่นที่กำลังแชร์เพื่อเพิ่มคอลเลกชันลงในคิว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koleksiyonları sıraya eklemek için paylaşılan oynatıcıyı güncelleyin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy cập nhật trình phát đang được chia sẻ để thêm bộ sưu tập vào hàng đợi."
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請更新正在分享的播放器，以便將合集加入播放佇列。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新共享播放器，以便将合集加入播放队列。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請更新共享播放器，以便將合輯加入播放佇列。"
+          }
+        }
+      }
+    },
     "Upgrade Quality": {},
     "Use This Profile": {},
     "Use your own server": {
