@@ -384,6 +384,8 @@ struct SearchView: View {
     /// The Library source's catalogue: the signed-in library's songs and its
     /// albums / artists / playlists shelves, loaded once the source is picked.
     /// The device's scanned songs come straight from `LocalLibrary`.
+    @State private var librarySessionEpoch: Int?
+    @State private var libraryRequestID: UUID?
     @State private var librarySongs: [YouTubeSong] = []
     @State private var libraryShelves: [FeedShelf] = []
     @State private var libraryLoading = false
@@ -960,8 +962,10 @@ struct SearchView: View {
     private var libraryMatches: LibraryMatches {
         let words = term.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return LibraryMatches() }
+        let currentLibrary = auth.signedIn && librarySessionEpoch == auth.sessionEpoch
         func cards(_ shelf: String, type: String) -> [SearchHitDTO] {
-            (libraryShelf(titled: shelf, in: libraryShelves)?.items ?? [])
+            guard currentLibrary else { return [] }
+            return (libraryShelf(titled: shelf, in: libraryShelves)?.items ?? [])
                 .filter { $0.browseId != nil && Self.libraryMatch(words, $0.title, $0.subtitle) }
                 .map {
                     SearchHitDTO(
@@ -973,7 +977,7 @@ struct SearchView: View {
                 }
         }
         return LibraryMatches(
-            songs: librarySongs.filter { Self.libraryMatch(words, $0.title, $0.artist, $0.albumName) },
+            songs: currentLibrary ? librarySongs.filter { Self.libraryMatch(words, $0.title, $0.artist, $0.albumName) } : [],
             device: local.tracks.filter { Self.libraryMatch(words, $0.title, $0.artist, $0.album) },
             artists: cards("artists", type: "ARTIST"),
             albums: cards("albums", type: "ALBUM"),
@@ -986,20 +990,31 @@ struct SearchView: View {
     /// opened there answers at once.
     private func loadLibrary() async {
         guard searchSource == .library else { return }
-        guard auth.signedIn else {
+        let epoch = auth.sessionEpoch
+        let request = UUID()
+        libraryRequestID = request
+        libraryError = nil
+        if librarySessionEpoch != epoch || !auth.signedIn {
             librarySongs = []
             libraryShelves = []
+            librarySessionEpoch = epoch
+        }
+        guard auth.signedIn else {
             libraryLoading = false
             return
         }
         libraryLoading = librarySongs.isEmpty && libraryShelves.isEmpty
-        libraryError = nil
         async let songs = InnertubeFeed.shared.librarySongs()
         async let shelves = InnertubeFeed.shared.library()
         var failure: String?
-        do { librarySongs = try await songs } catch { failure = error.localizedDescription }
-        do { libraryShelves = try await shelves } catch { failure = failure ?? error.localizedDescription }
-        guard !Task.isCancelled else { return }
+        var loadedSongs: [YouTubeSong]?
+        var loadedShelves: [FeedShelf]?
+        do { loadedSongs = try await songs } catch { failure = error.localizedDescription }
+        do { loadedShelves = try await shelves } catch { failure = failure ?? error.localizedDescription }
+        guard !Task.isCancelled, auth.signedIn, auth.sessionEpoch == epoch,
+              libraryRequestID == request, searchSource == .library else { return }
+        if let loadedSongs { librarySongs = loadedSongs }
+        if let loadedShelves { libraryShelves = loadedShelves }
         // One half arriving is enough to search; the error is for when there
         // is nothing to search at all.
         libraryError = librarySongs.isEmpty && libraryShelves.isEmpty ? failure : nil
@@ -1027,7 +1042,7 @@ struct SearchView: View {
                 buttonTitle: nil,
                 action: nil
             )
-        } else if matches.isEmpty && libraryLoading {
+        } else if matches.isEmpty && auth.signedIn && (librarySessionEpoch != auth.sessionEpoch || libraryLoading) {
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(0..<8, id: \.self) { _ in SkeletonBlock(height: 52) }
@@ -1035,7 +1050,7 @@ struct SearchView: View {
                 .padding(.horizontal, 28)
                 .padding(.vertical, 12)
             }
-        } else if matches.isEmpty, let libraryError, !local.scanned {
+        } else if matches.isEmpty, auth.signedIn, librarySessionEpoch == auth.sessionEpoch, let libraryError, !local.scanned {
             EmptyStateView(icon: Image(.bchLibrary), title: "Library unavailable", subtitle: libraryError, buttonTitle: "Retry") {
                 Task { await loadLibrary() }
             }
