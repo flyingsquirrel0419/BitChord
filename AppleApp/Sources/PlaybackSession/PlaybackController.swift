@@ -564,6 +564,8 @@ final class PlaybackController {
     /// Prefetched headers are held by source until the mixer reports handoff.
     var loadedSourceHeaders: [String: String] = [:]
     var sourceHeadersByPath: [String: [String: String]] = [:]
+    var manualSkipCandidate: (entryID: String, entrySource: String, path: String, generation: UInt64, revision: UInt64)?
+    var pendingManualSkip: UUID?
     /// Invalidates an older source-resolution or analysis task when the queue
     /// changes without changing the currently playing track.
     var queueNextRevision: UInt64 = 0

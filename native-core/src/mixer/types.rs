@@ -259,10 +259,8 @@ pub enum Command {
     QueueNext {
         request: TrackSource,
     },
-    /// Peek at the armed successor without touching it: the pending request
-    /// first, else the incoming voice of a running blend. Lets a manual Next
-    /// promote exactly the track the listener picked instead of re-resolving
-    /// it over the network.
+    /// Peek at the armed successor without touching it: a running blend's
+    /// incoming voice first, otherwise the pending request.
     PendingTrack {
         reply: Sender<Option<QueuedTrack>>,
     },
@@ -273,6 +271,7 @@ pub enum Command {
     /// falls back to a full load. Upstream's skip-to-next-item, minus the
     /// playlist (the app owns the queue and flips its own index on reply).
     SkipToPending {
+        expected_sources: Option<(String, String)>,
         skip_mix_enabled: bool,
         reply: Sender<Result<TrackInfo, String>>,
     },

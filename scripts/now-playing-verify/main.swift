@@ -374,6 +374,17 @@ struct Verify {
 }
 
 private func checkInterruptionRetry() async {
+    let bookmark = InterruptedLoadBookmark.capture(
+        entryID: "restored-track", position: 123.25, loadingGeneration: 7, playbackGeneration: 7
+    )
+    precondition(bookmark?.entryId == "restored-track" && bookmark?.position == 123.25)
+    for staleGeneration: UInt64? in [nil, 6] {
+        precondition(InterruptedLoadBookmark.capture(
+            entryID: "restored-track", position: 123.25,
+            loadingGeneration: staleGeneration, playbackGeneration: 7
+        ) == nil)
+    }
+
     let busy = NSError(domain: NSOSStatusErrorDomain, code: -1)
     var calls = 0
     var waits: [Int] = []

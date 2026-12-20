@@ -474,7 +474,7 @@ extension PlaybackController {
         #if os(iOS)
         let room = DirectListening.shared
         if room.following && intentSuppression == 0 {
-            for entry in entries.reversed() { room.enqueue(entry, next: true) }
+            room.enqueueNext(entries)
             return
         }
         #endif

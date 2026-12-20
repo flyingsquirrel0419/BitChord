@@ -11,6 +11,10 @@ regions = set(re.search(r"knownRegions: \[(.+?)\]", project)[1].split(", "))
 assert catalog["sourceLanguage"] == "en" and "developmentLanguage: en" in project
 strings = catalog["strings"]
 required = {
+    "Songs added to the queue.",
+    "Update the shared player to queue collections.",
+    "This collection is too large to queue at once.",
+
     "App Language", "Follows system unless you pick one", "System", "Settings",
     "Home", "Explore", "Library", "Search", "Search settings", "Playlists",
     "Songs", "Artists", "Albums", "Downloads", "History", "Play", "Pause",

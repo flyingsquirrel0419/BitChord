@@ -609,8 +609,8 @@ impl PlayerEngine {
         })
     }
 
-    /// What a manual Next would promote: the pending request first, else the
-    /// incoming voice of a running blend. `None` when nothing is armed (or
+    /// What a manual Next would promote: the running blend's incoming voice
+    /// first, otherwise the pending request. `None` when nothing is armed (or
     /// the engine is not running) — the caller falls back to a full load.
     /// Read-only and fast: no decoding, no network.
     pub fn pending_track(&self) -> Option<QueuedTrackRec> {
@@ -631,9 +631,14 @@ impl PlayerEngine {
     /// Skip to the armed successor now, using a short AutoMix mix when enabled
     /// and a trusted beat grid is available. Returns the target's info so the
     /// app can flip its queue index without waiting for the handoff event.
-    pub fn skip_to_pending(&self) -> Result<TrackInfoRec, EngineError> {
+    pub fn skip_to_pending(
+        &self,
+        expected_current_source: String,
+        expected_successor_source: String,
+    ) -> Result<TrackInfoRec, EngineError> {
         let (reply, result) = crossbeam_channel::bounded(1);
         self.send(Command::SkipToPending {
+            expected_sources: Some((expected_current_source, expected_successor_source)),
             skip_mix_enabled: self.skip_mix_enabled.load(Ordering::Acquire),
             reply,
         })?;

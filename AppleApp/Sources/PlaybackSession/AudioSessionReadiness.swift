@@ -58,3 +58,13 @@ enum InterruptionActivation {
         }
     }
 }
+
+enum InterruptedLoadBookmark {
+    static func capture(
+        entryID: String?, position: Double, loadingGeneration: UInt64?, playbackGeneration: UInt64
+    ) -> (entryId: String, position: Double)? {
+        guard let entryID, loadingGeneration == playbackGeneration,
+              position.isFinite, position >= 0 else { return nil }
+        return (entryID, position)
+    }
+}

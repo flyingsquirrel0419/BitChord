@@ -257,6 +257,7 @@ extension PlaybackController {
         nextPreparationTask?.cancel()
         nextPreparationTask = nil
         nextPreparationSignature = nil
+        manualSkipCandidate = nil
         guard !sleepAfterTrack else { return }
         if dolbyRenderer != nil {
             nowPlaying.updateCommands(canNext: nextEntry != nil, canPrevious: current != nil, canSeek: duration > 0)
@@ -384,6 +385,7 @@ extension PlaybackController {
                     guard let self, self.playGeneration == generation, self.queueNextRevision == revision else { return }
                     self.noteResolved(next, outcome: outcome, prefs: prefs)
                     self.sourceHeadersByPath = [outcome.source.source: outcome.source.headers]
+                    self.manualSkipCandidate = (nextId, next.source, outcome.source.source, generation, revision)
                     DownloadStore.shared.retainPlayback(paths: Set([outcome.source.source, self.loadedSourcePath ?? ""]))
                     // The better copy has to be in hand before the blend arms.
                     // Waiting until this track becomes current means the upgrade
