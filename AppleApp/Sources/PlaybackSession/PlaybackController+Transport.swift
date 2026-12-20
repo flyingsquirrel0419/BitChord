@@ -14,6 +14,15 @@ import AppKit
 extension PlaybackController {
     func audioInterruptionBegan() {
         guard isPlaying || isBuffering else { return }
+        // Interruptions cancel an in-flight load. Carry its requested seek
+        // point forward; the initial attempt already consumed the bookmark.
+        if state == .buffering,
+           let bookmark = InterruptedLoadBookmark.capture(
+               entryID: current?.id, position: position,
+               loadingGeneration: loadingGeneration, playbackGeneration: playGeneration
+           ) {
+            restoredStart = bookmark
+        }
         pausePlayback(releaseAudioSession: true)
         wasInterrupted = true
     }
