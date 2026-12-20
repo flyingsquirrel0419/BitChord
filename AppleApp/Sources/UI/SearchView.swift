@@ -798,6 +798,9 @@ struct SearchView: View {
         }
         .onChange(of: scenePhase) { _, _ in refreshAddonCount() }
         .onChange(of: searchSource) { _, _ in
+            requestToken &+= 1
+            searchContinuationToken = nil
+            loadingMore = false
             refreshAddonCount()
             guard !term.isEmpty else { return }
             Task { await performSearch() }
@@ -1974,17 +1977,22 @@ struct SearchView: View {
     /// end. A continuation is a separate, deliberately cheap request — the
     /// first page stays instant and the later pages ride in only when asked.
     private func loadMore() {
-        guard let token = searchContinuationToken, !loadingMore, !searching else { return }
+        guard searchSource == .youtube, let token = searchContinuationToken, !loadingMore, !searching else { return }
         loadingMore = true
+        let generation = requestToken
         let term = searchedTerm
         let wanted = scope
         Task { @MainActor in
-            defer { loadingMore = false }
+            defer {
+                if requestToken == generation { loadingMore = false }
+            }
             do {
                 let page = try await InnertubeSearch.shared.searchContinuation(token, scope: wanted.rawValue)
                 // The reader may have moved on to a new term or filter while the
                 // page was in flight; a stale page must not append to it.
-                guard searchedTerm == term, scope == wanted, !Task.isCancelled else { return }
+                guard requestToken == generation, searchSource == .youtube,
+                      searchedTerm == term, scope == wanted, searchContinuationToken == token,
+                      !Task.isCancelled else { return }
                 let existing = Set(hits.map(\.id))
                 let newRows = page.hits.filter { !existing.contains($0.id) }
                 hits.append(contentsOf: newRows)
