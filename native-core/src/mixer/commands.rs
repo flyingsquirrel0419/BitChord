@@ -169,26 +169,44 @@ pub(super) fn handle_command(state: &mut MixerState, cmd: Command, ring: &mut Pr
         }
         Command::PendingTrack { reply } => {
             let queued = state
-                .pending_next
+                .incoming
                 .as_ref()
-                .map(|request| QueuedTrack {
-                    title: request.title.clone(),
-                    artist: request.artist.clone(),
-                    source: request.source.clone(),
+                .map(|voice| QueuedTrack {
+                    title: voice.info.title.clone(),
+                    artist: voice.info.artist.clone(),
+                    source: voice.info.source.clone(),
                 })
                 .or_else(|| {
-                    state.incoming.as_ref().map(|voice| QueuedTrack {
-                        title: voice.info.title.clone(),
-                        artist: voice.info.artist.clone(),
-                        source: voice.info.source.clone(),
+                    state.pending_next.as_ref().map(|request| QueuedTrack {
+                        title: request.title.clone(),
+                        artist: request.artist.clone(),
+                        source: request.source.clone(),
                     })
                 });
             let _ = reply.send(queued);
         }
         Command::SkipToPending {
+            expected_sources,
             skip_mix_enabled,
             reply,
         } => {
+            if let Some((current, successor)) = expected_sources {
+                let outgoing = state.current.as_ref().map(|voice| voice.info.source.as_str());
+                let incoming = state
+                    .incoming
+                    .as_ref()
+                    .map(|voice| voice.info.source.as_str())
+                    .or_else(|| state.pending_next.as_ref().map(|request| request.source.as_str()));
+                // Check the same voice we would actually promote, before
+                // modifying either the in-flight blend or the pending slot.
+                if !state.playing
+                    || outgoing != Some(current.as_str())
+                    || incoming != Some(successor.as_str())
+                {
+                    let _ = reply.send(Err("skip target no longer matches the armed sources".into()));
+                    return;
+                }
+            }
             // The upgrade candidate is not the next song and has not passed correlation yet.
             state.reject_pending_swap();
             // A blend already sounding completes now: the listener asked for

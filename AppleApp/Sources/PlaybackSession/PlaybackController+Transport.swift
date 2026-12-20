@@ -295,53 +295,59 @@ extension PlaybackController {
         loadCurrent(target, refreshAutoplay: false)
     }
 
-    /// Promotes the engine's armed successor when it is the requested queue
-    /// entry, and adopts it like a completed load. Returns false when nothing
-    /// suitable is armed — the caller loads normally.
-    ///
-    /// The peek comes first because promoting has the side effect of moving
-    /// the engine: only the picked track may be promoted, never whatever
-    /// happens to be armed (repeat-one arms the current track itself).
+    /// Request the fast skip on the playback submission lane, never from
+    /// the UI thread. The mixer validates the exact outgoing and successor
+    /// paths in the same command that promotes the successor.
     func trySkipToArmed(_ target: Int) -> Bool {
-        // A paused/inactive output must take the load path, which awaits
-        // activation. Instant promotion is reserved for an audible session.
-        guard queue.indices.contains(target) else { return false }
-        guard isPlaying else { return false }
+        guard queue.indices.contains(target), isPlaying, pendingManualSkip == nil,
+              let outgoingPath = loadedSourcePath,
+              let candidate = manualSkipCandidate,
+              candidate.generation == playGeneration, candidate.revision == queueNextRevision
+        else { return false }
         #if os(iOS)
         guard AudioSessionManager.isActive else { return false }
         #endif
         let entry = queue[target]
-        guard let queued = engine.pendingTrack(),
-              queued.title == entry.title, queued.artist == entry.artist
-        else { return false }
+        guard candidate.entryID == entry.id, candidate.entrySource == entry.source else { return false }
+        let token = UUID()
+        pendingManualSkip = token
+        let resume = resumeGeneration
+        let outgoingID = current?.id
+        let gate = loadSubmissionGate
+        let engine = self.engine
         syncSkipMixEnabled()
-        guard let info = try? engine.skipToPending() else {
-            // Armed a moment ago but already consumed (a natural handoff may
-            // have landed it meanwhile): if the queue is already there, the
-            // work is done; otherwise load it properly.
-            return current?.id == entry.id && engineLoadedId == entry.id
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let info = try? gate.performIfCurrent(
+                generation: candidate.generation, revision: candidate.revision
+            ) {
+                try engine.skipToPending(
+                    expectedCurrentSource: outgoingPath, expectedSuccessorSource: candidate.path
+                )
+            }
+            await MainActor.run { [weak self] in
+                guard let self, self.pendingManualSkip == token else { return }
+                self.pendingManualSkip = nil
+                guard self.playGeneration == candidate.generation, self.resumeGeneration == resume,
+                      self.isPlaying, self.queue.indices.contains(target),
+                      self.queue[target].id == entry.id, self.queue[target].source == entry.source else { return }
+                // A natural handoff (or this command's handoff callback) may
+                // have already adopted the target while the native call ran.
+                if self.playingIndex == target, self.engineLoadedId == entry.id,
+                   self.loadedSourcePath == candidate.path { return }
+                guard self.current?.id == outgoingID else { return }
+                guard let info, info.source == candidate.path else {
+                    self.loadCurrent(target, refreshAutoplay: false)
+                    return
+                }
+                self.playGeneration &+= 1
+                self.resumeGeneration &+= 1
+                gate.invalidate(to: self.playGeneration)
+                let headers = self.sourceHeadersByPath.removeValue(forKey: info.source) ?? [:]
+                PlaybackTrackerBridge.shared.onTrackChanged(positionSeconds: Int64(self.position))
+                self.loadDidSucceed(entry: entry, index: target, info: info, startAt: 0, headers: headers)
+                VideoPlayback.shared.transportClockChanged()
+            }
         }
-        // The engine moved under a concurrent edit; converge on the target
-        // with a full load rather than playing the wrong track.
-        guard info.title == entry.title, info.artist == entry.artist else {
-            loadCurrent(target, refreshAutoplay: false)
-            return true
-        }
-        // Promoting an armed successor is a new selection too. Invalidate
-        // outgoing loads/upgrades just as the full load path does.
-        playGeneration &+= 1
-        resumeGeneration &+= 1
-        loadSubmissionGate.invalidate(to: playGeneration)
-        // Ensure the promoted output is unmuted; this is idempotent for an
-        // already playing session.
-        do { try engine.play() } catch {
-            loadCurrent(target, refreshAutoplay: false)
-            return true
-        }
-        let headers = sourceHeadersByPath.removeValue(forKey: info.source) ?? [:]
-        PlaybackTrackerBridge.shared.onTrackChanged(positionSeconds: Int64(position))
-        loadDidSucceed(entry: entry, index: target, info: info, startAt: 0, headers: headers)
-        VideoPlayback.shared.transportClockChanged()
         return true
     }
 
