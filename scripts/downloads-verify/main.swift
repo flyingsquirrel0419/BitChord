@@ -26,7 +26,11 @@ struct TestPage { var songs: [TestSong]; var continuation: String?; var thumbnai
 @MainActor final class InnertubeDetail {
     static let shared = InnertubeDetail()
     var pages: [TestPage] = []; var fails = false
-    func browse(browseId: String, force: Bool = false) async throws -> TestPage { try take() }
+    var beforeBrowse: (@MainActor () -> Void)?
+    func browse(browseId: String, force: Bool = false) async throws -> TestPage {
+        beforeBrowse?()
+        return try take()
+    }
     func more(token: String) async throws -> TestPage { try take() }
     private func take() throws -> TestPage {
         if fails || pages.isEmpty { throw CocoaError(.fileReadUnknown) }
@@ -196,6 +200,18 @@ final class FixtureBackend: DownloadBackend, @unchecked Sendable {
         _ = await recovered.downloadCollection(browseId: "playlist")
         let membership = try JSONDecoder().decode(FixtureIndex.self, from: Data(contentsOf: index)).owners.values.first { $0.browseId == "playlist" }!
         assert(membership.requests.count == 1, "successful refresh commits ordered membership")
+        InnertubeDetail.shared.pages = [TestPage(songs: [TestSong(entry: entry)], continuation: nil)]
+        InnertubeDetail.shared.beforeBrowse = { recovered.removeOwner(membership.id) }
+        await recovered.syncIfOwned(browseId: "playlist")
+        assert(!recovered.hasCollection("playlist"), "an in-flight refresh cannot recreate a removed playlist")
+        InnertubeDetail.shared.beforeBrowse = nil
+        InnertubeDetail.shared.pages = [TestPage(songs: [TestSong(entry: entry)], continuation: nil)]
+        _ = await recovered.downloadCollection(browseId: "playlist")
+        InnertubeDetail.shared.pages = [TestPage(songs: [TestSong(entry: other)], continuation: nil)]
+        InnertubeDetail.shared.beforeBrowse = { recovered.clearDownloads() }
+        await recovered.syncIfOwned(browseId: "playlist")
+        assert(!recovered.hasCollection("playlist") && recovered.jobs.isEmpty, "clear downloads blocks later requeue")
+        InnertubeDetail.shared.beforeBrowse = nil
         try Data("corrupt index".utf8).write(to: index)
         let corrupt = DownloadStore(directory: root, startWorker: false); corrupt.clearDownloads()
         assert(try! String(contentsOf: index, encoding: .utf8) == "corrupt index", "corrupt index neither overwrites nor authorizes deletion")

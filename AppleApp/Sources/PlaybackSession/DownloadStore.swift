@@ -87,7 +87,7 @@ final class DownloadStore {
     private var transferring: Set<String> = []
     private var leasePaths: Set<String> = []
     private var timer: Timer?
-    private var syncs: Set<String> = []
+    private var syncs: [String: UUID] = [:]
     private var writable = true
     private let backend: any DownloadBackend
     private let workersEnabled: Bool
@@ -438,18 +438,26 @@ final class DownloadStore {
         await waitUntilReady()
         guard generation == PageSession.generation(), !Task.isCancelled else { return .ignoredLocalTrack }
         let ownerId = collectionId(browseId), scope = accountId
-        guard writable, syncs.insert(ownerId).inserted else { return .alreadyExists }
-        defer { syncs.remove(ownerId) }
+        guard writable, syncs[ownerId] == nil else { return .alreadyExists }
+        let sync = UUID()
+        syncs[ownerId] = sync
+        defer {
+            if syncs[ownerId] == sync { syncs[ownerId] = nil }
+        }
+        func isCurrent() -> Bool {
+            syncs[ownerId] == sync && accountId == scope &&
+                generation == PageSession.generation() && !Task.isCancelled
+        }
         do {
             var page = try await InnertubeDetail.shared.browse(browseId: browseId, force: true)
             var seen: Set<String> = []
             while let token = page.continuation, !token.isEmpty {
-                guard generation == PageSession.generation(), !Task.isCancelled else { return .ignoredLocalTrack }
+                guard isCurrent() else { return .ignoredLocalTrack }
                 guard seen.insert(token).inserted else { throw CocoaError(.fileReadCorruptFile) }
                 let extra = try await InnertubeDetail.shared.more(token: token)
                 page.songs += extra.songs; page.continuation = extra.continuation
             }
-            guard accountId == scope, generation == PageSession.generation() else { return .ignoredLocalTrack }
+            guard isCurrent() else { return .ignoredLocalTrack }
             let quality = PlatformSettings.shared.getString(key: "download_quality", default: "LOSSLESS")
             var requests: [String] = []
             for song in page.songs {
@@ -461,7 +469,7 @@ final class DownloadStore {
             return .started
         } catch { PlaybackDebugLog.shared.record("collection refresh failed; previous membership retained: \(error)"); return .ignoredLocalTrack }
     }
-    func removeOwner(_ id: String) { if afterRestore({ self.removeOwner(id) }) { return }; index.owners.removeValue(forKey: id); persist(); prune(); refresh() }
+    func removeOwner(_ id: String) { if afterRestore({ self.removeOwner(id) }) { return }; syncs[id] = nil; index.owners.removeValue(forKey: id); persist(); prune(); refresh() }
     func retryOwner(_ owner: Owner) { for id in owner.requests { _ = retry(id) } }
     @discardableResult func retry(_ id: String) -> RequestResult {
         guard let i = jobs.firstIndex(where: { $0.id == id && $0.status == .failed }) else { return .alreadyExists }
@@ -478,7 +486,13 @@ final class DownloadStore {
         jobs[i].resolved = nil
         persist(); if restartWorker { pump() }
     }
-    func cancelAll() { if afterRestore({ self.cancelAll() }) { return }; for id in jobs.filter({ $0.status == .queued || $0.status == .running }).map(\.id) { cancel(id) } }
+    func cancelAll() {
+        if afterRestore({ self.cancelAll() }) { return }
+        syncs.removeAll()
+        for id in jobs.filter({ $0.status == .queued || $0.status == .running }).map(\.id) {
+            cancel(id, restartWorker: false)
+        }
+    }
     func clearFinishedJobs() { if afterRestore({ self.clearFinishedJobs() }) { return }; jobs.removeAll { $0.status == .done || $0.status == .failed }; persist() }
     func delete(_ path: String) {
         if afterRestore({ self.delete(path) }) { return }
