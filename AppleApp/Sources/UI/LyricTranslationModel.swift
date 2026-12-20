@@ -151,14 +151,9 @@ struct LyricModelSession: View {
         }
         .translationTask(configuration) { session in
             do {
-                if batch != nil {
-                    try await AnalysisTurns.translation {
-                        try await session.prepareTranslation()
-                    }
-                } else {
-                    // Installation may wait for user consent.
-                    try await session.prepareTranslation()
-                }
+                // Pack preparation can wait for user consent or a download.
+                // Only inference should hold the turn shared with AutoMix.
+                try await session.prepareTranslation()
                 try Task.checkCancellation()
                 if let batch {
                     let result = try await Self.translate(batch, using: session, resume: resume, progress: progress)
