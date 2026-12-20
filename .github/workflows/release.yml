@@ -49,8 +49,11 @@ jobs:
           fi
           grep -Fq "MARKETING_VERSION: \"$VERSION\"" AppleApp/project.yml
           test -f "release-notes/$VERSION.md"
-          if [[ "$MODE" != build ]] && gh release view "$tag" >/dev/null 2>&1; then
-            echo 'Release already exists'; exit 1
+          if [[ "$MODE" != build ]]; then
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo 'Release already exists'; exit 1
+            fi
+            bash scripts/verify-ios-release-tag.sh check "$tag" "$GITHUB_SHA"
           fi
       - name: Select Xcode
         run: |
@@ -124,6 +127,7 @@ jobs:
           if [[ "$MODE" == publish || "$MODE" == draft ]]; then
             assets+=(build/release/flarestore.json build/release/source.json)
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$title" \
+          bash scripts/verify-ios-release-tag.sh ensure "$tag" "$GITHUB_SHA"
+          gh release create "$tag" --verify-tag --title "$title" \
             --notes-file "release-notes/$VERSION.md" "${flags[@]}" \
             "${assets[@]}"
