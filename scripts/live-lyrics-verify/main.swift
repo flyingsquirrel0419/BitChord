@@ -13,6 +13,16 @@ for (time, offset, current, next) in [
     precondition(rows.current == current && rows.next == next)
     if time.isFinite { precondition(rows.current == lyrics.row(at: time, offsetMs: Int32(offset))) }
 }
+// A positive offset must delay even a lyric timed at exactly zero.
+let fromZero = LyricPreview(starts: [0, 4000], texts: ["First", "Second"])
+let beforeFirst = fromZero.liveRows(at: 1.999, offsetMs: 2000)
+precondition(beforeFirst.current == nil && beforeFirst.next == 0)
+precondition(fromZero.row(at: 1.999, offsetMs: 2000) == nil)
+let firstAtBoundary = fromZero.liveRows(at: 2, offsetMs: 2000)
+precondition(firstAtBoundary.current == 0 && firstAtBoundary.next == 1)
+precondition(fromZero.row(at: 2, offsetMs: 2000) == 0)
+precondition(fromZero.row(at: 0, offsetMs: -4000) == 1)
+precondition(fromZero.row(at: .infinity, offsetMs: 0) == nil)
 let now = Date(timeIntervalSince1970: 1000)
 let interval = LiveLyricsState.interval(at: now, position: 30, duration: 120, rate: 1.5)!
 precondition(interval.lowerBound == now - 20 && interval.upperBound == now + 60)
