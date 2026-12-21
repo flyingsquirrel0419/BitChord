@@ -11,8 +11,14 @@ import Foundation
 var session = PerformanceSession()
 session.sample(cpu: 15, seconds: 10, mb: 200)
 session.sample(cpu: 3, seconds: 30, mb: 180)
-session.recordLatency(200, cached: true)
-session.recordLatency(507, cached: false)
+session.recordLatency(200, cached: true, resolution: 120)
+session.recordLatency(507, cached: false, resolution: 305)
+precondition(session.summary.contains("305 ms (n=1)"))
+var replay = PerformanceSession()
+for sample in [(3252.0, 2956.0), (674, 322), (874, 305)] {
+    replay.recordLatency(sample.0, cached: false, resolution: sample.1)
+}
+precondition(replay.summary.contains("1194 ms (n=3)"))
 session.playback(true, at: 1)
 session.playback(true, at: 2)
 session.playback(false, at: 61)
