@@ -6,6 +6,15 @@ This project maintains its own version history, releases, and support channels i
 
 Build tools and signing setup are covered in [Build from source](docs/BUILD.md). Return to the [documentation index](docs/README.md) for user guides.
 
+## Integrate an iOS preview
+
+1. Identify the latest published preview for the requested version and check its tag, commit and build. Branch from that tag, or from this repository’s latest `main` for the first preview of a version.
+2. Compare the requested PR heads with the starting commit. Integrate missing changes in dependency order, including translations. Check conflict resolutions against previous fixes and leave separate experiments out unless requested.
+3. Follow [Prepare a build](#prepare-a-build) with English release notes. Run the [repository checks](AGENTS.md) for the affected features and verify that the app and widget share the new version and build.
+4. Dispatch Release iOS on the integration branch with `mode=prerelease`, the next unused `prerelease_number` for that version and `discord_sdk=true`. Confirm the workflow succeeded at the intended SHA.
+5. Verify that `vVERSION-rc.N` points to that SHA and the public GitHub release is marked as a prerelease. Download all four files and follow [Verify the release](#verify-the-release). Compare the app and widget revisions and builds in the IPA with the workflow commit and release metadata. Run the [Discord package check](#discord-social-sdk-builds).
+6. Confirm that the latest stable release and store feeds are unchanged. Share the workflow, release and IPA links and list pending device checks. Stable publication and feed changes require an explicit maintainer request.
+
 ## Prepare a build
 
 1. Set `MARKETING_VERSION` and increment `CURRENT_PROJECT_VERSION` in [AppleApp/project.yml](AppleApp/project.yml). Keep the app and widget on the same build number.
@@ -29,7 +38,7 @@ For a stable release, confirm that the latest release link resolves to the new t
 
 The `publish` and `draft` modes attach [source.json](https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/source.json) for AltStore-compatible readers and [flarestore.json](https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json) for FlareStore. Both URLs follow GitHub’s latest stable release. Keep previews separate.
 
-When manually promoting a build-only artifact, run the following in a checkout with the verified IPA in `build/release`. Set `VERSION` to the marketing version and `RELEASE_DATE` to the UTC publication date (YYYY-MM-DD). Attach both generated JSON files alongside the other four files.
+When manually promoting a build-only artifact to a stable release, run the following in a checkout with the verified IPA in `build/release`. Set `VERSION` to the marketing version and `RELEASE_DATE` to the UTC publication date (YYYY-MM-DD). Attach both generated JSON files alongside the other four files.
 
 ```sh
 python3 scripts/prepare-ios-release.py --version "$VERSION" --output-dir build/release \
