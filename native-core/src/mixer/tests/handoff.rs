@@ -1124,3 +1124,39 @@ fn producer_can_rest_when_below_target_but_unable_to_write() {
     }
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn gapless_drained_voice_hands_off_before_arm_timeout() {
+    let path = std::env::temp_dir().join(format!("gapless-short-{}.wav", std::process::id()));
+    test_wav(&path, 1.0, 440.0);
+    for excess in [0.012, 0.014] {
+        let mut state = armed_test_state(&path, &path, Phase::Arming);
+        state.crossfade_window_s = 0.0;
+        let t = state.transition.as_mut().unwrap();
+        t.plan = TransitionPlan::default();
+        t.fade_frames = 0;
+        t.arm_deadline = Instant::now() + Duration::from_secs(8);
+        let current = state.current.as_mut().unwrap();
+        current.known_duration = Some(1.0 + excess);
+        for _ in 0..100 {
+            current.pull(512, 44_100);
+            if current.finished && current.pending_dev_cursor >= current.pending_dev.len() {
+                break;
+            }
+        }
+        assert!(current.finished);
+        assert!(current.emitted_position_seconds() + 0.001 < 1.0 + excess);
+        // An EOF flag alone must never cut off buffered PCM.
+        current.pending_dev = vec![0.2; 128];
+        current.pending_dev_cursor = 0;
+        state.consider_start_fade();
+        assert_eq!(state.current.as_ref().unwrap().info.title, "out");
+        state.current.as_mut().unwrap().pending_dev_cursor = 128;
+        let (mut ring, _reader) = rtrb::RingBuffer::new(8192);
+        super::super::render::render_available(&mut state, &mut ring);
+        assert_eq!(state.current.as_ref().unwrap().info.title, "in");
+        assert!(state.buffered_frames.load(Ordering::Relaxed) > 0);
+        assert!(state.transition.is_none());
+    }
+    std::fs::remove_file(path).unwrap();
+}
