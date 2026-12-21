@@ -332,7 +332,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
             var enabled = false
             var timing = DirectPacketTiming()
             defer {
-                if let stats = timing.flush() { PlaybackDebugLog.shared.record("Direct audio tx \(stats)") }
+                if PlaybackDebugLog.shared.developerEnabled, let stats = timing.flush() { PlaybackDebugLog.shared.record("Direct audio tx \(stats)") }
             }
             while !Task.isCancelled {
                 guard let self, self.broadcasting, let player = self.controller else { return }
@@ -361,7 +361,8 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
                     }.value
                     guard !Task.isCancelled else { return }
                     for data in packets {
-                        if let stats = timing.observe(ProcessInfo.processInfo.systemUptime) {
+                        if PlaybackDebugLog.shared.developerEnabled,
+                           let stats = timing.observe(ProcessInfo.processInfo.systemUptime) {
                             PlaybackDebugLog.shared.record("Direct audio tx \(stats)")
                         }
                         self.call("publish('audio',value)", ["value":data.base64EncodedString()])

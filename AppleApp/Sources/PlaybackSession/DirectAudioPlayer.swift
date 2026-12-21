@@ -31,7 +31,7 @@ final class DirectAudioPlayer {
 
     func stop() {
         generation &+= 1
-        if let stats = timing.flush() { report(stats) }
+        if PlaybackDebugLog.shared.developerEnabled, let stats = timing.flush() { report(stats) }
         queue = DirectAudioBuffer()
         node.stop()
         graph.stop()
@@ -39,7 +39,7 @@ final class DirectAudioPlayer {
 
     func append(_ data: Data) throws {
         let frames = 1920
-        let stats = timing.observe(ProcessInfo.processInfo.systemUptime)
+        let stats = PlaybackDebugLog.shared.developerEnabled ? timing.observe(ProcessInfo.processInfo.systemUptime) : nil
         defer { if let stats { report(stats) } }
         guard data.count == frames * 8,
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
@@ -62,6 +62,7 @@ final class DirectAudioPlayer {
                 self.queue.rendered(expectingAudio: self.expectingAudio)
                 if self.queue.queued == 0 {
                     self.node.pause()
+                    guard PlaybackDebugLog.shared.developerEnabled else { return }
                     let now = ProcessInfo.processInfo.systemUptime
                     if self.expectingAudio && now - self.lastDrainReport >= 5 {
                         self.lastDrainReport = now
