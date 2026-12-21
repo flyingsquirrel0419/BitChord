@@ -210,7 +210,8 @@ pub fn run_mixer(
         swap_probe: SwapProbe::default(),
     };
 
-    let mut last_raise: Option<std::time::Instant> = None;
+    let baseline = state.queue_target_ms;
+    let mut recovery = QueueRecovery::default();
     loop {
         if shutdown.load(Ordering::Relaxed) {
             return;
@@ -226,20 +227,20 @@ pub fn run_mixer(
 
         if let Some(counter) = &state.underrun_counter {
             let count = counter.load(Ordering::Relaxed);
-            if count > state.observed_underruns {
-                // One drain can span many callbacks. Count all of them but
-                // give the producer time to refill before raising latency again.
-                if state.playing && last_raise.is_none_or(|t| t.elapsed() >= Duration::from_secs(1)) {
-                    state.queue_target_ms = (state.queue_target_ms + 60).min(1000);
-                    last_raise = Some(std::time::Instant::now());
-                    // Coalesce diagnostics with the recovery decision. Empty
-                    // callbacks after EOS do not describe playback starvation.
+            let drained = count > state.observed_underruns;
+            state.observed_underruns = count;
+            if !state.playing {
+                recovery = QueueRecovery::default();
+            } else if drained || state.queue_target_ms > baseline || recovery.last_drain.is_some() {
+                let new_target = recovery.update(
+                    std::time::Instant::now(), drained, baseline, state.queue_target_ms,
+                );
+                if new_target != state.queue_target_ms {
+                    state.queue_target_ms = new_target;
                     crate::diagnostics::technical_event(format!(
-                        "output underruns={} queue_target_ms={}",
-                        count, state.queue_target_ms
+                        "output underruns={} queue_target_ms={}", count, new_target
                     ));
                 }
-                state.observed_underruns = count;
             }
         }
         if state.playing {
@@ -260,4 +261,48 @@ pub fn run_mixer(
             std::thread::sleep(Duration::from_millis(20));
         }
     }
+}
+
+#[derive(Default)]
+struct QueueRecovery {
+    last_drain: Option<std::time::Instant>,
+    reduce_at: Option<std::time::Instant>,
+}
+
+impl QueueRecovery {
+    // A continuous drain is one incident. Wait for sustained clean playback
+    // before stepping back down, without flushing any buffered audio.
+    fn update(&mut self, now: std::time::Instant, drained: bool, base: u64, target: u64) -> u64 {
+        if drained {
+            let new_incident = self.last_drain.is_none_or(|last| now.duration_since(last) >= Duration::from_secs(1));
+            self.last_drain = Some(now);
+            self.reduce_at = Some(now + Duration::from_secs(30));
+            return if new_incident { (target + 60).min(1000) } else { target };
+        }
+        let deadline = self.reduce_at.get_or_insert(now + Duration::from_secs(30));
+        if now < *deadline {
+            return target;
+        }
+        self.last_drain = None;
+        self.reduce_at = Some(now + Duration::from_secs(10));
+        target.saturating_sub(60).max(base)
+    }
+}
+
+#[test]
+fn sustained_underruns_count_once_and_clean_playback_restores_target() {
+    let mut policy = QueueRecovery::default();
+    let start = std::time::Instant::now();
+    let mut target = 370;
+    for i in 0..345 {
+        target = policy.update(start + Duration::from_millis(i * 23), true, 370, target);
+    }
+    assert_eq!(target, 430);
+    assert_eq!(policy.update(start + Duration::from_secs(37), false, 370, target), 430);
+    assert_eq!(policy.update(start + Duration::from_secs(38), false, 370, target), 370);
+    target = 1000;
+    for second in 48..=168 {
+        target = policy.update(start + Duration::from_secs(second), false, 370, target);
+    }
+    assert_eq!(target, 370);
 }
