@@ -880,7 +880,7 @@ final class PlaybackController {
                             sample.client as NSString
                         )
                         PlaybackDebugLog.shared.record(summary, about: sample.entryID)
-                        LoadingMonitor.shared.playbackLatency((audibleAt - sample.startedAt) * 1000)
+                        LoadingMonitor.shared.playbackLatency((audibleAt - sample.startedAt) * 1000, cached: sample.cacheState == "cached")
                     }
                 }
                 // The periodic output-health NSLog that used to sit here is

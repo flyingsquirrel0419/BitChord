@@ -10,6 +10,30 @@ struct PerformanceSession {
     var warnings = 0, stalls = 0, underruns: UInt64 = 0
     var latency = 0.0, starts = 0, matches = 0, checks = 0
 
+    var cachedLatency = 0.0, cachedStarts = 0
+    var lastThermal: Int?
+    private var played = 0.0
+    private var playingSince: Double?
+
+    mutating func playback(_ playing: Bool, at time: Double) {
+        if playing {
+            if playingSince == nil { playingSince = time }
+        } else if let since = playingSince {
+            played += max(0, time - since)
+            playingSince = nil
+        }
+    }
+
+    func playingSeconds(at time: Double) -> Int {
+        Int(played + (playingSince.map { max(0, time - $0) } ?? 0))
+    }
+
+    mutating func recordLatency(_ ms: Double, cached: Bool) {
+        latency += ms
+        starts += 1
+        if cached { cachedLatency += ms; cachedStarts += 1 }
+    }
+
     mutating func sample(cpu: Double, seconds: Double, mb: Int) {
         guard seconds > 0 else { return }
         elapsed += seconds
@@ -21,12 +45,17 @@ struct PerformanceSession {
 
     var summary: String {
         let duration = Int(ProcessInfo.processInfo.systemUptime - start)
+        let playback = playingSeconds(at: ProcessInfo.processInfo.systemUptime)
+        func breakdown(_ total: Double, _ count: Int) -> String {
+            count > 0 ? "\(Int(total / Double(count))) ms (n=\(count))" : "—"
+        }
         let average = elapsed > 0 ? String(format: "%.1f%%", 100 * cpuSeconds / elapsed) : "—"
         let latencyText = starts > 0 ? "\(Int(latency / Double(starts))) ms" : "—"
         let sync = checks > 0 ? "\(100 * matches / checks)% (\(matches)/\(checks))" : "—"
         return """
         PERFORMANCE SUMMARY
         Session duration       \(duration / 60)m \(duration % 60)s
+        Playback duration      \(playback / 60)m \(playback % 60)s
         CPU average            \(average)
         CPU peak               \(String(format: "%.1f%%", peak))
         Memory current         \(memory) MB
@@ -36,6 +65,8 @@ struct PerformanceSession {
         Audio underruns        \(underruns)
         Main thread stalls     \(stalls)
         Playback latency avg   \(latencyText)
+        Cached latency avg     \(breakdown(cachedLatency, cachedStarts))
+        Cold latency avg       \(breakdown(latency - cachedLatency, starts - cachedStarts))
         Background lyric sync  \(sync)
         """
     }
@@ -112,6 +143,8 @@ final class LoadingMonitor {
 
     private func thermalChanged() {
         let state = ProcessInfo.processInfo.thermalState
+        guard metrics.lastThermal != state.rawValue else { return }
+        metrics.lastThermal = state.rawValue
         metrics.thermal = max(metrics.thermal, state.rawValue)
         log.record("thermal state=\(state.rawValue)")
     }
@@ -122,14 +155,20 @@ final class LoadingMonitor {
         reschedule()
     }
 
-    func playbackChanged() { if !active { reschedule() } }
+    func playbackChanged() {
+        guard log.developerEnabled else { return }
+        metrics.playback(player?.isPlaying == true, at: now)
+        if !active { reschedule() }
+    }
 
     private func reschedule() {
         timer?.invalidate()
         timer = nil
         probe?.cancel()
         probe = nil
-        guard log.developerEnabled, active || player?.isPlaying == true else { return }
+        guard log.developerEnabled else { return }
+        metrics.playback(player?.isPlaying == true, at: now)
+        guard active || player?.isPlaying == true else { return }
         if active {
             probe = Task.detached(priority: .utility) {
                 while !Task.isCancelled {
@@ -155,7 +194,9 @@ final class LoadingMonitor {
     }
 
     private func sample() {
-        guard log.developerEnabled, active || player?.isPlaying == true else { return }
+        guard log.developerEnabled else { return }
+        metrics.playback(player?.isPlaying == true, at: now)
+        guard active || player?.isPlaying == true else { return }
         let time = now, used = cpu, delta = time - previousTime
         var info = mach_task_basic_info()
         var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
@@ -193,9 +234,9 @@ final class LoadingMonitor {
         if log.developerEnabled { metrics.underruns += count }
     }
 
-    func playbackLatency(_ ms: Double) {
-        metrics.latency += ms
-        metrics.starts += 1
+    func playbackLatency(_ ms: Double, cached: Bool) {
+        guard log.developerEnabled else { return }
+        metrics.recordLatency(ms, cached: cached)
     }
 
     func readback(_ matched: Bool) {
