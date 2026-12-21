@@ -86,9 +86,9 @@ enum LyricsAudioAligner {
                 lines: lines,
                 durationSeconds: durationSeconds,
                 decode: decode,
-                // Long-form recognition accepts continuous audio. Batch four
+                // Long-form recognition accepts continuous audio. Batch eight
                 // legacy windows per decoder open, keeping memory bounded.
-                chunkSeconds: chunkSeconds * 4,
+                chunkSeconds: LyricAudioPasses.continuousSeconds,
                 onUpdate: track
             )
             if handled { return coverage(of: latest, needing: needing) }
@@ -598,7 +598,7 @@ private enum TranscriberAlignment {
         }
 
         // Feed the whole track as one continuous stream, a few seconds at a
-        // time. Each 32-second slice is about 2 MB at 16 kHz mono Float32.
+        // time. Each 64-second slice is about 4 MB at 16 kHz mono Float32.
         var position = 0.0
         var misses = 0
         while position < durationSeconds - 0.05 {

@@ -17,6 +17,8 @@ final class LyricAudioPasses {
     private var slices: [Window: Region] = [:]
     private(set) var retainedBytes = 0
     private(set) var reused = 0
+    // Four MiB of mono Float32 per full read. Keep the same cache budget.
+    static let continuousSeconds = 64.0
     private static let budget = 16 * 1024 * 1024
 
     init(decode: @escaping Decode) { self.decode = decode }
