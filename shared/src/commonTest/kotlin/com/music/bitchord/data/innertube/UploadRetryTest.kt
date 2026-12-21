@@ -7,12 +7,14 @@ import com.metrolist.innertubex.models.YouTubeLocale
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertFailsWith
+import kotlin.test.assertSame
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class UploadRetryTest {
     @Test
-    fun retryOnlyAnUntriedSignedInPageForTheReportedFailure() {
+    fun retryOnlyTheReportedSignedInUploadFailure() {
         fun retry(
             client: String = "WEB_REMIX",
             signedIn: Boolean = true, decline: String? = "playability:LOGIN_REQUIRED",
@@ -30,9 +32,50 @@ class UploadRetryTest {
         assertTrue(retry(reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM))
         assertFalse(retry(signedIn = false))
         assertFalse(retry(decline = null))
-        assertFalse(retry(authenticated = true))
+        assertTrue(retry(authenticated = true))
         assertFalse(retry(outcome = "playability:LOGIN_REQUIRED"))
         assertFalse(retry(reason = StreamResolveException.Reason.NETWORK))
+    }
+
+    private fun unavailable(authenticated: Boolean) = StreamResolveException(
+        StreamResolveException.Reason.UNAVAILABLE, "test",
+        diagnostics = StreamDiagnostics(
+            listOf(StreamAttemptDiagnostic("WEB_REMIX", null, "", "playability:ERROR")),
+            authenticated,
+        ),
+    )
+
+    @Test
+    fun authenticatedCanadianUploadGoesStraightToLanguageFallback() {
+        val failure = unavailable(true)
+        assertTrue(shouldRetryUpload(true, "playability:LOGIN_REQUIRED", failure))
+        val locale = retryUpload(failure, watchPage = { error("duplicate watch page") }) { cause, attempt ->
+            assertSame(failure, cause)
+            assertEquals(1, attempt)
+            uploadLanguageFallback(YouTubeLocale("CA", "en-CA"))
+        }
+        assertEquals(YouTubeLocale("CA", "en-US"), locale)
+    }
+
+    @Test
+    fun untriedWatchPageRunsBeforeLanguageFallback() {
+        val first = unavailable(false)
+        val second = unavailable(true)
+        assertEquals("ok", retryUpload(first, { "ok" }) { _, _ -> error("unexpected retry") })
+        val attempt = retryUpload(first, { throw second }) { cause, count ->
+            assertSame(second, cause)
+            count
+        }
+        assertEquals(2, attempt)
+    }
+
+    @Test
+    fun otherFailuresDoNotRetryWithAnotherLanguage() {
+        val network = StreamResolveException(StreamResolveException.Reason.NETWORK, "offline")
+        val thrown = assertFailsWith<StreamResolveException> {
+            retryUpload<Unit>(unavailable(false), { throw network }) { _, _ -> error("unexpected retry") }
+        }
+        assertSame(network, thrown)
     }
 
     @Test

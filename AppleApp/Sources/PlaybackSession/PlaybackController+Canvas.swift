@@ -27,6 +27,8 @@ extension PlaybackController {
         if canvasIdentity != identity {
             canvasURL = nil
             canvasFallbackURL = nil
+            canvasSquareURL = nil
+            canvasBackdropURL = nil
             canvasSource = nil
             canvasIdentity = identity
             nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil)
@@ -41,6 +43,8 @@ extension PlaybackController {
             PlaybackDebugLog.shared.record("Now Playing animated lookup skipped id=\(entry.id) allowed=\(NetworkQuality.shared.canvasAllowed) local=\(entry.isLocal && entry.id == entry.source)")
             canvasURL = nil
             canvasFallbackURL = nil
+            canvasSquareURL = nil
+            canvasBackdropURL = nil
             canvasSource = nil
             nowPlaying.updateAnimatedArtwork(for: entry.id, url: nil)
             return
@@ -49,6 +53,7 @@ extension PlaybackController {
             Task { @MainActor in
                 guard let self, self.canvasLookupGeneration == generation,
                       let active = self.current,
+                      active.id == entry.id,
                       active.title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == titleKey,
                       active.artist.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == artistKey else { return }
                 guard let json, let data = json.data(using: .utf8),
@@ -61,6 +66,8 @@ extension PlaybackController {
                 PlaybackDebugLog.shared.record("Now Playing animated lookup matched id=\(entry.id) source=\(payload.source) host=\(url.host ?? "local") format=\(url.pathExtension.lowercased())")
                 self.canvasURL = url
                 self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
+                self.canvasSquareURL = payload.squareUrl.flatMap(URL.init(string:)) ?? url
+                self.canvasBackdropURL = payload.backdropUrl.flatMap(URL.init(string:)) ?? url
                 self.canvasSource = payload.source
                 self.prepareSystemArtwork(for: active.id, source: url,
                                           fallback: self.canvasFallbackURL, generation: generation)
@@ -92,6 +99,8 @@ extension PlaybackController {
                         PlaybackDebugLog.shared.record("Now Playing animated lookup matched id=\(latest.id) source=\(payload.source) host=\(url.host ?? "local") format=\(url.pathExtension.lowercased()) album=true")
                         self.canvasURL = url
                         self.canvasFallbackURL = payload.fallbackUrl.flatMap(URL.init(string:))
+                        self.canvasSquareURL = payload.squareUrl.flatMap(URL.init(string:)) ?? url
+                        self.canvasBackdropURL = payload.backdropUrl.flatMap(URL.init(string:)) ?? url
                         self.canvasSource = payload.source
                         self.prepareSystemArtwork(for: latest.id, source: url,
                                                   fallback: self.canvasFallbackURL, generation: retryGeneration)
@@ -107,6 +116,8 @@ extension PlaybackController {
         let url: String
         let source: String
         let fallbackUrl: String?
+        let squareUrl: String?
+        let backdropUrl: String?
     }
 
     private func prepareSystemArtwork(for entryID: String, source: URL, fallback: URL?, generation: UInt64) {

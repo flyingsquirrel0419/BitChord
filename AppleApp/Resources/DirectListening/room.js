@@ -33,9 +33,13 @@ function fail(reason) {
 }
 // Serialize encryption and decryption so commands cannot overtake one another.
 // Drop late audio instead of letting it delay controls indefinitely.
+let audioDrops = 0;
 function send(c, type, value) {
     if (!c?.open || !c.session || (host && !c.verified)) return;
-    if (type === "audio" && (c.queued > 4 || c.dataChannel?.bufferedAmount > 24000)) return;
+    if (type === "audio" && (c.queued > 4 || c.dataChannel?.bufferedAmount > 24000)) {
+        if (++audioDrops === 1) notify({event:"audioDrops",count:1});
+        return;
+    }
     c.queued++;
     const seq = ++c.sent;
     c.tx = c.tx.then(async () => {
@@ -237,6 +241,8 @@ async function start(room, secret, hosting, limit=99, name="", link="") {
         }
     });
     health = setInterval(() => {
+        if (audioDrops > 1) notify({event:"audioDrops",count:audioDrops - 1});
+        audioDrops = 0;
         if (host && peer?.disconnected) fail("socket-closed");
     },15000);
 }

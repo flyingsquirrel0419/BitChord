@@ -62,9 +62,27 @@ extension NowPlayingView {
                             .ignoresSafeArea(edges: .bottom)
                     }
                     if usesBlurredArtworkBackdrop(width: geo.size.width, height: geo.size.height) {
-                        FullArtworkBlurBackdrop(entry: controller.playerTrack)
+                        // The lyrics pane gets the fullscreen Canvas backdrop
+                        // when a clip is available; every other surface keeps
+                        // the static blurred cover. CanvasBackdrop falls back
+                        // to FullArtworkBlurBackdrop internally when the canvas
+                        // is missing or disabled.
+                        if pane == .lyrics && !controller.followsRoom {
+                            CanvasBackdrop(
+                                entry: controller.current,
+                                canvasURL: controller.canvasBackdropURL,
+                                fallbackURL: controller.canvasFallbackURL,
+                                isPlaying: controller.isPlaying,
+                                blurRadius: canvasBackdropBlur,
+                                enabled: canvasBackdropEnabled
+                            )
                             .ignoresSafeArea()
                             .transition(.opacity)
+                        } else {
+                            FullArtworkBlurBackdrop(entry: controller.playerTrack)
+                                .ignoresSafeArea()
+                                .transition(.opacity)
+                        }
                     }
 
                     // One decision, then one of two arrangements. The
@@ -116,11 +134,14 @@ extension NowPlayingView {
             // On iPhone the artwork swipe and close button dismiss the player.
             .overlay(alignment: .top) {
                 if NowPlayingTakeover.usesTabletControls {
+                    // Keep the VoiceOver target and top-edge gesture when the handle is hidden.
                     Capsule()
-                        .fill(.white.opacity(0.35))
+                        .fill(Color.white.opacity(hidePlayerHandle ? 0 : 0.35))
                         .frame(width: 42, height: 5)
                         .padding(.top, 10)
-                        .accessibilityLabel("Close")
+                        .accessibilityElement()
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityLabel("Close player")
                         .accessibilityAction { dismiss() }
                 }
             }
@@ -404,13 +425,8 @@ extension NowPlayingView {
     }
 
     var lyricsToolsButton: some View {
-        Menu {
-            Button("Change Lyrics Source", systemImage: "text.magnifyingglass") {
-                showLyricsSources = true
-            }
-            Button("Adjust Lyrics Timing", systemImage: "slider.horizontal.2.square") {
-                showLyricsOffset = true
-            }
+        Button {
+            showLyricsTools = true
         } label: {
             Image(systemName: "wand.and.stars")
                 .scaledFont(size: 16, weight: .semibold)
@@ -419,9 +435,44 @@ extension NowPlayingView {
                 .chromeGlass(in: Circle())
                 .contentShape(Circle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .help("Lyrics options")
+        .buttonStyle(.plain)
         .accessibilityLabel("Lyrics options")
+    }
+
+    var lyricsToolsSheet: some View {
+        NavigationStack {
+            Form {
+                #if os(iOS)
+                if #available(iOS 26.0, *), UserDefaults.standard.bool(forKey: "live_lyrics_enabled"),
+                   UserDefaults.standard.bool(forKey: LiveLyricsController.extendedKey) {
+                    let live = LiveLyricsController.shared
+                    Button(live.syncSession.requested ? "Stop Lock Screen Sync" : "Start Lock Screen Sync",
+                           systemImage: live.syncSession.requested ? "stop.circle" : "waveform.circle") {
+                        if live.syncSession.requested { live.syncSession.stop() }
+                        else { live.startSync() }
+                    }
+                }
+                #endif
+                Section {
+                    Button("Change Lyrics Source", systemImage: "text.magnifyingglass") {
+                        lyricsToolDestination = .source
+                        showLyricsTools = false
+                    }
+                    Button("Adjust Lyrics Timing", systemImage: "slider.horizontal.2.square") {
+                        lyricsToolDestination = .timing
+                        showLyricsTools = false
+                    }
+                }
+            }
+            .navigationTitle("Lyrics Options")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showLyricsTools = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 350, minHeight: 280)
+        #endif
     }
 }

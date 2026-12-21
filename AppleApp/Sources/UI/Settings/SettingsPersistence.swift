@@ -58,6 +58,7 @@ struct SettingsQualityPersist: ViewModifier {
     var controller: PlaybackController
     @Binding var wifiQuality: String
     @Binding var cellQuality: String
+    @Binding var ytmCodecPreference: String
     @Binding var downloadQuality: String
     @Binding var wifiOnlyDownloads: Bool
     @Binding var cacheLimitMB: Int
@@ -72,6 +73,7 @@ struct SettingsQualityPersist: ViewModifier {
         content
             .onChange(of: wifiQuality) { _, value in AppSettings.shared.setAudioQualityWifi(value: value) }
             .onChange(of: cellQuality) { _, value in AppSettings.shared.setAudioQualityCellular(value: value) }
+            .onChange(of: ytmCodecPreference) { _, value in AppSettings.shared.setYtmCodecPreference(value: value) }
             .onChange(of: downloadQuality) { _, value in AppSettings.shared.setDownloadQuality(value: value) }
             .onChange(of: wifiOnlyDownloads) { _, value in
                 AppSettings.shared.setWifiOnlyDownloads(value: value)
@@ -148,10 +150,8 @@ struct SettingsExtrasPersist: ViewModifier {
     @Binding var lyricsSourceOrder: String
     @Binding var stopBackground: Bool
     @Binding var syllableSync: Bool
-    @Binding var language: String
     @Binding var spotifyCookie: String
     @Binding var replayGenres: Bool
-    var appModel: AppModel
 
     func body(content: Content) -> some View {
         content
@@ -159,10 +159,6 @@ struct SettingsExtrasPersist: ViewModifier {
             .onChange(of: lyricsSourceOrder) { _, value in AppSettings.shared.setLyricsSourceOrder(value: value) }
             .onChange(of: stopBackground) { _, value in AppSettings.shared.setStopWhenBackgrounded(value: value) }
             .onChange(of: syllableSync) { _, value in AppSettings.shared.setPrioritizeSyllableSync(value: value) }
-            .onChange(of: language) { _, value in
-                PlatformSettings.shared.putString(key: "app_language", value: value)
-                appModel.appLanguage = value
-            }
             .onChange(of: spotifyCookie) { _, value in AppSettings.shared.setSpotifySpdc(value: value) }
             .onChange(of: replayGenres) { _, value in AppSettings.shared.setReplayGenres(value: value) }
     }

@@ -89,7 +89,7 @@ actor ArtistSignatureRepository {
         guard let host = url.host, (retryAfter[host] ?? .distantPast) <= Date() else { return nil }
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue("BitChord/1.0 (https://github.com/flyingsquirrel0419/BitChord)", forHTTPHeaderField: "User-Agent")
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
+        guard let (data, response) = try? await NetworkTiming.data(request),
               let http = response as? HTTPURLResponse else { return nil }
         if http.statusCode == 429 {
             retryAfter[host] = Date().addingTimeInterval(max(1, Double(http.value(forHTTPHeaderField: "Retry-After") ?? "") ?? 30))
@@ -121,7 +121,7 @@ actor ArtistSignatureRepository {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await URLSession.shared.data(for: request)
+            (data, response) = try await NetworkTiming.data(request)
         } catch {
             if !Task.isCancelled { report("network code=\((error as NSError).code)") }
             return .failed

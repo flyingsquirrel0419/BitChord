@@ -138,6 +138,7 @@ impl MixerState {
             self.head_yaw,
             self.device_rate,
             self.playback_speed,
+            self.pitch_semitones,
             self.skip_silence && self.sound_mode == SoundMode::Enhanced,
             true,
         ) {
@@ -247,6 +248,7 @@ impl MixerState {
             self.head_yaw,
             self.device_rate,
             self.playback_speed,
+            self.pitch_semitones,
             self.skip_silence && self.sound_mode == SoundMode::Enhanced,
             true,
         ) {
@@ -357,6 +359,14 @@ impl MixerState {
         let Some(_incoming) = &self.incoming else {
             return;
         };
+        // Container duration can outlast the last decoded sample. The clock
+        // cannot advance at EOF. Keep the normal handoff events and gains,
+        // but never discard a ready successor while waiting for that clock.
+        if !t.swap && current.finished && current.pending_dev_cursor >= current.pending_dev.len() {
+            self.start_fade();
+            self.finish_transition();
+            return;
+        }
         if Instant::now() > t.arm_deadline {
             // Incoming never became ready; queue moves on plainly.
             log::warn!("arm timeout; dropping transition");

@@ -103,8 +103,8 @@ extension SettingsView {
             Text("Non-music segments and audible boundaries are always used by Automix.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        rows.row("Diagnostic Reports", "debug", "log", "report", "diagnostics") {
-            PushLink("Diagnostic Reports") { DiagnosticReportsView() }
+        rows.row("Diagnostics", "debug", "log", "report", "diagnostics") {
+            PushLink("Diagnostics") { DiagnosticReportsView() }
         }
         rows.row("Skip Silence", "silence", "gaps", "trim") {
             SettingsToggleLine(

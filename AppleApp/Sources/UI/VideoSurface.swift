@@ -92,7 +92,6 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
         guard gate.enabled != on else { return }
         PlaybackDebugLog.shared.record("video: switch \(on ? "on" : "off")", about: gate.trackId)
         gate.setEnabled(on, explicit: explicit)
-        if on { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastUsedKey) }
         // Off puts the song back if the music-video upload had taken its place.
         if !on {
             hooks?.playSongVersion()
@@ -217,7 +216,6 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
         }
         guard networkAllowed, gate.canRequest, let id = gate.trackId else {
             stop()
-            warmWhileOff()
             return
         }
         if mountedId == id, resolvedId == id { return }
@@ -417,44 +415,21 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
     /// A signed video URL lives for hours; a stale one is refreshed by the
     /// player-failure retry, so a prepared choice can be kept for a while.
     private static let preparedLifetime: TimeInterval = 20 * 60
-    private static let lastUsedKey = "VideoSwitchLastUsedAt"
 
-    /// Listeners who use the picture get the playing song's video found and
-    /// lined up while the switch is off, so turning it on shows the picture
-    /// from the prepared path (~0.3 s) instead of a cold search and alignment
-    /// (~7 s). Nothing is decoded or rendered; it waits until the track is
-    /// under way so it never lands on a transition. Listeners who have not
-    /// used the switch in two weeks pay nothing.
-    private func warmWhileOff() {
-        guard !gate.canRequest, networkAllowed, gate.active,
-              let id = gate.trackId, !id.isEmpty,
-              preparedAhead?.songId != id else { return }
-        let lastUsed = UserDefaults.standard.double(forKey: Self.lastUsedKey)
-        guard lastUsed > 0, Date().timeIntervalSince1970 - lastUsed < 14 * 24 * 3600 else { return }
-        // Credits are read after the delay: at the track change they can
-        // still describe the previous song.
-        prepare((videoId: id, title: "", artist: "", seconds: 0, durationText: nil), delay: 15)
+    private var mayPrepareVideo: Bool {
+        networkAllowed && gate.mayPrefetch(cool: AnalysisPressure.current.allowsPlanning)
     }
 
     private func prepare(
         _ next: (videoId: String, title: String, artist: String, seconds: Double, durationText: String?),
         delay: Double
     ) {
-        guard next.videoId != aheadId else { return }
+        guard mayPrepareVideo, next.videoId != aheadId else { return }
         aheadId = next.videoId
         aheadTask?.cancel()
         aheadTask = Task(priority: .utility) { [weak self] in
-            var next = next
-            if delay > 0 {
-                try? await Task.sleep(for: .seconds(delay))
-                guard !Task.isCancelled else { return }
-                if next.title.isEmpty {
-                    guard let self, self.gate.trackId == next.videoId,
-                          let track = self.hooks?.track() else { return }
-                    next = (videoId: next.videoId, title: track.title, artist: track.artist,
-                            seconds: track.seconds, durationText: track.durationText)
-                }
-            }
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, self?.mayPrepareVideo == true else { return }
             let own = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: next.videoId)
             if let own {
                 let qualifies = own.isAuthoritativeMusicVideo
@@ -465,10 +440,11 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                     return
                 }
             }
+            guard !Task.isCancelled, self?.mayPrepareVideo == true else { return }
             let track = (title: next.title, artist: next.artist, seconds: next.seconds, durationText: next.durationText)
             guard let candidates = try? await Self.findVideoVersions(videoId: next.videoId, track: track) else { return }
             for candidate in candidates.prefix(3) {
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.mayPrepareVideo == true else { return }
                 guard let side = try? await InnertubeStreamResolver.shared.resolveVideo(videoId: candidate.videoId) else { continue }
                 let qualifies = candidate.source == "counterpart"
                     ? side.qualifiesAsCounterpartVideo()
@@ -476,8 +452,9 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
                         isOfficialMusicVideo: candidate.type == "MUSIC_VIDEO_TYPE_OMV"
                     )
                 guard qualifies else { continue }
+                guard !Task.isCancelled, self?.mayPrepareVideo == true else { return }
                 let map = await VideoVersionAlignment.shared.map(songId: next.videoId, videoId: candidate.videoId)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.mayPrepareVideo == true else { return }
                 PlaybackDebugLog.shared.record(
                     "video: lined up \(next.title) by \(next.artist) ahead with \(candidate.videoId): \(map?.confident == true ? "aligned" : "not aligned") map=\(map?.summary ?? "none") min-window=\(map.map { String(format: "%.3f", $0.minimumWindowSimilarity) } ?? "?")",
                     about: next.videoId
@@ -491,7 +468,7 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
     }
 
     private func rememberPrepared(songId: String, side: ResolvedVideoSide, map: VideoVersionAlignment.Map?) async {
-        guard !Task.isCancelled, networkAllowed, aheadId == songId else { return }
+        guard !Task.isCancelled, mayPrepareVideo, aheadId == songId else { return }
         preparedAhead = PreparedVideo(songId: songId, side: side, map: map, saved: Date())
         // Only metadata is warmed. AVFoundation remains the sole video decoder,
         // and no GPU work is started for an offscreen upcoming item.
@@ -501,13 +478,9 @@ final class VideoPlayback: NSObject, AVPictureInPictureControllerDelegate {
     }
 
     private func stop() {
-        // A preparation for the playing song survives the switch being off:
-        // that is the whole point of warming it.
-        if aheadId != gate.trackId || gate.trackId == nil {
-            aheadTask?.cancel()
-            aheadTask = nil
-            aheadId = nil
-        }
+        aheadTask?.cancel()
+        aheadTask = nil
+        aheadId = nil
         if preparedAhead?.songId != gate.trackId { preparedAhead = nil }
         resolveTask?.cancel()
         resolveTask = nil

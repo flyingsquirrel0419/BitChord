@@ -13,6 +13,8 @@ import AppKit
 // AutoMix UI state: the adopted plan, the smart window, and artwork.
 extension PlaybackController {
     func adoptAutomixPlan(_ plan: TransitionPlanRec) {
+        let measuredAt = PlaybackDebugLog.beginTiming()
+        defer { PlaybackDebugLog.finish(measuredAt, "AutoMix transition adoption") }
         pendingAutomixPlan = plan
         let rateNote = abs(plan.playbackRate - 1) > 0.001
             ? String(format: " @%.3fx", plan.playbackRate)
@@ -21,6 +23,7 @@ extension PlaybackController {
         let visibleReason = Self.displayAutomixReason(plan.reason)
         transitionReason = visibleReason.isEmpty ? nil : visibleReason
         let sources = lastAutomixAnalysisSources()
+        debugLog.record("AutoMix models=\(sources)")
         if sources.count >= 2 {
             analysisSources = "\(sources[0]) → \(sources[1])"
         } else if let only = sources.first, !only.isEmpty {
@@ -142,9 +145,9 @@ extension PlaybackController {
                 self.nowPlaying.update(
                     id: entry.id, title: entry.title, artist: entry.artist,
                     duration: self.duration, artworkData: data,
-                    thumbnailUrl: entry.thumbnailUrl, isPlaying: self.isPlaying, position: self.position
+                    thumbnailUrl: entry.thumbnailUrl, isPlaying: self.isPlaying, position: self.position,
+                    isExplicit: entry.isExplicit
                 )
-                self.widgetPublisher.publish(entry: self.current, isPlaying: self.isPlaying, canNext: self.canPlayNext, canPrevious: self.canPlayPrevious)
             }
         }
     }

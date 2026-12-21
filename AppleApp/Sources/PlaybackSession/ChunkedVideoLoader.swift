@@ -153,7 +153,7 @@ final class ChunkedVideoLoader: NSObject, AVAssetResourceLoaderDelegate, @unchec
         var request = URLRequest(url: source)
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.setValue(range, forHTTPHeaderField: "Range")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await NetworkTiming.data(request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 206 || http.statusCode == 200 else {
             throw URLError(.badServerResponse)
         }

@@ -19,6 +19,7 @@ import Synchronization
 /// iOS 27 uses NowPlaying; older iOS and macOS use MediaPlayer.
 @MainActor
 final class NowPlayingController {
+    private var isExplicit: Bool?
     private var metadataKey: String?
     private var artwork: MPMediaItemArtwork?
     /// Source identity for both embedded artwork and its higher-resolution replacement.
@@ -114,29 +115,30 @@ final class NowPlayingController {
     /// engine load have succeeded, before engine.play().
     func prepareForPlayback(id: String, title: String, artist: String, duration: Double,
                             artworkData: Data?, thumbnailUrl: String?, position: Double,
-                            canNext: Bool, canPrevious: Bool, canSeek: Bool) {
+                            canNext: Bool, canPrevious: Bool, canSeek: Bool, isExplicit: Bool? = nil) {
 #if os(iOS)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.prepare(id: id, title: title, artist: artist, duration: duration,
                           artworkData: artworkData, thumbnailUrl: thumbnailUrl, position: position,
-                          canNext: canNext, canPrevious: canPrevious, canSeek: canSeek)
+                          canNext: canNext, canPrevious: canPrevious, canSeek: canSeek, isExplicit: isExplicit)
         }
 #endif
     }
 
     func update(id: String, title: String, artist: String, duration: Double,
                 artworkData: Data?, thumbnailUrl: String?, isPlaying: Bool,
-                position: Double? = nil) {
+                position: Double? = nil, isExplicit: Bool? = nil) {
         // iOS 27 publishes exclusively through the MediaSession (see init:
         // mixing in MPNowPlayingInfoCenter yields undefined behavior).
 #if os(iOS)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.update(id: id, title: title, artist: artist, duration: duration,
                          artworkData: artworkData, thumbnailUrl: thumbnailUrl,
-                         isPlaying: isPlaying, position: position)
+                         isPlaying: isPlaying, position: position, isExplicit: isExplicit)
             return
         }
 #endif
+        self.isExplicit = NowPlayingExplicitPolicy.resolved(stored: self.isExplicit, incoming: isExplicit, trackChanged: metadataKey != id)
         let key = id
         if metadataKey != key || artworkURL != thumbnailUrl {
             metadataKey = key
@@ -153,6 +155,7 @@ final class NowPlayingController {
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)) : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
+        if let explicit = self.isExplicit { info[MPMediaItemPropertyIsExplicit] = NSNumber(value: explicit) }
         if let position {
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
         } else if let old = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPNowPlayingInfoPropertyElapsedPlaybackTime] {
@@ -262,6 +265,8 @@ final class NowPlayingController {
             return
         }
 #endif
+        metadataKey = nil
+        isExplicit = nil
         lastRequestedURL = nil
         artwork = nil
         artworkBytes = nil
@@ -346,6 +351,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
     private var cover = CoverDimensions(data: nil)
     private var artworkRevision = 0
     var artworkURL: String?
+    var isExplicit: Bool?
     var animatedURL: URL?
     var canNext = false
     var canPrevious = false
@@ -414,16 +420,20 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
                     return video
                 }
             )
-            return MusicContent(id: contentID, songTitle: title, artistName: artist,
+            var music = MusicContent(id: contentID, songTitle: title, artistName: artist,
                 albumName: "", type: .audio, duration: duration > 0 ? .finite(duration) : nil,
                 artwork: artwork, animatedArtwork: animated)
+            music.isExplicit = isExplicit
+            return music
         }
-        return MusicContent(
+        var music = MusicContent(
             id: contentID, songTitle: title, artistName: artist,
             albumName: "", type: .audio,
             duration: duration > 0 ? .finite(duration) : nil,
             artwork: artwork
         )
+        music.isExplicit = isExplicit
+        return music
     }
 
     private func publishPlayback(_ value: NowPlayingPlaybackState) {
@@ -495,10 +505,10 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
 
     func prepare(id: String, title: String, artist: String, duration: Double,
                  artworkData: Data?, thumbnailUrl: String?, position: Double,
-                 canNext: Bool, canPrevious: Bool, canSeek: Bool) {
+                 canNext: Bool, canPrevious: Bool, canSeek: Bool, isExplicit: Bool? = nil) {
         update(id: id, title: title, artist: artist, duration: duration,
                artworkData: artworkData, thumbnailUrl: thumbnailUrl,
-               isPlaying: false, position: position)
+               isPlaying: false, position: position, isExplicit: isExplicit)
         self.canNext = canNext
         self.canPrevious = canPrevious
         self.canSeek = canSeek
@@ -516,7 +526,8 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
 
     func update(id: String, title: String, artist: String, duration: Double,
                 artworkData: Data?, thumbnailUrl: String?, isPlaying: Bool,
-                position: Double?) {
+                position: Double?, isExplicit: Bool? = nil) {
+        self.isExplicit = NowPlayingExplicitPolicy.resolved(stored: self.isExplicit, incoming: isExplicit, trackChanged: contentID != id)
         let elapsed = position ?? (contentID == id ? nil : 0)
         let sameCover = contentID == id && self.artworkURL == thumbnailUrl
         let best = sameCover ? PlaybackArtwork.best(cover.data, artworkData) : artworkData
@@ -569,6 +580,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         playbackSnapshot = nil
         title = ""
         contentID = nil
+        isExplicit = nil
         animatedURL = nil
     }
 
@@ -682,48 +694,9 @@ private final class ModernNowPlayingSession: NowPlayingSessionDriver {
 }
 #endif
 
-/// Publishes the widget snapshot into the App Group container
-/// (spec §3.2 WidgetStatePublisher / §9): ready-to-play semantics, no
-/// position, last-played fallback handled widget-side. Artwork crosses as a
-/// file (the spec's "size-capped artwork file"), and the whole publish runs
-/// off the main thread — preference writes to a group container can stall on
-/// container resolution and must never block the UI.
-@MainActor
-final class WidgetStatePublisher {
-    func publish(entry: QueueEntry?, isPlaying: Bool, canNext: Bool, canPrevious: Bool) {
-        guard let entry else { return }
-        let group = "group.app.bitchord.BitChord"
-        // Unprovisioned App Groups hang cfprefsd on write — skip when the
-        // container is missing rather than compiling DEBUG out entirely.
-        guard FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: group
-        ) != nil else { return }
-        let title = entry.title
-        let artist = entry.artist
-        let artwork = entry.artworkData
-        let artworkURL = Self.artworkFileURL()
-        DispatchQueue.global(qos: .utility).async {
-            guard let defaults = UserDefaults(suiteName: group) else { return }
-            defaults.set(title, forKey: "widget.title")
-            defaults.set(artist, forKey: "widget.artist")
-            defaults.set(isPlaying, forKey: "widget.playing")
-            defaults.set(canNext, forKey: "widget.canNext")
-            defaults.set(canPrevious, forKey: "widget.canPrevious")
-            if let artwork {
-                if let url = artworkURL {
-                    try? artwork.write(to: url, options: .atomic)
-                    defaults.set(url.path, forKey: "widget.artworkPath")
-                }
-            } else {
-                defaults.removeObject(forKey: "widget.artworkPath")
-            }
-        }
-    }
-
-    nonisolated private static func artworkFileURL() -> URL? {
-        guard let container = FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: "group.app.bitchord.BitChord"
-        ) else { return nil }
-        return container.appendingPathComponent("widget-artwork.jpg")
+enum NowPlayingExplicitPolicy {
+    static func resolved(stored: Bool?, incoming: Bool?, trackChanged: Bool) -> Bool? {
+        if trackChanged || incoming != nil { return incoming }
+        return stored
     }
 }

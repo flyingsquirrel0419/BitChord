@@ -26,7 +26,11 @@ struct TestPage { var songs: [TestSong]; var continuation: String?; var thumbnai
 @MainActor final class InnertubeDetail {
     static let shared = InnertubeDetail()
     var pages: [TestPage] = []; var fails = false
-    func browse(browseId: String, force: Bool = false) async throws -> TestPage { try take() }
+    var beforeBrowse: (@MainActor () -> Void)?
+    func browse(browseId: String, force: Bool = false) async throws -> TestPage {
+        beforeBrowse?()
+        return try take()
+    }
     func more(token: String) async throws -> TestPage { try take() }
     private func take() throws -> TestPage {
         if fails || pages.isEmpty { throw CocoaError(.fileReadUnknown) }
@@ -196,6 +200,18 @@ final class FixtureBackend: DownloadBackend, @unchecked Sendable {
         _ = await recovered.downloadCollection(browseId: "playlist")
         let membership = try JSONDecoder().decode(FixtureIndex.self, from: Data(contentsOf: index)).owners.values.first { $0.browseId == "playlist" }!
         assert(membership.requests.count == 1, "successful refresh commits ordered membership")
+        InnertubeDetail.shared.pages = [TestPage(songs: [TestSong(entry: entry)], continuation: nil)]
+        InnertubeDetail.shared.beforeBrowse = { recovered.removeOwner(membership.id) }
+        await recovered.syncIfOwned(browseId: "playlist")
+        assert(!recovered.hasCollection("playlist"), "an in-flight refresh cannot recreate a removed playlist")
+        InnertubeDetail.shared.beforeBrowse = nil
+        InnertubeDetail.shared.pages = [TestPage(songs: [TestSong(entry: entry)], continuation: nil)]
+        _ = await recovered.downloadCollection(browseId: "playlist")
+        InnertubeDetail.shared.pages = [TestPage(songs: [TestSong(entry: other)], continuation: nil)]
+        InnertubeDetail.shared.beforeBrowse = { recovered.clearDownloads() }
+        await recovered.syncIfOwned(browseId: "playlist")
+        assert(!recovered.hasCollection("playlist") && recovered.jobs.isEmpty, "clear downloads blocks later requeue")
+        InnertubeDetail.shared.beforeBrowse = nil
         try Data("corrupt index".utf8).write(to: index)
         let corrupt = DownloadStore(directory: root, startWorker: false); corrupt.clearDownloads()
         assert(try! String(contentsOf: index, encoding: .utf8) == "corrupt index", "corrupt index neither overwrites nor authorizes deletion")
@@ -266,20 +282,24 @@ final class FixtureBackend: DownloadBackend, @unchecked Sendable {
         let logDirectory = root.appendingPathComponent("diagnostics")
         try FileManager.default.createDirectory(at: logDirectory, withIntermediateDirectories: true)
         for n in 0..<6 { try Data("RUN START interrupted".utf8).write(to: logDirectory.appendingPathComponent("old-\(n).log")) }
-        let log = PlaybackDebugLog(directory: logDirectory)
+        let suite = UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let log = PlaybackDebugLog(directory: logDirectory, defaults: defaults)
+        log.setDeveloperEnabled(true)
         log.record("Authorization: Bearer secret credential")
         log.record("url=https://example.com/audio?signature=secret accountId=secret /Users/private/Music/file.wav")
         log.record("access_token=secret user@example.com")
-        for _ in 0..<90 { log.record(String(repeating: "x", count: 32768)) }
-        let report = try log.saveReport(snapshot: "accountId=secret https://example.com?token=secret")
+        for _ in 0..<170 { log.record(String(repeating: "x", count: 32768)) }
+        let report = try log.export(.developer, snapshot: "accountId=secret https://example.com?token=secret")
         let reportText = try String(contentsOf: report, encoding: .utf8)
         assert(!reportText.contains("secret") && !reportText.contains("/Users/private") && !reportText.contains("user@example.com"), "diagnostic redaction removes credentials accounts URLs and paths")
         assert(reportText.contains("interrupted; no clean-exit marker"), "diagnostics identify interrupted previous runs")
-        let runs = try FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil)
+        let runs = try FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "log" }
         assert(runs.count == 5, "diagnostics retain five recent runs")
-        assert(runs.allSatisfy { ((try? FileManager.default.attributesOfItem(atPath: $0.path)[.size]) as? NSNumber)?.intValue ?? 0 <= 2097152 }, "each diagnostic run remains below 2 MiB")
-        log.markCleanExit(); log.clearHistory()
-        assert(try! FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil).count == 1, "clear diagnostic history starts a fresh run")
+        assert(runs.allSatisfy { ((try? FileManager.default.attributesOfItem(atPath: $0.path)[.size]) as? NSNumber)?.intValue ?? 0 <= 5242880 }, "each diagnostic run remains below 5 MiB")
+        log.markCleanExit(); try log.clear(.developer)
+        assert(try! FileManager.default.contentsOfDirectory(at: logDirectory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "log" }.count == 1, "clear diagnostic history starts a fresh run")
         try? FileManager.default.removeItem(at: report)
         try await NetworkChecks.run(root: root)
         try await ArtworkChecks.run(root: root)

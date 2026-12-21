@@ -21,6 +21,7 @@ struct NowPlayingView: View {
     @Environment(PartyStore.self) var party
     @Environment(\.dismiss) var dismiss
     #if os(iOS)
+    @AppStorage("hide_player_handle") var hidePlayerHandle = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     @Environment(AuthController.self) var auth
@@ -38,6 +39,7 @@ struct NowPlayingView: View {
     @State var lyricsControlActivity = 0
     @State var lyricsScrubbing = false
     @State var volumeDragging = false
+    @State var showSpeedPitch = false
     @State var showOutputDevice = false
     @State var confirmAudioMixing = false
     /// The same switch as Settings ▸ Playback ▸ Show Music Videos, flipped
@@ -48,9 +50,16 @@ struct NowPlayingView: View {
     @AppStorage("player_lyric_line") var showsLyricLine = true
     @AppStorage("hide_status_bar_in_player") private var hideStatusBarInPlayer = false
     @State var showRoomSettings = false
+    /// Blur radius for the fullscreen Canvas backdrop behind the lyrics pane.
+    @AppStorage("canvas_backdrop_blur") var canvasBackdropBlur: Double = 30
+    /// Whether the animated Canvas backdrop is shown behind the lyrics pane.
+    @AppStorage("canvas_backdrop_enabled") var canvasBackdropEnabled = true
     @State var showPipeline = false
     @State var showLyricsOffset = false
     @State var showLyricsSources = false
+    enum LyricsToolDestination { case source, timing }
+    @State var showLyricsTools = false
+    @State var lyricsToolDestination: LyricsToolDestination?
     /// Lyric share-picking, driven from the lyrics header: upstream's header
     /// three-dot becomes the way in (and the way out) of picking lines for a
     /// share card while the lyrics pane is up.
@@ -73,6 +82,7 @@ struct NowPlayingView: View {
             #endif
         }
         #if os(iOS)
+        .modifier(PlayerIdleTimer(playing: controller.playerPlaying))
         .statusBarHidden(hideStatusBarInPlayer)
         .overlay(alignment: .top) {
             let notice = DirectListening.shared.notice
@@ -112,6 +122,17 @@ struct NowPlayingView: View {
             OutputDeviceSheet()
                 .environment(controller)
         }
+        .sheet(isPresented: $showLyricsTools, onDismiss: {
+            let destination = lyricsToolDestination
+            lyricsToolDestination = nil
+            switch destination {
+            case .source: showLyricsSources = true
+            case .timing: showLyricsOffset = true
+            case nil: break
+            }
+        }) {
+            lyricsToolsSheet
+        }
         .sheet(isPresented: $showLyricsOffset) {
             LyricsOffsetSheet()
                 .environment(controller)
@@ -121,6 +142,10 @@ struct NowPlayingView: View {
             // (NowPlayingScreen.kt:1970): the picker is about THIS track's
             // lyric, and the sources settings stay in Settings.
             LyricsProviderSheet()
+        }
+        .sheet(isPresented: $showSpeedPitch) {
+            SpeedPitchSheet()
+                .environment(controller)
         }
         // The offset is adjusted *against the track playing*, so the effect has to
         // be visible while the sheet is still open — a control that only took

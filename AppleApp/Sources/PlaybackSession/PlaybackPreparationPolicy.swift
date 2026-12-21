@@ -2,6 +2,12 @@ import Foundation
 
 /// Leave time to arm the transition even when quality lookups are still running.
 enum PlaybackPreparationPolicy {
+    // A direct song selection needs the upload as its identity reference.
+    // Search once with the real playing format after loading that reference.
+    static func startCatalogueEarly(queued: Bool, video: Bool, canSubstitute: Bool) -> Bool {
+        canSubstitute && (queued || video)
+    }
+
     enum Analysis: Sendable { case run, wait, stop }
 
     static func analysis(current: Bool, enabled: Bool, playing: Bool, paused: Bool) -> Analysis {

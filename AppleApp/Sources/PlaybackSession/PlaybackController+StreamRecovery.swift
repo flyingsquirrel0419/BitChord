@@ -46,6 +46,7 @@ extension PlaybackController {
         guard let entry = current, source == loadedSourcePath,
               PlaybackRecoveryPolicy.canRecover(entrySource: entry.source, loadedSource: source, origin: resolvedOrigin[entry.id]?.rawValue),
               duration <= 0 || playbackPosition < duration - 3 else { return }
+        debugLog.health(.playbackError)
         wakeGrowingReader(source)
         let at = playbackPosition
         pausePlayback()
@@ -78,9 +79,11 @@ extension PlaybackController {
             return true
         }
         guard streamRecovery.claimRetry(position: at, duration: duration) else { return false }
+        debugLog.health(.playbackError)
         wakeGrowingReader(source)
         recoveringEntryID = entry.id
         sourceDecisionNotes[entry.id] = explanation
+        debugLog.health(.recoveryStarted)
         debugLog.record(explanation, about: entry.id)
         QualityUpgrade.forget(entry.id)
         // A fresh resolution bypasses growing/completed playback caches and clears

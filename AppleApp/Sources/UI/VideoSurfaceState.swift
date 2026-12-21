@@ -17,6 +17,10 @@ struct VideoSurfaceState: Equatable {
             (active || pictureInPictureActive) && !(trackId ?? "").isEmpty
     }
 
+    func mayPrefetch(cool: Bool) -> Bool {
+        active && canRequest && cool
+    }
+
     private var explicitRequest: String?
 
     mutating func finishRequest() { explicitRequest = nil }

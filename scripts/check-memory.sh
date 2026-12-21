@@ -26,6 +26,7 @@ xcrun swiftc -O -disable-sandbox -parse-as-library -module-cache-path "$work/mod
  "$repo/AppleApp/Sources/PlaybackSession/OfflineArtworkStore.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/ArtworkRequests.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/QueueEntry.swift" \
+ "$repo/AppleApp/Sources/App/NetworkTiming.swift" \
  "$repo/AppleApp/Sources/App/GuardedHTTP.swift" "$work/DiskCache.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/LocalLibrary.swift" \
  "$repo/AppleApp/Sources/PlaybackSession/LocalTrackOrder.swift" \

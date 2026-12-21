@@ -13,6 +13,11 @@ private actor SwapResultProbe {
 
 @main struct VerifySourcePriority {
     static func main() async {
+        let early = PlaybackPreparationPolicy.startCatalogueEarly
+        precondition(!early(false, false, true))
+        precondition(early(true, false, true))
+        precondition(early(false, true, true))
+        precondition(!early(true, true, false))
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 180, transitionSeconds: 8) == 12.5)
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 15, transitionSeconds: 8) == 5)
         precondition(PlaybackPreparationPolicy.lookupBudget(remainingSeconds: 10, transitionSeconds: 30) == 0.8)

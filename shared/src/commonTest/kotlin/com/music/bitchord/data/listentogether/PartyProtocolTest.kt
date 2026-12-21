@@ -26,6 +26,28 @@ import kotlinx.serialization.json.put
  */
 class PartyProtocolTest {
 
+    @Test
+    fun partyQueueEditsRespectCursorDuplicatesAndLocks() {
+        val song = PartyTrack(videoId = "repeat", title = "Song", artist = "Artist")
+        val queue = PartyQueue(seq = 7, index = 0, items = listOf(song, song, song, song.copy(videoId = "other")))
+        val state = PartyState(inParty = true, queue = queue, playback = PartyPlayback(queueIndex = 0, queueSeq = 7))
+        val move = encoded(assertNotNull(state.queueEdit(queue, 2, 3)))
+        assertEquals("queueMove", move["action"]?.jsonPrimitive?.content)
+        assertEquals("repeat", move["videoId"]?.jsonPrimitive?.content)
+        assertEquals(2L, move["fromIndex"]?.jsonPrimitive?.long)
+        assertEquals(3L, move["toIndex"]?.jsonPrimitive?.long)
+        assertNotNull(state.queueEdit(queue, 1, null))
+        assertNull(state.queueEdit(queue, 2, null))
+        assertNull(state.queueEdit(queue, 0, null))
+        assertNull(state.queueEdit(queue, 1, 0))
+        assertNull(state.queueEdit(queue, 1, 4))
+        assertNull(state.queueEdit(queue.copy(seq = 6), 1, 2))
+        assertNull(state.copy(hostOnlyControl = true).queueEdit(queue, 1, 2))
+        assertNull(state.copy(inParty = false).queueEdit(queue, 1, null))
+        assertNull(state.copy(playback = PartyPlayback(queueIndex = 1)).queueEdit(queue, 1, null))
+        assertNull(state.copy(playback = PartyPlayback(queueSeq = 8)).queueEdit(queue, 1, 2))
+    }
+
     private fun encoded(frame: PartyOutgoing): JsonObject =
         kotlinx.serialization.json.Json.parseToJsonElement(PartyOutgoingCodec.encode(frame)).jsonObject
 

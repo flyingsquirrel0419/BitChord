@@ -31,6 +31,7 @@ end = source.index('    private var maps:', start)
 PY
 common=("$repo/scripts/video-startup-verify/main.swift" "$work/Map.swift"
   "$repo/AppleApp/Sources/PlaybackSession/VideoSegmentIndex.swift"
+  "$repo/AppleApp/Sources/App/NetworkTiming.swift" \
   "$repo/AppleApp/Sources/PlaybackSession/VideoIndexCache.swift"
   "$repo/AppleApp/Sources/PlaybackSession/VideoRangeDelivery.swift"
   "$repo/AppleApp/Sources/PlaybackSession/VideoSyncPolicy.swift"

@@ -10,6 +10,7 @@ struct SongActionButtons: View {
     var playlistOwned: Bool = false
     var showSleepTimer: Bool = true
     var showDebugLog: Bool = false
+    @AppStorage(PlaybackDebugLog.preference) private var developerEnabled = false
     @Environment(PlaybackController.self) private var controller
     @Environment(AuthController.self) private var auth
     @Environment(AppModel.self) private var appModel
@@ -119,7 +120,7 @@ struct SongActionButtons: View {
         if showSleepTimer {
             SleepTimerMenu()
         }
-        if showDebugLog {
+        if showDebugLog && developerEnabled {
             Button("Track Log…", systemImage: "doc.text") {
                 toast.showTrackLog(entry)
             }
@@ -803,6 +804,7 @@ struct ConfirmationDialog<ConfirmLabel: View>: View {
 /// the story of a resolve/upgrade/swap reads top to bottom. A track the engine
 /// has never touched has no lines, and says so rather than showing a sample.
 struct TrackLogSheet: View {
+    @AppStorage(PlaybackDebugLog.preference) private var developerEnabled = false
     let entry: QueueEntry
     @Environment(\.dismiss) private var dismiss
     @Environment(ToastCenter.self) private var toast
@@ -857,6 +859,7 @@ struct TrackLogSheet: View {
     /// videoId, a queue move the entry id — and matching one would drop the
     /// other's half of the story.
     private var lines: [String] {
+        guard developerEnabled else { return [] }
         let dump = PlaybackDebugLog.shared.dump()
         guard !dump.isEmpty else { return [] }
         let needles = [entry.videoId, entry.id].compactMap { $0 }.filter { !$0.isEmpty }

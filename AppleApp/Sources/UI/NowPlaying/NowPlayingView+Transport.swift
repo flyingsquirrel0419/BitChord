@@ -186,7 +186,7 @@ extension NowPlayingView {
 
             Button {
                 Haptics.play(controller.playerPlaying ? .pause : .resume)
-                controller.togglePlayPause()
+                controller.toggleFromPlayerUI()
             } label: {
                 ZStack {
                     if controller.playerBuffering {
@@ -243,6 +243,8 @@ extension NowPlayingView {
             if let current = controller.playerTrack {
                 SongActionButtons(entry: current, showSleepTimer: true, showDebugLog: true)
             }
+            Divider()
+            Button("Speed & Pitch…") { showSpeedPitch = true }
             // The output route and live pipeline have their own player control;
             // this menu follows the upstream track-action list.
             if !controller.displayedLyrics.isEmpty {
