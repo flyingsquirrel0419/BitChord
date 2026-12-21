@@ -44,6 +44,8 @@ SOURCES=(
   "$APP/Sources/UI/SignInCapture.swift"
   "$APP/Sources/UI/SignInNavigation.swift"
   "$APP/Sources/UI/SignInUserAgent.swift"
+  "$APP/Sources/PlaybackSession/PlaybackDebugLog.swift" \
+  "$APP/Sources/App/NetworkTiming.swift" \
   "$APP/Sources/App/GuardedHTTP.swift"
   "$APP/Sources/PlaybackSession/PartySync.swift"
   "$APP/Sources/PlaybackSession/PartySocket.swift"

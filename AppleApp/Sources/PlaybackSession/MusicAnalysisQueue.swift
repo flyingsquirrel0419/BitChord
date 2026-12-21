@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import os
+#endif
 
 /// One accelerator analysis at a time, shared by overlapping requests for the
 /// same file. Obsolete consumers release their interest instead of multiplying
@@ -86,6 +89,33 @@ actor AnalysisTurns {
         if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
     }
 
+    // Keep TranslationSession and its requests on the main actor. Yield the
+    // turn between batches, including while waiting for a cooler device.
+    @MainActor
+    static func translation<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
+        while true {
+            try Task.checkCancellation()
+            if AnalysisPressure.current == .critical {
+                try await Task.sleep(for: .seconds(5))
+                continue
+            }
+            await shared.acquire()
+            if AnalysisPressure.current == .critical {
+                await shared.release()
+                continue
+            }
+            do {
+                try Task.checkCancellation()
+                let result = try await operation()
+                await shared.release()
+                return result
+            } catch {
+                await shared.release()
+                throw error
+            }
+        }
+    }
+
     /// Runs `job` once no other heavy analysis is running.
     static func take<T: Sendable>(_ job: @Sendable () async throws -> T) async rethrows -> T {
         await shared.acquire()
@@ -97,5 +127,32 @@ actor AnalysisTurns {
             await shared.release()
             throw error
         }
+    }
+}
+
+
+enum AnalysisPressure: Int {
+    case nominal, fair, serious, critical
+
+    static var current: Self {
+        #if canImport(Darwin)
+        Self(rawValue: ProcessInfo.processInfo.thermalState.rawValue) ?? .critical
+        #else
+        .nominal
+        #endif
+    }
+
+    // Leave room for a CPU beat pass (observed bursts around 800 MiB)
+    // and for the active player. This is an admission check, not a hard cap.
+    func permitsAnalysis(availableBytes: UInt64) -> Bool {
+        (self == .nominal || self == .fair) && availableBytes >= 1_024 * 1_024 * 1_024
+    }
+
+    var allowsPlanning: Bool {
+        #if os(iOS)
+        permitsAnalysis(availableBytes: UInt64(os_proc_available_memory()))
+        #else
+        permitsAnalysis(availableBytes: .max)
+        #endif
     }
 }

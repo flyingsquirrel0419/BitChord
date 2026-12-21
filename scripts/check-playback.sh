@@ -18,6 +18,7 @@ xcrun swiftc -O -module-cache-path /tmp/bitchord-swift-module-cache -o "$bin" \
   -F "$fw" -framework BitChordShared -framework WebKit \
   -Xlinker -rpath -Xlinker "$fw/BitChordShared.framework/Versions/A" \
   "$repo/AppleApp/Sources/App/YouTubeChallengeSolver.swift" \
+  "$repo/AppleApp/Sources/App/NetworkTiming.swift" \
   "$repo/AppleApp/Sources/App/YouTubePlayerJs.swift" \
   "$repo/AppleApp/Sources/App/ApplePoTokenProvider.swift" \
   "$here/playback-verify/main.swift"

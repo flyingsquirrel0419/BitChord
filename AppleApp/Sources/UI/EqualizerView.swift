@@ -320,7 +320,7 @@ struct DynamicEQPad: View {
                                 x = nx
                                 y = ny
                                 #if os(iOS)
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                Haptics.play(.tick)
                                 #endif
                                 onChange()
                             }

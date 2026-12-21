@@ -30,11 +30,14 @@ extension PlaybackController {
            state == .buffering || state == .playing {
             return
         }
-        let latencyStartedAt = ProcessInfo.processInfo.systemUptime
-        pendingPlaybackLatency = PlaybackLatencySample(
-            entryID: entry.id, startedAt: latencyStartedAt, initialPosition: startAt ?? 0
-        )
-        PlaybackLatencySignposts.record("tap", entryID: entry.id, elapsed: 0)
+        pendingPlaybackLatency = nil
+        if debugLog.developerEnabled {
+            let latencyStartedAt = ProcessInfo.processInfo.systemUptime
+            pendingPlaybackLatency = PlaybackLatencySample(
+                entryID: entry.id, startedAt: latencyStartedAt, initialPosition: startAt ?? 0
+            )
+            PlaybackLatencySignposts.record("tap", entryID: entry.id, elapsed: 0)
+        }
         let latencyRecorder: PlaybackLatencyRecorder = { [weak self] resolvedAt, cacheState, client in
             await MainActor.run { [weak self] in
                 guard let self, var sample = self.pendingPlaybackLatency,
@@ -125,11 +128,9 @@ extension PlaybackController {
         nowPlaying.update(
             id: entry.id, title: entry.title, artist: entry.artist,
             duration: 0, artworkData: entry.artworkData,
-            thumbnailUrl: entry.thumbnailUrl, isPlaying: false, position: position
+            thumbnailUrl: entry.thumbnailUrl, isPlaying: false, position: position,
+            isExplicit: entry.isExplicit
         )
-        widgetPublisher.publish(entry: entry, isPlaying: false,
-                                canNext: index + 1 < queue.count,
-                                canPrevious: index > 0)
         persistSession()
         // Start read-ahead after this selection has loaded (syncEngineQueueNext).
         // Rapid Next taps must not start four speculative resolver walks ahead

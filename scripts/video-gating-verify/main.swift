@@ -9,6 +9,18 @@ import Foundation
 //
 // Run: scripts/check-video-gating.sh
 
+do {
+    var gate = VideoSurfaceState()
+    gate.surfaceAppeared(videoId: "track")
+    precondition(!gate.mayPrefetch(cool: true))
+    gate.setEnabled(true)
+    precondition(gate.mayPrefetch(cool: true))
+    precondition(!gate.mayPrefetch(cool: false))
+    gate.setPictureInPictureActive(true)
+    gate.setActive(false)
+    precondition(gate.canRequest && !gate.mayPrefetch(cool: true))
+}
+
 var failures = 0
 var checks = 0
 

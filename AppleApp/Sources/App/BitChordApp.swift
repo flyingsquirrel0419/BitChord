@@ -30,6 +30,7 @@ struct BitChordApp: App {
     @State private var partySync: PartySync?
     @Environment(\.scenePhase) private var scenePhase
     #if os(iOS)
+    @AppStorage("live_lyrics_enabled") private var liveLyricsEnabled = false
     @UIApplicationDelegateAdaptor(DownloadAppDelegate.self) private var downloadDelegate
     #endif
     #if os(macOS)
@@ -48,6 +49,7 @@ struct BitChordApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .onAppear { LoadingMonitor.shared.appeared() }
                 #if os(macOS)
                 // Inside the environment calls below: the toolbar's button and
                 // sheet read the controller, auth and toast models.
@@ -57,6 +59,8 @@ struct BitChordApp: App {
                 #endif
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -240,6 +244,9 @@ struct BitChordApp: App {
                     } else if phase == .active {
                         MusicUnderstandingAnalyzer.noteForeground()
                         controller.reactivateAudioSessionAfterForeground()
+                        #if os(iOS)
+                        LiveLyricsController.shared.foregrounded()
+                        #endif
                     }
                 }
                 #if os(macOS)
@@ -248,6 +255,9 @@ struct BitChordApp: App {
                 .modifier(MacTransportKeys(controller: controller))
                 #endif
                 #if os(iOS)
+                .onChange(of: liveLyricsEnabled, initial: true) { _, enabled in
+                    LiveLyricsController.shared.configure(controller, enabled: enabled)
+                }
                 .onChange(of: DirectListening.shared.notice) { _, notice in
                     guard !notice.isEmpty, !appModel.nowPlayingPresented else { return }
                     toast.show(notice, kind: .info)
@@ -286,6 +296,8 @@ struct BitChordApp: App {
                             .queryItems?.first(where: { $0.name == "screen" })?.value
                         if requestedScreen?.caseInsensitiveCompare("lyrics") == .orderedSame {
                             PlatformSettings.shared.putString(key: "last_player_screen", value: "LYRICS")
+                            appModel.playerPath = []
+                            if appModel.nowPlayingPresented { appModel.lyricsRevealRequested = true }
                         }
                         appModel.nowPlayingPresented = true
                     }
@@ -337,6 +349,8 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -348,6 +362,8 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -363,6 +379,8 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
@@ -380,11 +398,12 @@ struct BitChordApp: App {
                 .allowsWindowActivationEvents(true)
                 .environment(controller)
                 .environment(appModel)
+                .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
+                .environment(\.layoutDirection, AppLanguage.isRightToLeft(appModel.appLanguage) ? .rightToLeft : .leftToRight)
                 .environment(auth)
                 .environment(toast)
                 .environment(party)
                 .preferredColorScheme(appModel.preferredScheme)
-                .environment(\.locale, appModel.appLanguage.isEmpty ? .autoupdatingCurrent : Locale(identifier: appModel.appLanguage))
         }
         // One unified titlebar row, as System Settings has: the traffic
         // lights, back and forward, the title and the search field together,
@@ -499,7 +518,12 @@ final class AppModel {
     var queueRevealRequested = false
     var lyricsRevealRequested = false
     var themeMode = PlatformSettings.shared.getString(key: "theme_mode", default: "dark")
-    var appLanguage = PlatformSettings.shared.getString(key: "app_language", default: "")
+    var appLanguage = AppLanguage.identifier(PlatformSettings.shared.getString(key: "app_language", default: "")) {
+        didSet {
+            guard oldValue != appLanguage else { return }
+            PlatformSettings.shared.putString(key: "app_language", value: appLanguage)
+        }
+    }
     var pinLimitAlert = false
     var playlistRename: PlaylistRenameRequest?
 

@@ -25,6 +25,20 @@ struct Check {
         precondition(decoder.calls == 8 && audio.reused == 8 && audio.retainedBytes == 0)
         print("234 seconds, two languages: 16 requests, 8 decodes, 8 hits")
 
+        let batch = Decoder()
+        let continuous = LyricAudioPasses { batch.read($0, $1) }
+        for last in [false, true] {
+            var start = 0.0
+            while start < 234 {
+                let length = min(LyricAudioPasses.continuousSeconds, 234 - start)
+                let region = await continuous.read(start: start, length: length, lastPass: last)
+                precondition(region?.startSeconds == start && region?.samples.count == Int(length * 16000))
+                start += length
+            }
+        }
+        precondition(batch.calls == 4 && continuous.reused == 4 && continuous.retainedBytes == 0)
+        print("Continuous transcription: 4 decodes, 4 hits")
+
         let single = LyricAudioPasses { decoder.read($0, $1) }
         _ = await single.read(start: 0, length: 32, lastPass: true)
         precondition(single.retainedBytes == 0 && single.reused == 0)
@@ -43,6 +57,31 @@ struct Check {
             _ = await progressive.read(start: 0, length: 32, lastPass: last)
         }
         precondition(progressive.reused == 0 && progressive.retainedBytes == 0)
+
+        precondition(AnalysisPressure.nominal.permitsAnalysis(availableBytes: 1 << 30))
+        precondition(!AnalysisPressure.nominal.permitsAnalysis(availableBytes: (1 << 30) - 1))
+        precondition(AnalysisPressure.fair.permitsAnalysis(availableBytes: .max))
+        precondition(!AnalysisPressure.serious.allowsPlanning && !AnalysisPressure.critical.allowsPlanning)
+        var entered = false
+        let queued = await AnalysisTurns.take { @MainActor in
+            let job = Task { @MainActor in
+                try await AnalysisTurns.translation { entered = true }
+            }
+            try? await Task.sleep(for: .milliseconds(20))
+            precondition(!entered)
+            job.cancel()
+            return job
+        }
+        _ = await queued.result
+        precondition(!entered)
+        enum Failure: Error { case expected }
+        do {
+            try await AnalysisTurns.translation { throw Failure.expected }
+            fatalError("expected translation failure")
+        } catch {}
+        try! await AnalysisTurns.translation { entered = true }
+        precondition(entered)
+        print("Thermal policy, exclusive translation, cancellation and error release passed")
 
         let before = decoder.calls
         let cancelled = await AnalysisTurns.take {

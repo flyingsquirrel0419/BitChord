@@ -19,7 +19,8 @@ extension PlaybackController {
             duration: duration, artworkData: entry.artworkData,
             thumbnailUrl: entry.thumbnailUrl, position: position,
             canNext: playingIndex + 1 < queue.count || repeatMode == .all,
-            canPrevious: true, canSeek: duration > 0
+            canPrevious: true, canSeek: duration > 0,
+            isExplicit: entry.isExplicit
         )
     }
 
@@ -86,15 +87,14 @@ extension PlaybackController {
         nowPlaying.update(
             id: entry.id, title: entry.title, artist: entry.artist,
             duration: info.durationSeconds, artworkData: entry.artworkData,
-            thumbnailUrl: entry.thumbnailUrl, isPlaying: isPlaying, position: position
+            thumbnailUrl: entry.thumbnailUrl, isPlaying: isPlaying, position: position,
+            isExplicit: entry.isExplicit
         )
         nowPlaying.playbackDidStart()
         recoverArtistCredit(for: entry)
-        widgetPublisher.publish(entry: entry, isPlaying: true,
-                                canNext: playingIndex + 1 < queue.count,
-                                canPrevious: index > 0)
         if dolbyRenderer == nil { lookForBetterCopy(entry, codec: info.codec, kbps: info.kbps) }
         let output = engine.outputDevice()
+        debugLog.health(.environment(rate: output.sampleRate, bitPerfect: output.bitPerfectActive))
         let sourceKind: String
         switch resolvedOrigin[entry.id] {
         case .local: sourceKind = "local"
@@ -130,10 +130,10 @@ extension PlaybackController {
     private func repairMissingDuration(entry: QueueEntry, info: TrackInfoRec) {
         guard duration <= 0, let videoId = entry.videoId else { return }
         let generation = playGeneration
-        let ceiling = ResolvePrefs.current().maxKbps
+        let prefs = ResolvePrefs.current()
         durationRepairTask?.cancel()
         durationRepairTask = Task { [weak self] in
-            guard let stream = try? await InnertubeStreamResolver.shared.resolve(videoId: videoId, maxKbps: ceiling),
+            guard let stream = try? await InnertubeStreamResolver.shared.resolve(videoId: videoId, maxKbps: prefs.maxKbps, codecPreference: prefs.ytmCodecPreference),
                   let seconds = stream.durationSeconds, seconds > 0, !Task.isCancelled,
                   let self, self.playGeneration == generation, self.engineLoadedId == entry.id,
                   self.loadedSourcePath == info.source, let current = self.current else { return }
@@ -141,7 +141,7 @@ extension PlaybackController {
             self.refreshCachedAverageBitrate()
             self.nowPlaying.update(id: current.id, title: current.title, artist: current.artist,
                 duration: self.duration, artworkData: current.artworkData, thumbnailUrl: current.thumbnailUrl,
-                isPlaying: self.isPlaying, position: self.position)
+                isPlaying: self.isPlaying, position: self.position, isExplicit: current.isExplicit)
             self.nowPlaying.updateCommands(canNext: self.nextEntry != nil, canPrevious: true, canSeek: true)
             self.publishSmartWindow()
             await StreamFileCache.shared.storeDuration(seconds, at: info.source)
@@ -149,6 +149,7 @@ extension PlaybackController {
     }
 
     func loadDidFail(entry: QueueEntry, error: Error) {
+        debugLog.health(.playbackError)
         if let pending = pendingPlaybackLatency, pending.entryID == entry.id {
             let resolved = pending.resolvedAt.map { String(format: "%.0fms", ($0 - pending.startedAt) * 1_000) } ?? "unresolved"
             PlaybackDebugLog.shared.record(
@@ -256,6 +257,7 @@ extension PlaybackController {
         nextPreparationTask?.cancel()
         nextPreparationTask = nil
         nextPreparationSignature = nil
+        manualSkipCandidate = nil
         guard !sleepAfterTrack else { return }
         if dolbyRenderer != nil {
             nowPlaying.updateCommands(canNext: nextEntry != nil, canPrevious: current != nil, canSeek: duration > 0)
@@ -383,6 +385,7 @@ extension PlaybackController {
                     guard let self, self.playGeneration == generation, self.queueNextRevision == revision else { return }
                     self.noteResolved(next, outcome: outcome, prefs: prefs)
                     self.sourceHeadersByPath = [outcome.source.source: outcome.source.headers]
+                    self.manualSkipCandidate = (nextId, next.source, outcome.source.source, generation, revision)
                     DownloadStore.shared.retainPlayback(paths: Set([outcome.source.source, self.loadedSourcePath ?? ""]))
                     // The better copy has to be in hand before the blend arms.
                     // Waiting until this track becomes current means the upgrade
@@ -523,6 +526,12 @@ extension PlaybackController {
                     // matters most. Each file is tried once it is complete; a
                     // seeded rhythm grid lets the native planner skip the CPU
                     // Beat This! pass for that file.
+                    // The safety overlap is already queued. Avoid launching a
+                    // full CPU beat pass while the system is under pressure.
+                    guard AnalysisPressure.current.allowsPlanning else {
+                        PlaybackDebugLog.shared.record("automix: thermal or memory pressure, keeping queued transition")
+                        return
+                    }
                     if MusicUnderstandingAnalyzer.isAvailable, !(muOutgoingDone && muIncomingDone) {
                         let decoder: (Double, [String: String]) -> MusicUnderstandingAnalyzer.Decode = { length, headers in
                             { path, destination in
@@ -539,7 +548,7 @@ extension PlaybackController {
                         if !muOutgoingDone {
                             let decode = decoder(outgoingDuration, currentSourceHeaders)
                             outOk = await AnalysisTurns.take {
-                                guard !Task.isCancelled else { return false }
+                                guard !Task.isCancelled, AnalysisPressure.current.allowsPlanning else { return false }
                                 return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: currentSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
@@ -553,7 +562,7 @@ extension PlaybackController {
                             let decode = decoder(incomingDuration, resolved.headers)
                             let incomingSource = resolved.source
                             inOk = await AnalysisTurns.take {
-                                guard !Task.isCancelled else { return false }
+                                guard !Task.isCancelled, AnalysisPressure.current.allowsPlanning else { return false }
                                 return await MusicUnderstandingAnalyzer.analyzeAndSeed(
                                     filePath: incomingSource, allowAccelerator: allowMusicUnderstanding,
                                     decode: decode
@@ -573,7 +582,9 @@ extension PlaybackController {
                     let incomingSource = resolved.source
                     let incomingHeaders = resolved.headers
                     let rawPlan: TransitionPlanRec? = await AnalysisTurns.take {
-                        guard !Task.isCancelled else { return nil }
+                        guard !Task.isCancelled, AnalysisPressure.current.allowsPlanning else { return nil }
+                        let measuredAt = PlaybackDebugLog.beginTiming()
+                        defer { PlaybackDebugLog.finish(measuredAt, "AutoMix transition planning") }
                         return engine.planAutomix(
                             outgoingPath: currentSource,
                             incomingPath: incomingSource,

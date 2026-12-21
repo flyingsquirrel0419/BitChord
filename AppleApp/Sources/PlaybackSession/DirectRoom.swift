@@ -106,6 +106,22 @@ struct RoomCover: Codable, Equatable {
     }
 }
 
+// The wire queue is a window starting at the playing song. Only send an
+// opaque version and the section boundary, never local file identifiers.
+struct RoomQueueWindow: Codable, Equatable {
+    let revision: UUID
+    let count: Int
+    let autoplayStart: Int
+
+    var valid: Bool { (1...8).contains(count) && (1...count).contains(autoplayStart) }
+
+    func allows(from: Int, to: Int?) -> Bool {
+        guard valid, from > 0, from < count else { return false }
+        guard let to else { return true }
+        return to > 0 && to < count && to != from && (from < autoplayStart) == (to < autoplayStart)
+    }
+}
+
 struct DirectFrame: Codable {
     let songs: [DirectSong]
     let playing: Bool
@@ -116,21 +132,33 @@ struct DirectFrame: Codable {
     var hasPrevious: Bool? = nil
     var hasNext: Bool? = nil
     var supportsSelection: Bool? = nil
+    var supportsPlayNextBatch: Bool? = nil
     var rate: Double? = nil
     var cover: RoomCover? = nil
+    var window: RoomQueueWindow? = nil
 
     var valid: Bool {
-        (0.5...2).contains(rate ?? 1) && songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
+        if let window, !window.valid || window.count != songs.count { return false }
+        return (0.5...2).contains(rate ?? 1) && songs.count <= 8 && songs.allSatisfy({ $0.valid }) &&
             (0...604800).contains(position) && (0...604800).contains(duration)
     }
 }
 
 struct RoomCommand: Codable {
-    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext, playNow, jump }
+    enum Action: String, Codable { case play, pause, previous, next, seek, add, playNext, playNextBatch, playNow, jump, remove, move }
     let action: Action
     var seconds: Double? = nil
     var song: DirectSong? = nil
+    var batch: [DirectSong]? = nil
     var offset: Int? = nil
+    var destination: Int? = nil
+    var revision: UUID? = nil
+
+    func editOffset(in window: RoomQueueWindow) -> Int? {
+        guard action == .move || action == .remove, valid, revision == window.revision,
+              let offset, window.allows(from: offset, to: destination) else { return nil }
+        return offset
+    }
 
     func selectedOffset(in songs: [DirectSong]) -> Int? {
         guard action == .jump, valid, let offset, songs.indices.contains(offset),
@@ -138,8 +166,35 @@ struct RoomCommand: Codable {
         return offset
     }
 
+    // The batch must fit in one room message. A single command preserves the
+    // local queue's whole-collection semantics even if the player is idle.
+    static let maxPlayNextBatchCount = 40
+    private static let maxPlayNextBatchBytes = 12_000
+
+    func resolvePlayNextBatch<Entry>(_ resolve: (DirectSong) async -> Entry?) async -> [Entry]? {
+        guard action == .playNextBatch, valid, let batch else { return nil }
+        var entries: [Entry] = []
+        for song in batch {
+            guard !Task.isCancelled, let entry = await resolve(song) else { return nil }
+            entries.append(entry)
+        }
+        return Task.isCancelled ? nil : entries
+    }
+
     var valid: Bool {
+        if action != .playNextBatch && batch != nil { return false }
         switch action {
+        case .move, .remove:
+            guard let offset, (1...7).contains(offset), revision != nil, seconds == nil, song == nil else { return false }
+            if action == .remove { return destination == nil }
+            guard let destination else { return false }
+            return (1...7).contains(destination) && destination != offset
+        case .playNextBatch:
+            guard song == nil, offset == nil, destination == nil, revision == nil, seconds == nil, let batch,
+                  (2...Self.maxPlayNextBatchCount).contains(batch.count),
+                  batch.allSatisfy({ $0.kind != .library && $0.valid }),
+                  let encoded = try? JSONEncoder().encode(batch) else { return false }
+            return encoded.count <= Self.maxPlayNextBatchBytes
         case .seek: return seconds.map { (0...604800).contains($0) } == true
         case .jump:
             guard let offset, let song else { return false }

@@ -105,3 +105,67 @@ precondition(RoomCover.squareSide(width: 480, height: 360) == 270)
 precondition(RoomCover.squareSide(width: 1280, height: 720) == 720)
 precondition(RoomCover.squareSide(width: 1200, height: 1200) == 1200)
 print("Room cover, legacy thumbnail crop and metadata checks passed")
+
+let revision = UUID()
+let window = RoomQueueWindow(revision: revision, count: 5, autoplayStart: 3)
+let repeated = DirectFrame(songs: [track, local, local, track, track], playing: true, position: 0, window: window)
+let received = try JSONDecoder().decode(DirectFrame.self, from: JSONEncoder().encode(repeated))
+precondition(received.valid && received.window == window && decoded.window == nil)
+precondition(!DirectFrame(songs: [track], playing: true, position: 0, window: window).valid)
+let removeCopy = RoomCommand(action: .remove, offset: 2, revision: revision)
+let wire = try JSONEncoder().encode(removeCopy)
+let removal = try JSONDecoder().decode(RoomCommand.self, from: wire)
+precondition(removal.editOffset(in: window) == 2 && removal.song == nil)
+let changed = RoomQueueWindow(revision: UUID(), count: 5, autoplayStart: 3)
+precondition(removal.editOffset(in: changed) == nil)
+precondition(!RoomCommand(action: .remove, offset: 1).valid)
+precondition(!RoomCommand(action: .remove, offset: 1, destination: 2, revision: revision).valid)
+for source in [-1, 0, 1, 2, 3, 4, 5, 8, Int.max] {
+    let deletion = RoomCommand(action: .remove, offset: source, revision: revision)
+    precondition((deletion.editOffset(in: window) != nil) == (1...4).contains(source))
+    for target in -1...8 {
+        let move = RoomCommand(action: .move, offset: source, destination: target, revision: revision)
+        let allowed = [(1,2), (2,1), (3,4), (4,3)].contains { $0 == (source, target) }
+        precondition((move.editOffset(in: window) != nil) == allowed)
+        precondition(move.editOffset(in: changed) == nil)
+    }
+}
+print("Room queue duplicate, stale revision, cursor and AutoPlay boundary checks passed")
+
+// One request remains ordered even for collections larger than the relay's
+// per-second single-command allowance. On an idle player the first entry
+// delivered to the local batch insertion is the intended first track.
+let ordered = (0..<20).map {
+    DirectSong(id: "aaaaaaaaaaa", title: "Track \($0)", artist: "Artist")
+}
+let batchRequest = RoomCommand(action: .playNextBatch, batch: ordered)
+precondition(batchRequest.valid)
+let batchWire = try JSONEncoder().encode(batchRequest)
+let batchRoundTrip = try JSONDecoder().decode(RoomCommand.self, from: batchWire)
+let resolved = await batchRoundTrip.resolvePlayNextBatch { $0.title }
+precondition(resolved == ordered.map(\.title) && resolved?.first == "Track 0")
+precondition(!RoomCommand(action: .playNextBatch, batch: [track]).valid)
+precondition(!RoomCommand(action: .playNextBatch, batch: [track, local]).valid)
+precondition(!RoomCommand(action: .playNextBatch, batch: Array(repeating: track, count: 41)).valid)
+let large = DirectSong(id: "aaaaaaaaaaa", title: String(repeating: "a", count: 180),
+                       artist: String(repeating: "b", count: 180))
+precondition(!RoomCommand(action: .playNextBatch, batch: Array(repeating: large, count: 40)).valid)
+precondition(!RoomCommand(action: .playNext, song: track, batch: ordered).valid)
+precondition(RoomCommand(action: .playNext, song: track).valid)
+precondition(decoded.supportsPlayNextBatch == nil)
+let advertised = DirectFrame(songs: [], playing: false, position: 0, supportsPlayNextBatch: true)
+let advertisedRoundTrip = try JSONDecoder().decode(DirectFrame.self, from: JSONEncoder().encode(advertised))
+precondition(advertisedRoundTrip.supportsPlayNextBatch == true)
+let addonA = DirectSong(id: "", title: "Addon 1", artist: "Artist", kind: .addon)
+let addonB = DirectSong(id: "", title: "Addon 2", artist: "Artist", kind: .addon)
+let mixed = RoomCommand(action: .playNextBatch, batch: [addonA, track, addonB])
+let mixedResolved = await mixed.resolvePlayNextBatch { item in
+    if item.kind == .addon { await Task.yield() }
+    return item.title
+}
+precondition(mixedResolved == [addonA.title, track.title, addonB.title])
+let partial: [String]? = await mixed.resolvePlayNextBatch { item in
+    item == addonB ? nil : item.title
+}
+precondition(partial == nil)
+print("Direct Listen Together Play Next batch checks passed")

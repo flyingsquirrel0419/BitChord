@@ -83,8 +83,19 @@ extension PlaybackController {
         return DownloadStore.shared.download(current)
     }
 
+    func toggleFromPlayerUI() {
+        togglePlayPause()
+        #if os(iOS)
+        LiveLyricsController.shared.playbackRequested(self)
+        #endif
+    }
+
     func playQueueItem(at index: Int) {
+        guard queue.indices.contains(index) else { return }
         loadCurrent(index)
+        #if os(iOS)
+        LiveLyricsController.shared.playbackRequested(self)
+        #endif
     }
 
     func clearUpcoming() {

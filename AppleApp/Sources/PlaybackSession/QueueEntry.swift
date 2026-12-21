@@ -68,6 +68,17 @@ struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         return false
     }
 
+    // Feed cards sometimes supply the entire YouTube Music subtitle as the credit.
+    static func youtubeArtist(_ raw: String) -> String {
+        guard let separator = raw.firstIndex(where: { $0 == "•" || $0 == "·" }),
+              ["song", "video", "music video", "노래", "동영상", "뮤직비디오"].contains(
+                raw[..<separator].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+              ) else { return raw }
+        let rest = raw[raw.index(after: separator)...]
+        let credit = rest.prefix { $0 != "•" && $0 != "·" }.trimmingCharacters(in: .whitespacesAndNewlines)
+        return credit.isEmpty ? raw : credit
+    }
+
     static func youtube(
         videoId: String,
         title: String,
@@ -81,7 +92,7 @@ struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
         fromAutoplay: Bool = false
     ) -> QueueEntry {
         QueueEntry(
-            id: videoId, title: title, artist: artist, source: "yt:\(videoId)",
+            id: videoId, title: title, artist: youtubeArtist(artist), source: "yt:\(videoId)",
             thumbnailUrl: thumbnailUrl, durationText: durationText, albumName: albumName,
             artworkData: nil, isLocal: false, fromAutoplay: fromAutoplay,
             artistId: artistId, albumId: albumId, setVideoId: setVideoId

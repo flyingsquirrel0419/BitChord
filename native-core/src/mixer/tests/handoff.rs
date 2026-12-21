@@ -751,10 +751,10 @@ fn outgoing_eof_does_not_finish_an_incoming_fade_early() {
         duration_seconds: 8.0,
     };
     let mut current =
-        Voice::open(&request(&a, "A"), false, 0.0, 44_100, 1.0, false, false).unwrap();
+        Voice::open(&request(&a, "A"), false, 0.0, 44_100, 1.0, 0.0, false, false).unwrap();
     current.finished = true;
     let mut incoming =
-        Voice::open(&request(&b, "B"), false, 0.0, 44_100, 1.0, false, false).unwrap();
+        Voice::open(&request(&b, "B"), false, 0.0, 44_100, 1.0, 0.0, false, false).unwrap();
     incoming.emitted_dev_frames = 2 * 44_100;
 
     let mut state = MixerState {
@@ -795,6 +795,7 @@ fn outgoing_eof_does_not_finish_an_incoming_fade_early() {
         flush_ring: Arc::new(AtomicBool::new(false)),
         bail_flush: Arc::new(AtomicBool::new(false)),
         playback_speed: 1.0,
+        pitch_semitones: 0.0,
         skip_silence: false,
         eq: EqualizerProcessor::new(44_100, 2),
         sound_mode: SoundMode::Transparent,
@@ -987,7 +988,7 @@ fn a_promoted_voice_drops_the_handoff_tempo_stretch() {
         loudness_db: None,
         duration_seconds: 0.0,
     };
-    let mut voice = Voice::open(&request, false, 0.0, 44_100, 1.0, false, false).unwrap();
+    let mut voice = Voice::open(&request, false, 0.0, 44_100, 1.0, 0.0, false, false).unwrap();
     // The listener's own speed is untouched by the handoff — that is the
     // point of routing the stretch through its own stage. It used to be
     // multiplied by the plan rate, which is the bug in its other form.
@@ -1075,7 +1076,7 @@ fn retiring_the_stretch_drains_rather_than_drops() {
         loudness_db: None,
         duration_seconds: 0.0,
     };
-    let mut voice = Voice::open(&request, false, 0.0, 44_100, 1.0, false, false).unwrap();
+    let mut voice = Voice::open(&request, false, 0.0, 44_100, 1.0, 0.0, false, false).unwrap();
     // Run the blend part of the way so the stage has something buffered.
     for _ in 0..40 {
         let frames = voice.pull(512, 44_100);
@@ -1123,4 +1124,40 @@ fn producer_can_rest_when_below_target_but_unable_to_write() {
         assert!(state.playing);
     }
     let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn gapless_drained_voice_hands_off_before_arm_timeout() {
+    let path = std::env::temp_dir().join(format!("gapless-short-{}.wav", std::process::id()));
+    test_wav(&path, 1.0, 440.0);
+    for excess in [0.012, 0.014] {
+        let mut state = armed_test_state(&path, &path, Phase::Arming);
+        state.crossfade_window_s = 0.0;
+        let t = state.transition.as_mut().unwrap();
+        t.plan = TransitionPlan::default();
+        t.fade_frames = 0;
+        t.arm_deadline = Instant::now() + Duration::from_secs(8);
+        let current = state.current.as_mut().unwrap();
+        current.known_duration = Some(1.0 + excess);
+        for _ in 0..100 {
+            current.pull(512, 44_100);
+            if current.finished && current.pending_dev_cursor >= current.pending_dev.len() {
+                break;
+            }
+        }
+        assert!(current.finished);
+        assert!(current.emitted_position_seconds() + 0.001 < 1.0 + excess);
+        // An EOF flag alone must never cut off buffered PCM.
+        current.pending_dev = vec![0.2; 128];
+        current.pending_dev_cursor = 0;
+        state.consider_start_fade();
+        assert_eq!(state.current.as_ref().unwrap().info.title, "out");
+        state.current.as_mut().unwrap().pending_dev_cursor = 128;
+        let (mut ring, _reader) = rtrb::RingBuffer::new(8192);
+        super::super::render::render_available(&mut state, &mut ring);
+        assert_eq!(state.current.as_ref().unwrap().info.title, "in");
+        assert!(state.buffered_frames.load(Ordering::Relaxed) > 0);
+        assert!(state.transition.is_none());
+    }
+    std::fs::remove_file(path).unwrap();
 }

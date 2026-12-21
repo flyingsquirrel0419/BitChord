@@ -30,16 +30,23 @@ struct SettingsView: View {
     @State var skipSilence = PlatformSettings.shared.getBoolean(key: "skip_silence", default: false)
     @State var wifiQuality = PlatformSettings.shared.getString(key: "audio_quality_wifi", default: "LOSSLESS")
     @State var cellQuality = PlatformSettings.shared.getString(key: "audio_quality_cellular", default: "LOSSLESS")
+    @State var ytmCodecPreference = PlatformSettings.shared.getString(key: "ytm_codec_preference", default: "AUTO")
     @State var downloadQuality = PlatformSettings.shared.getString(key: "download_quality", default: "LOSSLESS")
     @State var wifiOnlyDownloads = PlatformSettings.shared.getBoolean(key: "wifi_only_downloads", default: true)
     @State var nerdStats = PlatformSettings.shared.getBoolean(key: "show_nerd_stats", default: false)
     @State var canvas = PlatformSettings.shared.getBoolean(key: "animated_canvas", default: true)
+    @AppStorage("canvas_backdrop_enabled") var canvasBackdropEnabled = true
+    @AppStorage("canvas_backdrop_blur") var canvasBackdropBlur: Double = 30
     @State var canvasCellular = PlatformSettings.shared.getBoolean(key: "canvas_over_cellular", default: false)
     @State var reduceBlur = PlatformSettings.shared.getBoolean(key: "reduce_dynamic_blur", default: false)
     @State var update = UpdateChecker.shared
+    @AppStorage(Haptics.preferenceKey) var hapticFeedback = true
     @State var reduceAnimation = PlatformSettings.shared.getBoolean(key: "reduce_animation", default: false)
     @State var fullBleed = PlatformSettings.shared.getBoolean(key: "full_bleed_artwork", default: true)
     @AppStorage("lyrics_blur") var lyricsBlur = true
+    #if os(iOS)
+    @AppStorage("keep_player_awake") var keepPlayerAwake = false
+    #endif
     @AppStorage("player_lyric_line") var playerLyricLine = true
     @AppStorage("show_music_videos") var showMusicVideos = false
     @State var videoOverCellular = PlatformSettings.shared.getBoolean(key: "video_over_cellular", default: false)
@@ -79,12 +86,15 @@ struct SettingsView: View {
     @State var playbackSpeed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
     @State var stopBackground = PlatformSettings.shared.getBoolean(key: "stop_when_backgrounded", default: false)
     @State var stopMusicOnClose = PlatformSettings.shared.getBoolean(key: "stop_music_on_close", default: false)
+    #if os(iOS)
+    @AppStorage("hide_player_handle") var hidePlayerHandle = false
+    #endif
     @State var hidePlayerStatusBar = PlatformSettings.shared.getBoolean(key: "hide_status_bar_in_player", default: false)
     @State var showQueueHistory = PlatformSettings.shared.getBoolean(key: "show_queue_history", default: false)
+    @AppStorage("home_speed_dial") var homeSpeedDial = false
     @State var artistSignatures = PlatformSettings.shared.getBoolean(key: "artist_signatures_enabled", default: true)
     @State var artistSignaturesWikimediaUrl = PlatformSettings.shared.getString(key: "artist_signatures_wikimedia_url", default: "")
     @State var syllableSync = PlatformSettings.shared.getBoolean(key: "prioritize_syllable_sync", default: true)
-    @State var language = PlatformSettings.shared.getString(key: "app_language", default: "")
     @State var spotifyCookie = PlatformSettings.shared.getString(key: "spotify_spdc_token", default: "")
     @State var replayGenres = PlatformSettings.shared.getBoolean(key: "replay_genres", default: true)
     @State var exportPresented = false
@@ -152,6 +162,7 @@ struct SettingsView: View {
         #if os(macOS)
         .frame(minWidth: 560, idealWidth: 620, minHeight: 720)
         #endif
+        .environment(\.locale, AppLanguage.locale(appModel.appLanguage))
         .alert("Higher refresh rate?", isPresented: $showPerfWarning) {
             Button("Cancel", role: .cancel) {}
             Button("Turn On") { highPerf = true }
@@ -212,6 +223,7 @@ struct SettingsView: View {
             controller: controller,
             wifiQuality: $wifiQuality,
             cellQuality: $cellQuality,
+            ytmCodecPreference: $ytmCodecPreference,
             downloadQuality: $downloadQuality,
             wifiOnlyDownloads: $wifiOnlyDownloads,
             cacheLimitMB: $cacheLimitMB,
@@ -256,10 +268,8 @@ struct SettingsView: View {
             lyricsSourceOrder: $lyricsSourceOrder,
             stopBackground: $stopBackground,
             syllableSync: $syllableSync,
-            language: $language,
             spotifyCookie: $spotifyCookie,
-            replayGenres: $replayGenres,
-            appModel: appModel
+            replayGenres: $replayGenres
         ))
         // Asked before the picker opens rather than after a file is chosen: the
         // thing being confirmed is that this device's own data is about to be
@@ -351,6 +361,7 @@ struct SettingsView: View {
     struct SettingsRows {
         let query: String
         let sectionTitle: String
+        let languageBundle: Bundle?
         private(set) var entries: [SettingsRowEntry] = []
 
         /// Adds a row if the search field admits it.
@@ -374,7 +385,9 @@ struct SettingsView: View {
             keywords: [String],
             @ViewBuilder content: () -> V
         ) {
-            let terms = ([sectionTitle, title] + keywords).joined(separator: Self.separator)
+            let titles = [sectionTitle, title]
+            let localized = query.isEmpty ? [] : titles.map { AppLanguage.text($0, bundle: languageBundle) }
+            let terms = (titles + localized + keywords).joined(separator: Self.separator)
             // The matching policy stays in the shared layer (SettingsSearchBridge),
             // where the terms and the comparison cannot drift apart.
             guard SettingsSearchBridge.shared.matches(
@@ -415,7 +428,7 @@ struct SettingsView: View {
     }
 
     func rows(for section: SettingsSection) -> [SettingsRowEntry] {
-        var rows = SettingsRows(query: search, sectionTitle: section.title)
+        var rows = SettingsRows(query: search, sectionTitle: section.title, languageBundle: search.isEmpty ? nil : AppLanguage.bundle(appModel.appLanguage))
         switch section {
         case .sources:
             rows.row("Sources", keywords: AudioSettingsItem.sources.keywords + ["addon", "source"]) {
@@ -446,7 +459,7 @@ struct SettingsView: View {
     }
 
     private func appendMiscRows(_ rows: inout SettingsRows, titles: Set<String>) {
-        var legacy = SettingsRows(query: rows.query, sectionTitle: rows.sectionTitle)
+        var legacy = SettingsRows(query: rows.query, sectionTitle: rows.sectionTitle, languageBundle: rows.languageBundle)
         buildMiscellaneousRows(&legacy)
         for entry in legacy.entries where titles.contains(entry.title) { rows.append(entry) }
     }
@@ -483,7 +496,7 @@ struct SettingsView: View {
             selection: $selectedMacSettingsSection,
             sidebarLabel: { section in
                 NavigationLink(value: section) {
-                    Label(section.title, systemImage: section.systemImage)
+                    Label(LocalizedStringKey(section.title), systemImage: section.systemImage)
                 }
             },
             detail: { section in
@@ -532,7 +545,7 @@ struct SettingsView: View {
         return Form {
             Section {
                 ForEach(entries.filter { !cleanupTitles.contains($0.title) }) { row in row.content }
-            } header: { Text(section.title) } footer: { if search.isEmpty { footer(for: section) } }
+            } header: { Text(LocalizedStringKey(section.title)) } footer: { if search.isEmpty { footer(for: section) } }
             if section == .downloads {
                 Section {
                     ForEach(entries.filter { cleanupTitles.contains($0.title) }) { row in row.content }
@@ -546,7 +559,7 @@ struct SettingsView: View {
 
     @ViewBuilder private func settingsSectionPage(_ section: SettingsSection) -> some View {
         if section == .sources { SourcesView() }
-        else { settingsSectionForm(section).navigationTitle(section.title) }
+        else { settingsSectionForm(section).navigationTitle(LocalizedStringKey(section.title)) }
     }
 
     private func sectionSummary(_ section: SettingsSection) -> String {
@@ -579,8 +592,8 @@ struct SettingsView: View {
                         ForEach(SettingsSection.allCases) { section in
                             PushLink { settingsSectionPage(section) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Label(section.title, systemImage: section.systemImage)
-                                    Text(sectionSummary(section)).font(.caption).foregroundStyle(.secondary)
+                                    Label(LocalizedStringKey(section.title), systemImage: section.systemImage)
+                                    Text(LocalizedStringKey(sectionSummary(section))).font(.caption).foregroundStyle(.secondary)
                                 }.padding(.vertical, 3)
                             }
                             .id(section.id)
@@ -593,7 +606,7 @@ struct SettingsView: View {
                             row.content
                         }
                     } header: {
-                        Text(built.section.title)
+                        Text(LocalizedStringKey(built.section.title))
                     } footer: {
                         // Not while searching. A footer explains the rows that sat above
                         // it, and the search has filtered those: the Audio Quality note

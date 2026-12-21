@@ -374,6 +374,11 @@ struct ListenTogetherView: View {
         }
     }
 
+    private func duplicateIndices(in items: [PartyTrack], startingAt first: Int) -> Set<Int> {
+        var seen = Set<String>()
+        return Set(items.indices.dropFirst(first).filter { !seen.insert(items[$0].videoId).inserted })
+    }
+
     // MARK: - What is coming
 
     /**
@@ -385,20 +390,31 @@ struct ListenTogetherView: View {
      * somewhere else is describing a queue that nobody else can see.
      */
     private var queueSection: some View {
-        Section {
-            ForEach(Array(party.state.queue.items.enumerated()), id: \.element.videoId) { index, track in
+        let queue = party.state.queue
+        let current = Int(party.state.playback.queueIndex)
+        let first = max(0, current + 1)
+        let items = queue.items
+        let duplicates = duplicateIndices(in: items, startingAt: first)
+        return Section {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, track in
                 PartyQueueRow(
                     track: track,
-                    position: Int(party.state.playback.queueIndex),
-                    index: index,
-                    isCurrent: party.state.playback.track?.videoId == track.videoId,
+                    isCurrent: index == current,
                     canControl: party.state.canControl,
-                    onPlay: { playNow(track) },
-                    onRemove: {
-                        party.removeFromPartyQueue(track.videoId)
-                        toast.show("Removed from the queue", kind: .info)
+                    onPlay: { playNow(track) }
+                ) {
+                    if party.state.canControl && index >= first {
+                        QueueEditMenu(
+                            title: track.title, index: index,
+                            up: index > first, down: index + 1 < items.count,
+                            duplicate: duplicates.contains(index)
+                        ) { target in
+                            if !party.editQueue(queue, from: index, to: target) {
+                                toast.show("Queue or permissions changed. Try again.", kind: .failure)
+                            }
+                        }
                     }
-                )
+                }
             }
             if party.state.queue.items.isEmpty {
                 Text(PartyCopy.queueEmpty)
@@ -675,16 +691,14 @@ private struct PartyNowPlayingRow: View {
 ///
 /// The row is a button, not a switch, because tapping it means "this one, now, for
 /// everybody" — which is the only thing a queue row can mean once there is more than
-/// one person listening. The remove button is separate and last, so the row's own tap
+/// one person listening. The edit menu is separate and last, so the row's own tap
 /// target is not interrupted by a control that does something else.
-private struct PartyQueueRow: View {
+private struct PartyQueueRow<Actions: View>: View {
     let track: PartyTrack
-    let position: Int
-    let index: Int
     let isCurrent: Bool
     let canControl: Bool
     let onPlay: () -> Void
-    let onRemove: () -> Void
+    @ViewBuilder let actions: () -> Actions
 
     var body: some View {
         HStack(spacing: 12) {
@@ -715,15 +729,35 @@ private struct PartyQueueRow: View {
             }
             .buttonStyle(.plain)
             .disabled(!canControl)
-            if canControl {
-                Button(role: .destructive, action: onRemove) {
-                    Image(systemName: "minus.circle")
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Remove \(track.title.nonEmpty ?? "track") from the queue")
-            }
+            actions()
         }
         .padding(.vertical, 2)
+    }
+}
+
+/// Both party transports use final queue indices, not insertion offsets.
+struct QueueEditMenu: View {
+    let title: String
+    let index: Int
+    let up: Bool
+    let down: Bool
+    var duplicate = false
+    let edit: (Int?) -> Void
+
+    var body: some View {
+        Menu {
+            if up { Button("Move Up", systemImage: "arrow.up") { edit(index - 1) } }
+            if down { Button("Move Down", systemImage: "arrow.down") { edit(index + 1) } }
+            if duplicate {
+                Text("The server can only remove the first upcoming copy of this song.")
+            } else {
+                Button("Remove from Queue", systemImage: "trash", role: .destructive) { edit(nil) }
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Queue actions for \(title)")
     }
 }
 

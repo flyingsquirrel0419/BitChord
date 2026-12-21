@@ -100,6 +100,7 @@ fn stop_or_next_during_a_pending_swap_reports_rejection() {
             harness
                 .tx
                 .send(Command::SkipToPending {
+                    expected_sources: None,
                     skip_mix_enabled: false,
                     reply,
                 })
@@ -284,11 +285,29 @@ fn skip_promotes_queued_track_immediately() {
         .unwrap()
         .expect("a queued track must be visible to the skip peek");
     assert_eq!(queued.title, "Second");
+    // Same labels are not enough: an outdated successor identity must
+    // leave the pending source armed, so a retry with the correct source works.
+    harness.tx.send(Command::Play).unwrap();
+    let low = low.to_string_lossy().into_owned();
+    let high = high.to_string_lossy().into_owned();
+    for (current, successor) in [(&high, &high), (&low, &low)] {
+        let (reply, stale) = crossbeam_channel::bounded(1);
+        harness
+            .tx
+            .send(Command::SkipToPending {
+                expected_sources: Some((current.to_string(), successor.to_string())),
+                skip_mix_enabled: false,
+                reply,
+            })
+            .unwrap();
+        assert!(stale.recv_timeout(Duration::from_secs(5)).unwrap().is_err());
+    }
     // The skip opens it now and reports the handoff, like a load would.
     let (reply, skipped) = crossbeam_channel::bounded(1);
     harness
         .tx
         .send(Command::SkipToPending {
+            expected_sources: Some((low, high)),
             skip_mix_enabled: true,
             reply,
         })
@@ -313,6 +332,7 @@ fn skip_promotes_queued_track_immediately() {
     harness
         .tx
         .send(Command::SkipToPending {
+            expected_sources: None,
             skip_mix_enabled: false,
             reply,
         })
@@ -334,6 +354,7 @@ fn skip_with_nothing_armed_is_refused() {
     harness
         .tx
         .send(Command::SkipToPending {
+            expected_sources: None,
             skip_mix_enabled: false,
             reply,
         })

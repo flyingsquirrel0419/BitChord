@@ -253,7 +253,8 @@ object PartyOutgoingCodec {
 
     fun queueClear() = control(PartyOutgoing.QUEUE_CLEAR, buildJsonObject { })
 
-    fun queueMove(fromIndex: Int, toIndex: Int) = control(PartyOutgoing.QUEUE_MOVE, buildJsonObject {
+    fun queueMove(fromIndex: Int, toIndex: Int, videoId: String) = control(PartyOutgoing.QUEUE_MOVE, buildJsonObject {
+        put("videoId", videoId)
         put("fromIndex", fromIndex)
         put("toIndex", toIndex)
     })

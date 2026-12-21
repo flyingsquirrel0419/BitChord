@@ -246,7 +246,7 @@ extension PlaybackController {
             }
             guard let better else {
                 let explanation = lookupReport.explanation ?? "No verified upgrade was found. Playback continues from the original source."
-                log.record("quality upgrade: \(explanation)", about: mediaId)
+                log.record(PlaybackDebugLog.upgradeEvent(explanation), about: mediaId)
                 await MainActor.run { [weak self] in
                     guard let self, self.playGeneration == generation, self.current?.id == mediaId else { return }
                     self.sourceDecisionNotes[mediaId] = explanation
@@ -362,7 +362,7 @@ extension PlaybackController {
             let shouldPlan = await MainActor.run {
                 guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
                       self.loadedSourcePath == outgoing, self.current?.id == outgoingId else { return false }
-                if !PlaybackPreparationPolicy.canReplanUpgrade(
+                if !AnalysisPressure.current.allowsPlanning || !PlaybackPreparationPolicy.canReplanUpgrade(
                     enabled: self.automixEnabled, playing: self.isPlaying,
                     background: MusicUnderstandingAnalyzer.isBackgrounded,
                     duration: self.duration > 0 ? self.duration : outgoingDuration,

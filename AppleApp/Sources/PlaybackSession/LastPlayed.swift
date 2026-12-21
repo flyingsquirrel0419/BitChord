@@ -153,7 +153,7 @@ enum LastPlayed {
 
         var entry: QueueEntry {
             QueueEntry(
-                id: id, title: title, artist: artist, source: source,
+                id: id, title: title, artist: isLocal ? artist : QueueEntry.youtubeArtist(artist), source: source,
                 thumbnailUrl: thumbnailUrl, durationText: durationText,
                 albumName: albumName, artworkData: nil, isLocal: isLocal,
                 fromAutoplay: fromAutoplay, artistId: artistId, albumId: albumId,

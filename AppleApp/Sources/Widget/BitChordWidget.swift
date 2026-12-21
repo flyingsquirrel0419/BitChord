@@ -3,14 +3,6 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
-// The §9 widget, snapshot-driven per the parity contract: ready-to-play
-// state with no position, prev/next availability dimmed not removed, dark
-// gradient placeholder when there is no art, single-entry timeline pushed by
-// WidgetStatePublisher. The extension never links native-core and never
-// touches the network. Tapping opens the player (deep link §9).
-
-private let groupDefaults = UserDefaults(suiteName: "group.app.bitchord.BitChord")
-
 struct MediaWidgetEntry: TimelineEntry {
     let date: Date
     let title: String
@@ -21,8 +13,7 @@ struct MediaWidgetEntry: TimelineEntry {
     let artwork: Data?
     let hasSession: Bool
 
-    /// Upstream's last-played fallback: the widget is never blank after a
-    /// first play, so an empty snapshot renders the placeholder, not nothing.
+    /// A new install or an empty queue still offers a link to the player.
     static let empty = MediaWidgetEntry(
         date: .now, title: "BitChord", artist: "Nothing queued",
         playing: false, canNext: false, canPrevious: false,
@@ -38,25 +29,21 @@ struct MediaWidgetProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MediaWidgetEntry>) -> Void) {
-        // Single entry: freshness is push-driven by WidgetStatePublisher's
-        // reloadTimelines, never polled (spec §9).
-        completion(Timeline(entries: [snapshot()], policy: .never))
+        // Recover if a reload was deferred or a first read raced app launch.
+        completion(Timeline(entries: [snapshot()], policy: .after(Date().addingTimeInterval(900))))
     }
 
     private func snapshot() -> MediaWidgetEntry {
-        guard let defaults = groupDefaults, let title = defaults.string(forKey: "widget.title") else {
-            return .empty
+        guard let file = MediaWidgetSnapshot.file() else {
+            // A signer can omit App Groups. Keep the host controls reachable.
+            return MediaWidgetEntry(date: .now, title: "BitChord", artist: "Shared storage unavailable",
+                                    playing: false, canNext: true, canPrevious: true,
+                                    artwork: nil, hasSession: false)
         }
-        return MediaWidgetEntry(
-            date: .now,
-            title: title,
-            artist: defaults.string(forKey: "widget.artist") ?? "",
-            playing: defaults.bool(forKey: "widget.playing"),
-            canNext: defaults.bool(forKey: "widget.canNext"),
-            canPrevious: defaults.bool(forKey: "widget.canPrevious"),
-            artwork: defaults.string(forKey: "widget.artworkPath").flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0)) },
-            hasSession: true
-        )
+        guard let value = MediaWidgetSnapshot.read(file) else { return .empty }
+        return MediaWidgetEntry(date: .now, title: value.title, artist: value.artist,
+                                playing: value.playing, canNext: value.canNext,
+                                canPrevious: value.canPrevious, artwork: value.artwork, hasSession: true)
     }
 }
 
@@ -89,7 +76,7 @@ struct MediaWidgetView: View {
                         HStack(spacing: 6) {
                             Image(systemName: entry.playing ? "pause.fill" : "play.fill")
                                 .font(.system(size: 10, weight: .bold))
-                            Text(entry.playing ? "Playing" : "Ready to play")
+                            Text(entry.playing ? LocalizedStringKey("Playing") : LocalizedStringKey("Ready to play"))
                                 .font(.caption2.weight(.medium))
                         }
                         .foregroundStyle(entry.playing ? Color.accentColor : .secondary)
@@ -99,14 +86,15 @@ struct MediaWidgetView: View {
                 if family != .systemSmall {
                     HStack(spacing: 16) {
                         Button(intent: WidgetTransportIntent(command: "previous")) {
-                            Image(systemName: "backward.fill")
+                            Image(systemName: "backward.fill").accessibilityLabel(Text("Previous"))
                         }
                         .disabled(!entry.canPrevious)
                         Button(intent: WidgetTransportIntent(command: "toggle")) {
                             Image(systemName: entry.playing ? "pause.fill" : "play.fill")
+                                .accessibilityLabel(entry.playing ? Text("Pause") : Text("Play"))
                         }
                         Button(intent: WidgetTransportIntent(command: "next")) {
-                            Image(systemName: "forward.fill")
+                            Image(systemName: "forward.fill").accessibilityLabel(Text("Next"))
                         }
                         .disabled(!entry.canNext)
                         Spacer(minLength: 0)
@@ -120,8 +108,16 @@ struct MediaWidgetView: View {
             VStack(spacing: 6) {
                 Image(systemName: "music.note")
                     .foregroundStyle(.secondary)
-                Text("BitChord")
-                    .font(.callout.weight(.semibold))
+                Text(entry.title).font(.callout.weight(.semibold))
+                Text(LocalizedStringKey(entry.artist)).font(.caption).foregroundStyle(.secondary)
+                if entry.canNext {
+                    HStack {
+                        Button(intent: WidgetTransportIntent(command: "previous")) { Image(systemName: "backward.fill").accessibilityLabel(Text("Previous")) }
+                        Button(intent: WidgetTransportIntent(command: "toggle")) { Image(systemName: "playpause.fill").accessibilityLabel(Text("Play or pause")) }
+                        Button(intent: WidgetTransportIntent(command: "next")) { Image(systemName: "forward.fill").accessibilityLabel(Text("Next")) }
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
@@ -160,7 +156,7 @@ private extension Image {
 
 struct BitChordMediaWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "BitChordMediaWidget", provider: MediaWidgetProvider()) { entry in
+        StaticConfiguration(kind: MediaWidgetSnapshot.kind, provider: MediaWidgetProvider()) { entry in
             MediaWidgetView(entry: entry)
         }
         .configurationDisplayName("BitChord")
@@ -174,21 +170,6 @@ struct BitChordMediaWidget: Widget {
 struct BitChordWidgetBundle: WidgetBundle {
     var body: some Widget {
         BitChordMediaWidget()
-    }
-}
-
-struct WidgetTransportIntent: AppIntent {
-    static var title: LocalizedStringResource = "BitChord Transport"
-    static var isDiscoverable = false
-
-    @Parameter(title: "Command")
-    var command: String
-
-    init() { command = "toggle" }
-    init(command: String) { self.command = command }
-
-    func perform() async throws -> some IntentResult {
-        UserDefaults(suiteName: "group.app.bitchord.BitChord")?.set(command, forKey: "widget.command")
-        return .result()
+        LiveLyricsWidget()
     }
 }

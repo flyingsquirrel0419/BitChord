@@ -54,6 +54,9 @@ struct DetailView: View {
     @State private var canvasFallbackURL: URL?
     @State private var pinned = false
     @State private var scrolledPastHeader = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var artistScroll = ArtistScroll()
+
     /// Narrows the track list in place, like upstream's search circle in the
     /// release header. Off until tapped, so a long list reads as a list first.
     @State private var searching = false
@@ -108,6 +111,11 @@ struct DetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let page, kind(of: page) == .artist, !reduceMotion {
+                ToolbarItem(placement: .principal) {
+                    ArtistBarTitle(title: page.title.isEmpty ? initialTitle : page.title, scroll: artistScroll)
+                }
+            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 detailActionsMenu(page: page)
                 TopBarAccountButton()
@@ -130,6 +138,8 @@ struct DetailView: View {
             Button("Cancel", role: .cancel) {}
         }
         .task(id: auth.sessionEpoch) {
+            let measuredAt = PlaybackDebugLog.beginTiming()
+            defer { PlaybackDebugLog.finish(measuredAt, "screen detail") }
             page = nil; continuation = nil; headerArt = nil
             saving = false; subscribing = false; subscriptionOverride = nil
             pinned = PlaylistPinning.pinnedIds().contains(browseId)
@@ -227,6 +237,7 @@ struct DetailView: View {
             // the sleeve it just laid out.
             let headerHeight = isArtist ? artHeight + 44 : releaseSleeve(width) + 170
 
+            let moving = isArtist && !reduceMotion
             ScrollView {
                 VStack(spacing: 0) {
                     if isArtist {
@@ -330,9 +341,18 @@ struct DetailView: View {
                 }
                 .padding(.bottom, 36)
             }
-            .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y > (headerHeight - 50)
-            } action: { _, isScrolled in
+            .onScrollGeometryChange(for: ArtistHeaderPosition.self) { geometry in
+                ArtistHeaderPosition(offset: geometry.contentOffset.y, threshold: headerHeight - 50,
+                                     moving: moving)
+            } action: { _, position in
+                artistScroll.position = position
+                let isScrolled = position.past
+                #if os(iOS)
+                if moving {
+                    if scrolledPastHeader != isScrolled { scrolledPastHeader = isScrolled }
+                    return
+                }
+                #endif
                 if scrolledPastHeader != isScrolled {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         scrolledPastHeader = isScrolled
@@ -463,13 +483,15 @@ struct DetailView: View {
                 .allowsHitTesting(false)
             }
             .frame(height: artHeight)
-            .frame(maxHeight: .infinity, alignment: .top)
             .overlay(alignment: .bottom) {
                 mergeBand(tint: tint)
                     .frame(height: 80)
                     .offset(y: 20)
                     .allowsHitTesting(false)
             }
+
+            .modifier(ArtistPhotoCollapse(scroll: artistScroll, height: artHeight, enabled: !reduceMotion))
+            .frame(maxHeight: .infinity, alignment: .top)
 
             VStack(spacing: 6) {
                 if let signature = artistSignature, signature.artistName == signatureRequest?.name,
@@ -1881,3 +1903,65 @@ private struct CircleMenuButton<Content: View>: View {
         .help(label)
     }
 }
+
+// Scroll distance is the only clock. Keep the ordinary title threshold for
+// other detail pages and for people who prefer reduced motion.
+private struct ArtistHeaderPosition: Equatable {
+    let past: Bool
+    let shrink: CGFloat
+    let title: Double
+
+    init(offset: CGFloat, threshold: CGFloat, moving: Bool) {
+        past = offset > threshold
+        let end = max(1, threshold)
+        let fraction = moving ? offset / end : 0
+        shrink = min(1, max(0, (fraction - 0.30) / 0.44))
+        title = Double(min(1, max(0, (fraction - 0.70) / 0.18)))
+    }
+}
+
+@Observable private final class ArtistScroll {
+    var position = ArtistHeaderPosition(offset: 0, threshold: 1, moving: false)
+}
+
+// Only these small views observe per-frame changes. The shelves and artwork
+// decoder do not depend on scroll position.
+private struct ArtistPhotoCollapse: ViewModifier {
+    let scroll: ArtistScroll
+    let height: CGFloat
+    let enabled: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            let position = scroll.position
+            let scale = 1 - position.shrink * (1 - min(1, 32 / max(1, height)))
+            content
+                .clipShape(RoundedRectangle(cornerRadius: height * position.shrink / 2, style: .continuous))
+                .scaleEffect(scale, anchor: .bottom)
+                .offset(y: -min(54, height * 0.13) * position.shrink)
+                .opacity(1 - position.title)
+                .transaction { $0.animation = nil }
+        } else {
+            content
+        }
+    }
+}
+
+#if os(iOS)
+private struct ArtistBarTitle: View {
+    let title: String
+    let scroll: ArtistScroll
+
+    var body: some View {
+        let fraction = scroll.position.title
+        Text(title)
+            .font(.headline)
+            .lineLimit(1)
+            .opacity(fraction)
+            .offset(y: CGFloat(1 - fraction) * 6)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHidden(fraction < 0.5)
+            .transaction { $0.animation = nil }
+    }
+}
+#endif

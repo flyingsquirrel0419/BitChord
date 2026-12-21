@@ -89,6 +89,9 @@ extension PlaybackController {
             materialized = ordered
             materializedIndex = index
         }
+        #if os(iOS)
+        defer { LiveLyricsController.shared.playbackRequested(self) }
+        #endif
         let selected = materialized[materializedIndex]
         queue = materialized
         playbackContext = context
@@ -146,7 +149,7 @@ extension PlaybackController {
         continuationToken: String? = nil
     ) {
         if isPlaybackContextActive(contextID) {
-            togglePlayPause()
+            toggleFromPlayerUI()
         } else {
             play(entries, at: index, context: title, contextID: contextID, shuffleRequested: shuffleRequested,
                  shuffleStart: true, boundedContext: true, continuationToken: continuationToken)
@@ -446,11 +449,9 @@ extension PlaybackController {
             nowPlaying.update(
                 id: entry.id, title: entry.title, artist: entry.artist,
                 duration: duration, artworkData: entry.artworkData,
-                thumbnailUrl: entry.thumbnailUrl, isPlaying: false, position: position
+                thumbnailUrl: entry.thumbnailUrl, isPlaying: false, position: position,
+                isExplicit: entry.isExplicit
             )
-            widgetPublisher.publish(entry: entry, isPlaying: false,
-                                    canNext: playingIndex + 1 < queue.count,
-                                    canPrevious: playingIndex > 0)
             // A restored track is paused, not unloaded: its lyric is a network
             // lookup with no audio behind it, and without it the pane claims
             // "No lyrics for this track." about a song nobody has asked yet.
@@ -473,7 +474,7 @@ extension PlaybackController {
         #if os(iOS)
         let room = DirectListening.shared
         if room.following && intentSuppression == 0 {
-            for entry in entries.reversed() { room.enqueue(entry, next: true) }
+            room.enqueueNext(entries)
             return
         }
         #endif

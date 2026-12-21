@@ -44,7 +44,8 @@ actor StreamFileCache {
         let wifi = PlatformSettings.shared.getString(key: "audio_quality_wifi", default: "LOSSLESS")
         let cellular = PlatformSettings.shared.getString(key: "audio_quality_cellular", default: "LOSSLESS")
         let musicOnly = PlatformSettings.shared.getBoolean(key: "prefer_music_only", default: false)
-        return "\(wifi)|\(cellular)|\(musicOnly)"
+        let codec = PlatformSettings.shared.getString(key: "ytm_codec_preference", default: "AUTO")
+        return "\(wifi)|\(cellular)|\(musicOnly)|\(codec)"
     }
     private func manifestURL(_ path: String) -> URL { URL(fileURLWithPath: path).appendingPathExtension("json") }
     private func hashFile(_ path: String) -> String? {
@@ -66,10 +67,15 @@ actor StreamFileCache {
     }
 
     /// Network ceilings limit fetched bytes, not files already on disk. Keep the
-    /// music-video preference separate so a preference change still takes effect.
+    /// music-video and codec preferences separate so a preference change still
+    /// takes effect. Identities saved before the codec preference existed carry
+    /// three components; the missing codec rung reads as the default "AUTO".
     nonisolated static func compatiblePlaybackIdentity(_ saved: String, _ current: String) -> Bool {
         let old = saved.split(separator: "|"), new = current.split(separator: "|")
-        return old.count == 3 && new.count == 3 ? old[2] == new[2] : saved == current
+        guard old.count >= 3, new.count >= 3 else { return saved == current }
+        let oldCodec = old.count >= 4 ? old[3] : "AUTO"
+        let newCodec = new.count >= 4 ? new[3] : "AUTO"
+        return old[2] == new[2] && oldCodec == newCodec
     }
 
     private func aliasedFiles(for id: String) -> [URL] {
@@ -437,7 +443,7 @@ actor CanvasFileCache {
             DiskCache.allowLockedPlayback(dest)
             return dest
         }
-        guard let (data, response) = try? await URLSession.shared.data(for: CanvasMediaRequest.download(remote)),
+        guard let (data, response) = try? await NetworkTiming.data(CanvasMediaRequest.download(remote)),
               !data.isEmpty, let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               ["video/mp4", "video/quicktime", "video/x-m4v"].contains(response.mimeType?.lowercased() ?? "") else { return nil }
         do {
@@ -554,7 +560,7 @@ actor CanvasFileCache {
     }
 
     private func download(_ remote: URL, to dest: URL) async -> URL {
-        guard let (data, response) = try? await URLSession.shared.data(for: CanvasMediaRequest.download(remote)),
+        guard let (data, response) = try? await NetworkTiming.data(CanvasMediaRequest.download(remote)),
               !data.isEmpty else { return remote }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             PlaybackDebugLog.shared.record("animated artwork download failed HTTP \(http.statusCode) host=\(remote.host ?? "unknown")")

@@ -36,11 +36,9 @@ extension PlaybackController {
                 id: current.id, title: current.title, artist: current.artist,
                 duration: duration, artworkData: current.artworkData,
                 thumbnailUrl: current.thumbnailUrl,
-                isPlaying: newState == .playing
+                isPlaying: newState == .playing, isExplicit: current.isExplicit
             )
         }
-        widgetPublisher.publish(entry: current, isPlaying: newState == .playing,
-                                canNext: canPlayNext, canPrevious: canPlayPrevious)
         if newState == .stopped {
             nowPlaying.stop()
         }
@@ -113,7 +111,8 @@ extension PlaybackController {
             nowPlaying.update(
                 id: entry.id, title: entry.title, artist: entry.artist,
                 duration: info.durationSeconds, artworkData: entry.artworkData,
-                thumbnailUrl: entry.thumbnailUrl, isPlaying: isPlaying, position: position
+                thumbnailUrl: entry.thumbnailUrl, isPlaying: isPlaying, position: position,
+                isExplicit: entry.isExplicit
             )
             engineLoadedId = entry.id
             loadedSourcePath = info.source
@@ -299,6 +298,7 @@ extension PlaybackController {
     }
 
     func handleError(_ message: String) {
+        debugLog.health(.playbackError)
         lastError = message
         if let id = current?.id, QualityUpgrade.forcedStream(id) != nil {
             QualityUpgrade.refuseUpgrades(id)

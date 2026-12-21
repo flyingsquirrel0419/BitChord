@@ -15,7 +15,7 @@ extension QueueEntry {
         QueueEntry(
             id: song.videoId,
             title: song.title,
-            artist: song.artist,
+            artist: song.localPath == nil ? youtubeArtist(song.artist) : song.artist,
             source: song.localPath ?? "",
             thumbnailUrl: song.thumbnailUrl,
             durationText: song.durationText,
@@ -134,7 +134,12 @@ final class PlaybackController {
 
     let engine = PlayerEngine()
 
-    var state: PlaybackState = .stopped
+    var state: PlaybackState = .stopped {
+        didSet {
+            if oldValue != state { LoadingMonitor.shared.playbackChanged() }
+            if state == .playing && oldValue != state { debugLog.health(.recovered) }
+        }
+    }
     var current: QueueEntry?
     /// Shelf or collection that started this queue, for the player caption.
     var playbackContext: String?
@@ -151,11 +156,17 @@ final class PlaybackController {
     @ObservationIgnored var contextWindowInstalling = false
     @ObservationIgnored var contextWindowGeneration: UInt64 = 0
     @ObservationIgnored var contextContinuationTask: Task<Void, Never>?
+    // Relative room offsets expire on every queue mutation, even a swap of identical tracks.
+    @ObservationIgnored private(set) var roomQueueRevision = UUID()
     var queue: [QueueEntry] = [] {
-        didSet { refreshUpcomingURLPrefetch() }
+        didSet {
+            roomQueueRevision = UUID()
+            refreshUpcomingURLPrefetch()
+        }
     }
     var playingIndex: Int = 0 {
         didSet {
+            if playingIndex != oldValue { roomQueueRevision = UUID() }
             refreshUpcomingURLPrefetch()
             maintainContextWindow()
         }
@@ -342,7 +353,7 @@ final class PlaybackController {
                 : LyricPreview()
         }
     }
-    private var lyricPreview = LyricPreview()
+    private(set) var lyricPreview = LyricPreview()
 
     func previewLyric(at position: Double, offsetMs: Int32) -> String? {
         guard let index = lyricPreview.row(at: position, offsetMs: offsetMs) else { return nil }
@@ -389,6 +400,15 @@ final class PlaybackController {
     @ObservationIgnored var lyricsAlignmentTask: Task<Void, Never>?
     var canvasURL: URL?
     var canvasFallbackURL: URL?
+    /// Independent square-format motion cover for the square sleeve/header.
+    /// Distinct from [canvasURL], which feeds the fullscreen lyrics backdrop.
+    /// Falls back to [canvasURL] when the provider has no square rendition.
+    var canvasSquareURL: URL?
+    /// Dedicated fullscreen lyrics backdrop. Always prefers Spotify's clip
+    /// when Spotify matched, independent of which provider supplied the
+    /// square cover — cross-provider pairing. Falls back to [canvasURL]
+    /// when no dedicated backdrop was resolved.
+    var canvasBackdropURL: URL?
     /// Source returned with the active canvas payload (`SPOTIFY` or another
     /// provider). Kept with the clip so a version change does not lose it.
     var canvasSource: String?
@@ -544,6 +564,8 @@ final class PlaybackController {
     /// Prefetched headers are held by source until the mixer reports handoff.
     var loadedSourceHeaders: [String: String] = [:]
     var sourceHeadersByPath: [String: [String: String]] = [:]
+    var manualSkipCandidate: (entryID: String, entrySource: String, path: String, generation: UInt64, revision: UInt64)?
+    var pendingManualSkip: (token: UUID, target: Int, generation: UInt64, revision: UInt64, resume: UInt64)?
     /// Invalidates an older source-resolution or analysis task when the queue
     /// changes without changing the currently playing track.
     var queueNextRevision: UInt64 = 0
@@ -559,6 +581,8 @@ final class PlaybackController {
     var restoredStart: (entryId: String, position: Double)?
     private var lastPersistAt = Date.distantPast
 
+    @ObservationIgnored private var previousUnderruns: UInt64 = 0
+    @ObservationIgnored private var previousRebuilds: UInt64 = 0
     private var positionTimer: Timer?
     var started = false
     /// The output stream must exist before a restored track is loaded into the
@@ -578,7 +602,9 @@ final class PlaybackController {
     @ObservationIgnored var playbackStartTask: Task<Void, Never>?
 #endif
     let nowPlaying = NowPlayingController()
-    let widgetPublisher = WidgetStatePublisher()
+    #if os(iOS)
+    private let widgetPublisher = WidgetStatePublisher()
+    #endif
     let headTracker = HeadTracker()
     /// Session route-change observers. Held so they stay registered for the
     /// life of the controller; releasing them is what unsubscribes.
@@ -591,10 +617,12 @@ final class PlaybackController {
 #if os(iOS)
         debugLog.record("audio mixing preference restored value=\(mixWithOtherAudio) saved=\(UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil)")
 #endif
-        _ = LoadingMonitor.shared
+        LoadingMonitor.shared.attach(self)
         _ = LaunchReadiness.shared
         let configuredSpeed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
         playbackRate = configuredSpeed.isFinite ? min(max(configuredSpeed, 0.5), 2.0) : 1.0
+        let configuredPitch = PlatformSettings.shared.getFloat(key: "pitch_semitones", default: 0)
+        pitchSemitones = configuredPitch.isFinite ? min(max(configuredPitch, -12), 12) : 0
         engine.registerCallback(callback: EngineCallbacks(controller: self))
         // `didSet` does not run for the initial value: without this the engine
         // plays at its own default of full gain until something moves the slider.
@@ -722,6 +750,9 @@ final class PlaybackController {
         // session was up never gets pulled, so the track played in silence.
         QualityUpgrade.forgetLastSession()
         restoreSession()
+        #if os(iOS)
+        widgetPublisher.observe(self)
+        #endif
     }
 
     @ObservationIgnored private let modelReload = AutomixReload()
@@ -748,8 +779,10 @@ final class PlaybackController {
         let spatial = PlatformSettings.shared.getBoolean(key: "spatial_audio", default: false) && AudioRouteState.shared.permitsCustomSpatial
         let skip = PlatformSettings.shared.getBoolean(key: "skip_silence", default: false)
         let speed = PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)
+        let pitch = PlatformSettings.shared.getFloat(key: "pitch_semitones", default: 0)
         let startBitPerfect = effectiveBitPerfectOutput
         playbackRate = Double(speed).isFinite ? min(max(Double(speed), 0.5), 2.0) : 1.0
+        pitchSemitones = pitch.isFinite ? min(max(pitch, -12), 12) : 0
         let eq = Self.currentEqTuning()
         engineStartupTask = Task.detached(priority: .utility) { [weak self] in
             do {
@@ -782,6 +815,7 @@ final class PlaybackController {
                 try eng.setSpatialEnabled(enabled: spatial)
                 try eng.setSkipSilence(enabled: skip)
                 try eng.setPlaybackSpeed(speed: speed)
+                try eng.setPitchSemitones(semitones: pitch)
                 try eng.setEqTuning(
                     enabled: eq.enabled,
                     gainsDb: eq.gains,
@@ -807,7 +841,17 @@ final class PlaybackController {
             Task { @MainActor in
                 guard let self else { return }
                 for event in drainTechnicalEvents() { self.debugLog.record(event) }
-                self.pollWidgetCommands()
+                let health = self.engine.outputHealth()
+                if health.callbackUnderruns > self.previousUnderruns {
+                    let delta = health.callbackUnderruns - self.previousUnderruns
+                    self.debugLog.health(.underruns(delta))
+                    LoadingMonitor.shared.underrun(delta)
+                }
+                self.previousUnderruns = health.callbackUnderruns
+                if health.outputRebuilds != self.previousRebuilds {
+                    self.previousRebuilds = health.outputRebuilds
+                    self.debugLog.record("audio output rebuilds=\(health.outputRebuilds)")
+                }
                 self.pollStreamRecovery()
                 guard self.state == .playing else { return }
                 // Load/handoff snapshots precede the first rendered chunk. Refresh
@@ -824,17 +868,20 @@ final class PlaybackController {
                    let resolvedAt = sample.resolvedAt,
                    let firstBufferAt = sample.firstBufferAt,
                    self.position > sample.initialPosition + 0.01 {
-                    let audibleAt = ProcessInfo.processInfo.systemUptime
-                    let summary = String(
-                        format: "latency: tap→resolved %.0fms, →first buffer %.0fms, →first audible %.0fms (%@, %@)",
-                        (resolvedAt - sample.startedAt) * 1_000,
-                        (firstBufferAt - sample.startedAt) * 1_000,
-                        (audibleAt - sample.startedAt) * 1_000,
-                        sample.cacheState as NSString,
-                        sample.client as NSString
-                    )
-                    PlaybackDebugLog.shared.record(summary, about: sample.entryID)
                     self.pendingPlaybackLatency = nil
+                    if self.debugLog.developerEnabled {
+                        let audibleAt = ProcessInfo.processInfo.systemUptime
+                        let summary = String(
+                            format: "latency: tap→resolved %.0fms, →first buffer %.0fms, →first audible %.0fms (%@, %@)",
+                            (resolvedAt - sample.startedAt) * 1_000,
+                            (firstBufferAt - sample.startedAt) * 1_000,
+                            (audibleAt - sample.startedAt) * 1_000,
+                            sample.cacheState as NSString,
+                            sample.client as NSString
+                        )
+                        PlaybackDebugLog.shared.record(summary, about: sample.entryID)
+                        LoadingMonitor.shared.playbackLatency((audibleAt - sample.startedAt) * 1000, cached: sample.cacheState == "cached", resolution: (resolvedAt - sample.startedAt) * 1000)
+                    }
                 }
                 // The periodic output-health NSLog that used to sit here is
                 // gone: every figure it carried — buffered frames, silent
@@ -1053,7 +1100,9 @@ final class PlaybackController {
     /// When [position] was last read from the engine. See [livePosition].
     @ObservationIgnored var positionSampledAt = Date.distantPast
     /// The engine advances source time at this rate between position polls.
-    @ObservationIgnored var playbackRate = 1.0
+    var playbackRate = 1.0
+    /// Independent pitch shift in semitones, −12…+12. 0 = neutral.
+    var pitchSemitones: Float = 0.0
 
     var resolvedOrigin: [String: ResolvedSource.Origin] = [:]
     var resolvedProviderName: [String: String] = [:]

@@ -17,8 +17,10 @@ enum Haptic {
 /// Tiny helper over `UIImpactFeedbackGenerator` / `NSHapticFeedbackManager`.
 /// Respects Reduce Motion and a process-wide enabled flag.
 enum Haptics {
-    /// Set to false to mute every call without tearing the UI wiring out.
-    static var isEnabled = true
+    static let preferenceKey = "haptic_feedback_enabled"
+    static var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: preferenceKey) as? Bool ?? true
+    }
 
     static func play(_ haptic: Haptic) {
         guard isEnabled, !reduceMotion else { return }

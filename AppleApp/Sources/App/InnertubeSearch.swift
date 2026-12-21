@@ -38,7 +38,7 @@ struct SearchHitDTO: Codable, Identifiable, Hashable {
         guard let raw = subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
             return ""
         }
-        let segments = raw.components(separatedBy: " • ").map { $0.trimmingCharacters(in: .whitespaces) }
+        let segments = QueueEntry.youtubeArtist(raw).components(separatedBy: " • ").map { $0.trimmingCharacters(in: .whitespaces) }
         return segments.first { segment in
             !segment.isEmpty && !["song", "video", "album", "single", "ep", "artist", "playlist", "unknown artist"].contains(segment.lowercased()) &&
                 segment.range(of: #"^\d+:\d{2}$"#, options: .regularExpression) == nil

@@ -187,7 +187,7 @@ struct PlaybackPill: View {
                         system: controller.playerPlaying ? "pause.fill" : "play.fill",
                         glyph: 17
                     ) {
-                        controller.togglePlayPause()
+                        controller.toggleFromPlayerUI()
                     }
                     .disabled(controller.playerTrack == nil)
                 }
@@ -629,7 +629,7 @@ struct PlaybackPill: View {
         HStack(spacing: inline ? 2 : 8) {
             Button {
                 Haptics.play(controller.playerPlaying ? .pause : .resume)
-                controller.togglePlayPause()
+                controller.toggleFromPlayerUI()
             } label: {
                 if controller.playerBuffering {
                     ProgressView().controlSize(.small).frame(width: 22, height: 22)
@@ -688,7 +688,7 @@ struct PlaybackPill: View {
             } else {
                 Button {
                     Haptics.play(controller.playerPlaying ? .pause : .resume)
-                    controller.togglePlayPause()
+                    controller.toggleFromPlayerUI()
                 } label: {
                     Image(systemName: controller.playerPlaying ? "pause.fill" : "play.fill")
                         .scaledFont(size: 18, weight: .semibold)
