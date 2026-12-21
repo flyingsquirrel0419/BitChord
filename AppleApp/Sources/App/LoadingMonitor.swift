@@ -11,6 +11,7 @@ struct PerformanceSession {
     var latency = 0.0, starts = 0, matches = 0, checks = 0
 
     var cachedLatency = 0.0, cachedStarts = 0
+    var coldResolution = 0.0, coldResolutions = 0
     var lastThermal: Int?
     private var played = 0.0
     private var playingSince: Double?
@@ -28,10 +29,16 @@ struct PerformanceSession {
         Int(played + (playingSince.map { max(0, time - $0) } ?? 0))
     }
 
-    mutating func recordLatency(_ ms: Double, cached: Bool) {
+    mutating func recordLatency(_ ms: Double, cached: Bool, resolution: Double? = nil) {
         latency += ms
         starts += 1
-        if cached { cachedLatency += ms; cachedStarts += 1 }
+        if cached {
+            cachedLatency += ms
+            cachedStarts += 1
+        } else if let resolution, resolution >= 0, resolution <= ms {
+            coldResolution += resolution
+            coldResolutions += 1
+        }
     }
 
     mutating func sample(cpu: Double, seconds: Double, mb: Int) {
@@ -67,6 +74,7 @@ struct PerformanceSession {
         Playback latency avg   \(latencyText)
         Cached latency avg     \(breakdown(cachedLatency, cachedStarts))
         Cold latency avg       \(breakdown(latency - cachedLatency, starts - cachedStarts))
+        Cold tap→resolved avg  \(breakdown(coldResolution, coldResolutions))
         Background lyric sync  \(sync)
         """
     }
@@ -234,9 +242,9 @@ final class LoadingMonitor {
         if log.developerEnabled { metrics.underruns += count }
     }
 
-    func playbackLatency(_ ms: Double, cached: Bool) {
+    func playbackLatency(_ ms: Double, cached: Bool, resolution: Double) {
         guard log.developerEnabled else { return }
-        metrics.recordLatency(ms, cached: cached)
+        metrics.recordLatency(ms, cached: cached, resolution: resolution)
     }
 
     func readback(_ matched: Bool) {
