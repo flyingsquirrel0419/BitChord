@@ -42,6 +42,8 @@ for i in 0..<7 {
     log.record("run-\(i)")
     log.health(.environment(rate: 48000, bitPerfect: true))
     log.health(.environment(rate: 48000, bitPerfect: true))
+    for _ in 0..<31 { log.health(.underruns(11)) }
+    log.health(.underruns(4))
     log.markCleanExit()
 }
 for folder in [directory, directory.appendingPathComponent("General")] {
@@ -50,7 +52,10 @@ for folder in [directory, directory.appendingPathComponent("General")] {
     for file in files {
         let body = try String(contentsOf: file, encoding: .utf8)
         precondition(!body.contains("run-0") && !body.contains("run-1"))
-        if folder != directory { precondition(body.components(separatedBy: "environment").count == 2) }
+        if folder != directory {
+            precondition(body.components(separatedBy: "environment").count == 2)
+            precondition(body.contains("underruns(345)") && body.components(separatedBy: "underruns(").count == 2)
+        }
     }
 }
 print("PASS session metrics, persistence, retention and environment deduplication")

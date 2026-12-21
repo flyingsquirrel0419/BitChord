@@ -97,8 +97,36 @@ final class PlaybackDebugLog: @unchecked Sendable {
         }
     }
 
+    // Only touched on writer. Coalesce polling deltas until a quiet second,
+    // preserving the first timestamp and bounding the delay on long drains.
+    private var pendingUnderruns: UInt64 = 0
+    private var burstStart = Date()
+    private var flushWork: DispatchWorkItem?
+
+    private func flushUnderruns() {
+        flushWork?.cancel()
+        flushWork = nil
+        guard pendingUnderruns > 0 else { return }
+        append("\(burstStart.ISO8601Format()) \(Health.underruns(pendingUnderruns))\n", to: .general)
+        pendingUnderruns = 0
+    }
+
     func health(_ event: Health) {
         writer.async { [self] in
+            if case .underruns(let count) = event {
+                if pendingUnderruns == 0 { burstStart = Date() }
+                pendingUnderruns += count
+                flushWork?.cancel()
+                if Date().timeIntervalSince(burstStart) >= 10 {
+                    flushUnderruns()
+                } else {
+                    let work = DispatchWorkItem { [weak self] in self?.flushUnderruns() }
+                    flushWork = work
+                    writer.asyncAfter(deadline: .now() + 1, execute: work)
+                }
+                return
+            }
+            flushUnderruns()
             switch event {
             case .playbackError, .recoveryStarted, .interruptionBegan: needsRecovery = true
             case .recovered:
@@ -168,6 +196,7 @@ final class PlaybackDebugLog: @unchecked Sendable {
 
     func markCleanExit() {
         writer.sync {
+            flushUnderruns()
             append("RUN CLEAN EXIT\n", to: .general)
             if developerEnabled { append("RUN CLEAN EXIT\n", to: .developer) }
         }
@@ -176,6 +205,7 @@ final class PlaybackDebugLog: @unchecked Sendable {
     func clear(_ channel: Channel) throws {
         if channel == .developer { lock.withLock { lines.removeAll() } }
         try writer.sync {
+            if channel == .general { pendingUnderruns = 0; flushUnderruns() }
             for file in files(channel) { try FileManager.default.removeItem(at: file) }
             if channel == .general { environment = nil }
             if channel == .general || developerEnabled { start(channel) }
@@ -184,6 +214,7 @@ final class PlaybackDebugLog: @unchecked Sendable {
 
     func export(_ channel: Channel, summary: String = "", snapshot: String = "") throws -> URL {
         try writer.sync {
+            flushUnderruns()
             var report = "BitChord \(channel) report\n"
             if channel == .developer {
                 guard developerEnabled else { throw CocoaError(.fileReadNoPermission) }
