@@ -306,12 +306,19 @@ extension PlaybackController {
     func advanceToNext(userInitiated: Bool) {
         if userInitiated { noteLocalIntent() }
         guard !queue.isEmpty else { return }
+        // Count another Next from the requested slot while promotion is in flight.
+        var cursor = playingIndex
+        if userInitiated, let pending = pendingManualSkip,
+           pending.generation == playGeneration, pending.revision == queueNextRevision,
+           pending.resume == resumeGeneration, queue.indices.contains(pending.target) {
+            cursor = pending.target
+        }
         let target: Int
-        if let next = nextPlayableIndex(after: playingIndex) {
+        if let next = nextPlayableIndex(after: cursor) {
             target = next
-        } else if userInitiated, playingIndex + 1 < queue.count {
+        } else if userInitiated, cursor + 1 < queue.count {
             // Asked for by name: a stepped-over track still gets its ask.
-            target = playingIndex + 1
+            target = cursor + 1
         } else if repeatMode == .all {
             target = 0
         } else {
@@ -325,7 +332,7 @@ extension PlaybackController {
             maybeAutoplay(lowWaterRefill: true)
             return
         }
-        loadCurrent(target, refreshAutoplay: false)
+        loadCurrent(target, startAt: cursor != playingIndex && target == playingIndex ? 0 : nil, refreshAutoplay: false)
     }
 
     /// Request the fast skip on the playback submission lane, never from
@@ -343,7 +350,7 @@ extension PlaybackController {
         let entry = queue[target]
         guard candidate.entryID == entry.id, candidate.entrySource == entry.source else { return false }
         let token = UUID()
-        pendingManualSkip = token
+        pendingManualSkip = (token, target, playGeneration, queueNextRevision, resumeGeneration)
         let resume = resumeGeneration
         let outgoingID = current?.id
         let gate = loadSubmissionGate
@@ -358,7 +365,7 @@ extension PlaybackController {
                 )
             }
             await MainActor.run { [weak self] in
-                guard let self, self.pendingManualSkip == token else { return }
+                guard let self, self.pendingManualSkip?.token == token else { return }
                 self.pendingManualSkip = nil
                 guard self.playGeneration == candidate.generation, self.resumeGeneration == resume,
                       self.isPlaying, self.queue.indices.contains(target),
