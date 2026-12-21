@@ -25,6 +25,20 @@ struct Check {
         precondition(decoder.calls == 8 && audio.reused == 8 && audio.retainedBytes == 0)
         print("234 seconds, two languages: 16 requests, 8 decodes, 8 hits")
 
+        let batch = Decoder()
+        let continuous = LyricAudioPasses { batch.read($0, $1) }
+        for last in [false, true] {
+            var start = 0.0
+            while start < 234 {
+                let length = min(LyricAudioPasses.continuousSeconds, 234 - start)
+                let region = await continuous.read(start: start, length: length, lastPass: last)
+                precondition(region?.startSeconds == start && region?.samples.count == Int(length * 16000))
+                start += length
+            }
+        }
+        precondition(batch.calls == 4 && continuous.reused == 4 && continuous.retainedBytes == 0)
+        print("Continuous transcription: 4 decodes, 4 hits")
+
         let single = LyricAudioPasses { decoder.read($0, $1) }
         _ = await single.read(start: 0, length: 32, lastPass: true)
         precondition(single.retainedBytes == 0 && single.reused == 0)
