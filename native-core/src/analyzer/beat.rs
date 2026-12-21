@@ -339,15 +339,30 @@ fn accelerator_chunk_plan(frames: usize) -> Vec<Chunk> {
     plan
 }
 
-/// The rten chunk plan, unchanged: a window every 1488 frames, with the last one
-/// as short as the track needs, and six frames of context trimmed at each
-/// interior edge.
+// Bound quadratic attention scratch on iOS when Core ML cannot run.
+// The fixed-shape accelerator and desktop inference retain their original context.
+const IOS_RTEN_FRAMES: usize = 900;
 fn rten_chunk_plan(frames: usize) -> Vec<Chunk> {
-    let stride = CHUNK_FRAMES - 2 * BORDER_FRAMES;
+    if cfg!(target_os = "ios") {
+        return bounded_rten_plan(frames);
+    }
+    variable_plan(frames, CHUNK_FRAMES)
+}
+
+fn bounded_rten_plan(frames: usize) -> Vec<Chunk> {
+    // Spread the remainder across windows so the tail has enough musical context.
+    let overlap = 2 * BORDER_FRAMES;
+    let body = frames.saturating_sub(overlap);
+    let count = body.div_ceil(IOS_RTEN_FRAMES - overlap).max(1);
+    variable_plan(frames, body.div_ceil(count) + overlap)
+}
+
+fn variable_plan(frames: usize, limit: usize) -> Vec<Chunk> {
+    let stride = limit.saturating_sub(2 * BORDER_FRAMES).max(1);
     let mut plan = Vec::new();
     let mut start = 0usize;
     while start < frames {
-        let length = CHUNK_FRAMES.min(frames - start);
+        let length = limit.min(frames - start);
         if length <= 2 * BORDER_FRAMES && start > 0 {
             break;
         }
@@ -809,13 +824,28 @@ mod tests {
                 "frames {frames}: every frame is kept exactly once: {plan:?}"
             );
 
-            let rten = rten_chunk_plan(frames);
+            let rten = variable_plan(frames, CHUNK_FRAMES);
             for (accelerated, regular) in plan.iter().zip(&rten).take(plan.len() - 1) {
                 assert_eq!(
                     accelerated, regular,
                     "frames {frames}: everything but the tail matches rten"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn mobile_windows_cover_every_frame_once_with_bounded_context() {
+        for frames in (0..=4000).chain([9000, 10505, 18000]) {
+            let mut cursor = 0;
+            for chunk in bounded_rten_plan(frames) {
+                assert!(chunk.length <= IOS_RTEN_FRAMES);
+                assert!(chunk.start + chunk.length <= frames);
+                assert_eq!(chunk.start + chunk.keep_from, cursor);
+                assert!(chunk.keep_to > chunk.keep_from);
+                cursor = chunk.start + chunk.keep_to;
+            }
+            assert_eq!(cursor, frames);
         }
     }
 
