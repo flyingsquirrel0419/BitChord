@@ -545,7 +545,7 @@ final class PlaybackController {
     var loadedSourceHeaders: [String: String] = [:]
     var sourceHeadersByPath: [String: [String: String]] = [:]
     var manualSkipCandidate: (entryID: String, entrySource: String, path: String, generation: UInt64, revision: UInt64)?
-    var pendingManualSkip: UUID?
+    var pendingManualSkip: (token: UUID, target: Int, generation: UInt64, revision: UInt64, resume: UInt64)?
     /// Invalidates an older source-resolution or analysis task when the queue
     /// changes without changing the currently playing track.
     var queueNextRevision: UInt64 = 0
