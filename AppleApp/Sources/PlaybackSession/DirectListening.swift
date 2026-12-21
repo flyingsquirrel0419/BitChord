@@ -195,6 +195,10 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
               let controller, let invite else { return }
         guard PartyCoordinator.shared.membership == nil else { leave(); return }
         switch kind {
+        case "audioDrops":
+            if let count = body["count"] as? Int, count > 0 {
+                PlaybackDebugLog.shared.record("Direct audio relay droppedDeliveries=\(count)")
+            }
         case "connecting" where !hosting: progress("peer", "Connecting to host…")
         case "channel" where !hosting: progress("channel", "Waiting for playback…")
         case "loaded":
@@ -312,7 +316,9 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
                 do {
                     _ = try await AudioSessionManager.activate()
                     guard !Task.isCancelled else { return }
-                    self?.receiver = DirectAudioPlayer()
+                    guard let self else { return }
+                    self.receiver = DirectAudioPlayer()
+                    self.receiver?.expectingAudio = self.playing && !self.buffering
                 } catch {
                     if !Task.isCancelled { self?.failed(.audio) }
                 }
@@ -324,12 +330,17 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         pump = Task { [weak self] in
             var nextUpdate = Date.distantPast
             var enabled = false
+            var timing = DirectPacketTiming()
+            defer {
+                if let stats = timing.flush() { PlaybackDebugLog.shared.record("Direct audio tx \(stats)") }
+            }
             while !Task.isCancelled {
                 guard let self, self.broadcasting, let player = self.controller else { return }
                 let shouldSend = (!self.hosting || self.listeners > 0) && player.isPlaying
                 if enabled != shouldSend {
                     engine.setDirectAudio(enabled: shouldSend)
                     enabled = shouldSend
+                    timing.resetGap()
                 }
                 if Date() >= nextUpdate {
                     let frame = self.snapshot(player)
@@ -338,9 +349,21 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
                     nextUpdate = Date().addingTimeInterval(0.55)
                 }
                 if enabled {
-                    let data = await Task.detached(priority: .userInitiated) { engine.directPacket() }.value
+                    // Catch up after a busy main run loop without flooding WebKit.
+                    let packets = await Task.detached(priority: .userInitiated) { () -> [Data] in
+                        var batch: [Data] = []
+                        for _ in 0..<3 {
+                            let packet = engine.directPacket()
+                            if packet.isEmpty { break }
+                            batch.append(packet)
+                        }
+                        return batch
+                    }.value
                     guard !Task.isCancelled else { return }
-                    if !data.isEmpty {
+                    for data in packets {
+                        if let stats = timing.observe(ProcessInfo.processInfo.systemUptime) {
+                            PlaybackDebugLog.shared.record("Direct audio tx \(stats)")
+                        }
                         self.call("publish('audio',value)", ["value":data.base64EncodedString()])
                     }
                 }
@@ -371,6 +394,7 @@ final class DirectListening: NSObject, WKScriptMessageHandler, WKNavigationDeleg
         if songs != frame.songs { songs = frame.songs }
         playing = frame.playing
         buffering = frame.buffering ?? false
+        receiver?.expectingAudio = playing && !buffering
         hasPrevious = frame.hasPrevious ?? !frame.songs.isEmpty
         hasNext = frame.hasNext ?? (frame.songs.count > 1)
         supportsSelection = frame.supportsSelection == true
