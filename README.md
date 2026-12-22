@@ -74,7 +74,7 @@ See the [build guide](docs/BUILD.md) for toolchain setup, framework builds, and 
 
 ## Contributing
 
-[Report a bug or suggest an improvement](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [Contributing guide](CONTRIBUTING.md) · [Security reporting](SECURITY.md)
+[Report a bug or suggest an improvement](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [Contributing guide](CONTRIBUTING.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Security reporting](SECURITY.md)
 
 For playback reports, include the BitChord build number, source, output route, and the shortest sequence that reproduces it. Review diagnostic reports before sharing and remove private URLs or credentials.
 

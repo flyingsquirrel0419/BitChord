@@ -1,6 +1,6 @@
 # Contributing to BitChord
 
-[Documentation](docs/README.md) · [Open an issue](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose)
+[Documentation](docs/README.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Open an issue](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose)
 
 This repository tracks the independently maintained iPhone and iPad release line. Keep reports and pull requests about these builds here. Credit the original project when a change or discussion comes from upstream.
 

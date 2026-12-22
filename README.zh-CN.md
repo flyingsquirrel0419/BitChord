@@ -78,7 +78,7 @@ open AppleApp/BitChord.xcodeproj
 
 ## 参与贡献
 
-[报告问题或提出建议](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [创建拉取请求](https://github.com/flyingsquirrel0419/BitChord/compare) · [贡献指南](CONTRIBUTING.md)
+[报告问题或提出建议](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [创建拉取请求](https://github.com/flyingsquirrel0419/BitChord/compare) · [贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md)
 
 如遇播放问题，请提供复现步骤、设备型号、系统版本、BitChord 版本和构建号以及音频输出设备。分享设置中的 **Diagnostic Reports** 之前，请先检查报告内容。
 

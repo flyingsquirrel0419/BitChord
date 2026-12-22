@@ -78,7 +78,7 @@ El framework compartido se compila en modo Debug de forma predeterminada. Para R
 
 ## Cómo contribuir
 
-[Informar de un error o proponer una función](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [Abrir una solicitud de cambios](https://github.com/flyingsquirrel0419/BitChord/compare) · [Guía de contribución](CONTRIBUTING.md)
+[Informar de un error o proponer una función](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [Abrir una solicitud de cambios](https://github.com/flyingsquirrel0419/BitChord/compare) · [Guía de contribución](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md)
 
 Si falla la reproducción, indica cómo reproducir el problema, el modelo del dispositivo, la versión del sistema, la versión y el número de compilación de BitChord y la salida de audio. Revisa el informe de **Diagnostic Reports** en Ajustes antes de compartirlo.
 

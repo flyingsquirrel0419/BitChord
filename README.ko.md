@@ -89,7 +89,7 @@ Xcode에서 **BitChord** 스킴과 iPhone, iPad 또는 Apple Silicon 시뮬레�
 
 ## 기여하기
 
-[버그 신고와 기능 제안](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [풀 리퀘스트 만들기](https://github.com/flyingsquirrel0419/BitChord/compare) · [기여 가이드](CONTRIBUTING.md)
+[버그 신고와 기능 제안](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [풀 리퀘스트 만들기](https://github.com/flyingsquirrel0419/BitChord/compare) · [기여 가이드](CONTRIBUTING.md) · [행동 강령](CODE_OF_CONDUCT.md)
 
 재생 문제를 신고할 때는 재현 방법, 기기 모델, OS 버전, BitChord 버전과 빌드 번호, 사용한 오디오 출력 기기를 알려주세요. 설정의 **Diagnostic Reports**에서 진단 기록을 확인할 수 있습니다. 공유 전에는 보고서 내용을 검토해 주세요.
 

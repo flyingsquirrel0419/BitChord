@@ -20,5 +20,4 @@
 | Prepare and verify an iOS release | [Apple release process](../APPLE_RELEASES.md) |
 | Review the project’s software and asset notices | [Third-party notices](../THIRD_PARTY_NOTICES.md) |
 | Report a vulnerability privately | [Security policy](../SECURITY.md) |
-
-[macOS packaging](../MAC_RELEASE.md) and [macOS auto-updates](../MAC_AUTO_UPDATES.md) document the inherited Apple port. This repository’s release channel is for iPhone and iPad.
+| Report a community concern | [Code of Conduct](../CODE_OF_CONDUCT.md) |

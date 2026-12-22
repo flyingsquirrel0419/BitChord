@@ -78,7 +78,7 @@ Xcode で **BitChord** スキームと iPhone、iPad、または Apple シリコ
 
 ## 開発への参加
 
-[不具合の報告・機能の提案](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [プルリクエストを作成](https://github.com/flyingsquirrel0419/BitChord/compare) · [コントリビューションガイド](CONTRIBUTING.md)
+[不具合の報告・機能の提案](https://github.com/flyingsquirrel0419/BitChord/issues/new/choose) · [プルリクエストを作成](https://github.com/flyingsquirrel0419/BitChord/compare) · [コントリビューションガイド](CONTRIBUTING.md) · [行動規範](CODE_OF_CONDUCT.md)
 
 再生に関する不具合は、再現手順、機種、OS バージョン、BitChord のバージョンとビルド番号、出力機器をお知らせください。設定の **Diagnostic Reports** を共有する際は、事前に内容をご確認ください。
 
