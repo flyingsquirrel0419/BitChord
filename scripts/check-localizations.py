@@ -10,7 +10,7 @@ project = (app / "project.yml").read_text()
 regions = set(re.search(r"knownRegions: \[(.+?)\]", project)[1].split(", "))
 assert catalog["sourceLanguage"] == "en" and "developmentLanguage: en" in project
 strings = catalog["strings"]
-info = json.loads((app / "Resources/Localization/InfoPlist.xcstrings").read_text())
+info = json.loads((app / "Resources/Privacy/InfoPlist.xcstrings").read_text())
 notice = info["strings"]["NSLocalNetworkUsageDescription"]["localizations"]
 assert set(notice) == regions and all(value["stringUnit"]["value"].strip() for value in notice.values())
 assert "NSLocalNetworkUsageDescription: " + notice["en"]["stringUnit"]["value"] in project
