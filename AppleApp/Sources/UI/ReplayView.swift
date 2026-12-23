@@ -183,7 +183,10 @@ struct ReplayView: View {
                     storyPage = page
                 }
             }
-            .onChange(of: period) { _, _ in reload() }
+            .task(id: period) {
+                if model.period != period { reload() }
+                await resolveGenres(for: period)
+            }
             .modifier(ReplayStoriesPresentation(
                 storyPage: $storyPage,
                 shareItem: $shareItem,
@@ -286,7 +289,8 @@ struct ReplayView: View {
                         }
                     }
                     if !model.summary.genres.isEmpty {
-                        chart("Top genres", rows: model.summary.genres.prefix(10).enumerated().map {
+                        let title = AppLanguage.text("Top genres", bundle: AppLanguage.bundle(appModel.appLanguage))
+                        chart(title, rows: model.summary.genres.prefix(10).enumerated().map {
                             ReplayChartRow(
                                 id: $0.element.id, rank: $0.offset, title: $0.element.name,
                                 subtitle: nil, art: nil, ms: $0.element.ms
@@ -438,17 +442,20 @@ struct ReplayView: View {
     private func reload() {
         let name = auth.accountName ?? ""
         model = ReplayModel.load(period: period, holder: name.isEmpty ? "You" : name)
-        let artists = model.summary.artists.map(\.name)
-        Task {
-            await ArtistFacts.shared.warmup(artists: artists)
-            var map: [String: [String]] = [:]
-            for name in artists {
-                map[name] = await ArtistFacts.shared.genresFor(name)
-            }
-            await MainActor.run {
-                ListeningStore.shared.knownGenres = map
-                model = ReplayModel.load(period: period, holder: model.holder)
-            }
+    }
+
+    @MainActor
+    private func resolveGenres(for selected: ListeningPeriod) async {
+        guard ArtistFacts.genresEnabled else { return }
+        let library = LocalLibrary.shared
+        await library.waitForScan()
+        guard !Task.isCancelled, selected == period else { return }
+        let artists = model.summary.artists
+        await ArtistFacts.shared.resolve(artists: artists.map(\.name), tracks: library.tracks) { map in
+            guard !Task.isCancelled, selected == period, ArtistFacts.genresEnabled else { return }
+            let store = ListeningStore.shared
+            store.knownGenres = map
+            model.summary.genres = store.rankedGenres(artists.map { ($0.name, $0.ms) })
         }
     }
 }

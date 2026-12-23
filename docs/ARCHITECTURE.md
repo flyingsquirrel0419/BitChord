@@ -36,3 +36,17 @@ The addon editor stores an opaque Keychain reference with each source. Test uses
 Apple's HTTP CONNECT and SOCKS5 routes disable direct failover. Use trusted networks and proxies because proxy authentication can cross the network in cleartext. Proxied downloads use a foreground session. Remote streams that require direct native playback, including the separate Dolby path, are rejected when proxied.
 
 Run `bash scripts/check-addon-proxy.sh` for input validation. On device, compare two addons sharing a host with different routes, test credentials and renewal, then stop the proxy and verify that no direct request reaches the server during playback or download.
+
+## Replay genre sources
+
+Under Settings → Your Data & Backup → Work Out Genres, Replay uses genre tags
+from the selected local music folder first. The existing off switch hides the
+chart and clears both online permissions. Neither permission is included in
+BitChord settings exports. Opening Replay can send unresolved artist names to
+MusicBrainz and then Last.fm, each only if enabled. Last.fm uses the API key
+from Account & Integrations. Scrobbling is independent.
+
+The [Android ArtistFacts reference](https://github.com/kushagrasinghx/BitChord/blob/99f43f42ae37dedf3f5f021b1ede437662198f7b/app/src/main/java/com/music/bitchord/data/stats/ArtistFacts.kt)
+informs the exact artist matching and tag ranking. Run `bash scripts/check-replay-genres.sh`
+for offline fixtures. Regenerate the native-core bindings with the framework
+when integrating the new `TrackMetadata.genre` field.
