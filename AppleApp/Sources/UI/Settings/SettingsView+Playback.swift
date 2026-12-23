@@ -126,16 +126,13 @@ extension SettingsView {
             )
         }
 #if os(iOS)
-        rows.row("Resume on Bluetooth", "headphones", "car", "airpods", "auto play") {
-            SettingsToggleLine(
-                glyph: .musicOnly,
-                title: "Resume on Bluetooth",
-                subtitle: "If a disconnect pauses music, resume when Bluetooth or car audio connects within 5 minutes.",
-                isOn: Binding(
-                    get: { controller.autoResumeBluetooth },
-                    set: { controller.autoResumeBluetooth = $0 }
-                )
-            )
+        let bluetoothTerms = ["Resume on Reconnect", "Play on Connection", "Resume on Bluetooth"]
+            .map { AppLanguage.text($0, bundle: rows.languageBundle) }
+        rows.row("Bluetooth Autoplay", keywords: bluetoothTerms + ["headphones", "car", "airpods", "auto play", "resume", "reconnect"]) {
+            BluetoothPlaybackOptions(selection: Binding(
+                get: { controller.bluetoothPlayback },
+                set: { controller.bluetoothPlayback = $0 }
+            ))
         }
         rows.row("Play Alongside Other Apps", "mix", "other apps", "background audio", "interrupt") {
             SettingsToggleLine(
@@ -258,3 +255,54 @@ extension SettingsView {
 
     // MARK: - Appearance
 }
+
+#if os(iOS)
+private struct BluetoothPlaybackOptions: View {
+    @Binding var selection: BluetoothPlaybackMode
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Bluetooth Autoplay", systemImage: "headphones")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.bottom, 4)
+            option(.off, "Off")
+            option(.reconnect, "Resume on Reconnect",
+                   "If a disconnect pauses music, resume when Bluetooth or car audio connects within 5 minutes.")
+            option(.connection, "Play on Connection",
+                   "Play the paused track whenever Bluetooth or car audio connects, even after a manual pause.")
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func option(_ mode: BluetoothPlaybackMode, _ title: LocalizedStringKey,
+                        _ detail: LocalizedStringKey? = nil) -> some View {
+        let selected = selection == mode
+        return Button {
+            selection = mode
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).fontWeight(selected ? .semibold : .regular)
+                    if let detail {
+                        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(Color.accentColor.opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+#endif

@@ -25,9 +25,15 @@ Tap a matched song, **Play**, or **Shuffle** to queue the matches available at t
 
 An add-on can offer a higher-quality copy after playback has started. BitChord still needs to match and verify the recording before switching. A successful add-on connection test does not establish that a particular song can be matched or streamed.
 
-## Resume on Bluetooth
+## Bluetooth Autoplay
 
-On iPhone and iPad, enable **Settings → Playback → Resume on Bluetooth** to resume a track that paused when headphones or car audio disconnected. Connect a Bluetooth media output or car audio within five minutes. The option defaults to off. A manual pause, an interruption, or a restored queue does not trigger it. BitChord must still be running and receive the route change from iOS.
+On iPhone and iPad, choose **Settings → Playback → Bluetooth Autoplay**.
+
+- **Off** is the default. Connecting a device leaves playback paused.
+- **Resume on Reconnect** resumes a track paused by losing headphones or car audio if a Bluetooth media output or car audio connects within five minutes. A manual pause cancels the request. This preserves the behavior of the previous **Resume on Bluetooth** setting.
+- **Play on Connection** plays the loaded track on a new connection, even if you paused it yourself before connecting.
+
+BitChord must still be running with an active audio session. Opening the app with headphones already connected or restoring a saved queue does not start playback. BitChord waits for a single supported output and skips automatic playback when other audio is playing. You can cancel a pending start by pressing Pause.
 
 ## Check system controls on the device
 

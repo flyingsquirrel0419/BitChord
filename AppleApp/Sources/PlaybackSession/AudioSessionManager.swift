@@ -218,24 +218,43 @@ enum AudioSessionManager {
     }
 
     #if os(iOS)
-    private static func resumeOutputID(_ route: AVAudioSessionRouteDescription) -> String? {
-        guard route.outputs.count == 1, let port = route.outputs.first else { return nil }
+    private static func snapshot(_ route: AVAudioSessionRouteDescription) -> BluetoothRoute {
+        let ids = route.outputs.map(\.uid)
+        guard route.outputs.count == 1, let port = route.outputs.first, !port.uid.isEmpty else {
+            return BluetoothRoute(ids: ids)
+        }
         switch port.portType {
-        case .bluetoothA2DP, .bluetoothLE, .carAudio: return port.uid
-        default: return nil
+        case .bluetoothA2DP, .bluetoothLE, .carAudio:
+            return BluetoothRoute(ids: ids, mediaID: port.uid, headphones: true)
+        case .headphones:
+            return BluetoothRoute(ids: ids, headphones: true)
+        default:
+            return BluetoothRoute(ids: ids)
         }
     }
 
-    static func permitsAutomaticResume(on uid: String) -> Bool {
+    static var bluetoothRoute: BluetoothRoute { snapshot(AVAudioSession.sharedInstance().currentRoute) }
+
+    static var otherAudioPresent: Bool {
         let session = AVAudioSession.sharedInstance()
-        return resumeOutputID(session.currentRoute) == uid
-            && !session.isOtherAudioPlaying && !session.secondaryAudioShouldBeSilencedHint
+        return session.isOtherAudioPlaying || session.secondaryAudioShouldBeSilencedHint
+    }
+
+    // Automatic playback may reuse a retained session, never claim audio focus.
+    static func automaticFormat(on uid: String) -> Format? {
+        let session = AVAudioSession.sharedInstance()
+        let channels = session.outputNumberOfChannels
+        let rate = session.sampleRate
+        guard isActive, !otherAudioPresent, bluetoothRoute.mediaID == uid,
+              channels > 0, rate > 0 else { return nil }
+        return Format(rate: rate, channels: UInt32(channels))
     }
     #endif
 
     enum RouteChange {
         case refresh
-        case newDevice(String?)
+        case newDevice(BluetoothRoute?)
+        case disconnected(BluetoothRoute?)
     }
 
     /// Watches the session for output-route changes and calls `handler` on each.
@@ -254,8 +273,7 @@ enum AudioSessionManager {
     /// device that has gone.
     @discardableResult
     static func observeRouteChanges(
-        _ handler: @escaping (RouteChange) -> Void,
-        onOldDeviceUnavailable: @escaping (Bool) -> Void
+        _ handler: @escaping (RouteChange) -> Void
     ) -> [NSObjectProtocol] {
 #if os(iOS)
         let center = NotificationCenter.default
@@ -271,18 +289,9 @@ enum AudioSessionManager {
             switch reason {
             case .oldDeviceUnavailable:
                 NSLog("[BitChord] audio route device unavailable (e.g. headphones unplugged)")
-                let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
-                let lostOutput = previous.map { route in
-                    guard route.outputs.count == 1, let port = route.outputs.first,
-                          port.portType == .headphones || resumeOutputID(route) != nil else { return false }
-                    return !outputs.contains { $0.uid == port.uid }
-                } ?? false
-                onOldDeviceUnavailable(lostOutput)
-                handler(.refresh)
+                handler(.disconnected(previous.map(snapshot)))
             case .newDeviceAvailable:
-                let uid = resumeOutputID(AVAudioSession.sharedInstance().currentRoute)
-                let prior = previous?.outputs.map { $0.uid } ?? []
-                handler(.newDevice(BluetoothResume.isFreshOutput(uid, previous: prior) ? uid : nil))
+                handler(.newDevice(previous.map(snapshot)))
             case .routeConfigurationChange, .categoryChange, .override:
                 NSLog("[BitChord] audio route changed (reason %d)", raw)
                 handler(.refresh)
@@ -292,7 +301,7 @@ enum AudioSessionManager {
         }
         return [token]
 #else
-        return [MacAudioRoutes(changed: { handler(.refresh) }, disconnected: { onOldDeviceUnavailable(false) })]
+        return [MacAudioRoutes(changed: { handler(.refresh) }, disconnected: { handler(.disconnected(nil)) })]
 #endif
     }
 
