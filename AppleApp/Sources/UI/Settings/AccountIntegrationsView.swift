@@ -185,6 +185,8 @@ struct AccountIntegrationsView: View {
                 Text("Scrobble your listens to Last.fm and ListenBrainz.")
             }
 
+            ResonanceSection()
+
             Section {
                 Toggle(isOn: $lastFmEnabled) {
                     SettingsLine(

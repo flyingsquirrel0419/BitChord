@@ -11,7 +11,7 @@ import AppKit
 extension SettingsView {
     func buildAccountRows(_ rows: inout SettingsRows) {
         rows.row("Account & Integrations", "sign in", "login", "google", "account", "profile",
-                 "discord", "rich presence", "scrobbling", "last.fm", "lastfm", "listenbrainz",
+                 "discord", "rich presence", "scrobbling", "last.fm", "lastfm", "listenbrainz", "resonance",
                  "spotify", "sign out", "integrations", "primary artist", "album artist",
                  "track artist", "scrobble artist") {
             PushLink {

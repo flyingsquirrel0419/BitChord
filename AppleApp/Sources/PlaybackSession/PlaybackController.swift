@@ -136,6 +136,7 @@ final class PlaybackController {
 
     var state: PlaybackState = .stopped {
         didSet {
+            if oldValue == .playing && state == .paused { Resonance.shared.pause() }
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
         }

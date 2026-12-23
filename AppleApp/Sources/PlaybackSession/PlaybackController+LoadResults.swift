@@ -73,6 +73,7 @@ extension PlaybackController {
         try? engine.setBitPerfectEnabled(enabled: effectiveBitPerfectOutput)
         racingLossless = QualityUpgrade.isRacing(entry.id)
         if !restoredStream {
+            Resonance.shared.resetPlay()
             scrobbleArmed = false
             scrobbleSent = false
             if let id = historyVideoID {
