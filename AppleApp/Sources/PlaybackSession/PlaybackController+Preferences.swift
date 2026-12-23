@@ -10,6 +10,51 @@ import AppKit
 
 // Sound and output preferences applied to the engine.
 extension PlaybackController {
+    var usesTransparentUSB: Bool {
+        #if os(iOS)
+        transparentUSB && AudioRouteState.shared.kind == AVAudioSession.Port.usbAudio.rawValue
+        #else
+        false
+        #endif
+    }
+
+    #if os(iOS)
+    func updateTransparentUSB(_ enabled: Bool) {
+        transparentUSB = enabled
+        PlatformSettings.shared.putBoolean(key: AudioSessionManager.transparentUSBKey, value: enabled)
+        guard AudioRouteState.shared.kind == AVAudioSession.Port.usbAudio.rawValue else { return }
+        applyRouteProcessing()
+        if enabled, isPlaying, dolbyRenderer == nil, let id = current?.id, id == engineLoadedId,
+           let rate = nerd?.sampleRate, rate > 0, Double(rate) != AVAudioSession.sharedInstance().sampleRate {
+            restartCurrent(keepingPosition: true)
+        }
+    }
+    #endif
+
+    // SetSoundMode flushes the mixer and seeks. A duplicate route notification
+    // must never reissue it when the effective mode has not changed.
+    func applyEffectiveSoundMode() throws {
+        let enhanced = soundMode == "ENHANCED" && !usesTransparentUSB
+        guard appliedEnhanced != enhanced else { return }
+        try engine.setSoundMode(mode: enhanced ? .enhanced : .transparent)
+        appliedEnhanced = enhanced
+    }
+
+    func applyRouteProcessing() {
+        if started {
+            do {
+                try applyEffectiveSoundMode()
+                try engine.setLoudnessMode(mode: routeAwareLoudnessMode)
+                appliedUSB = usesTransparentUSB
+                debugLog.record("route processing configured enhanced=\(appliedEnhanced == true) transparentUSB=\(usesTransparentUSB)")
+            } catch {
+                debugLog.record("route processing configuration failed: \(error)")
+            }
+        }
+        applySpatialPreference()
+        scheduleLoudnessMeasurement()
+    }
+
     func updateCrossfade(seconds: Int) {
         try? engine.setCrossfadeWindow(seconds: Double(seconds))
     }
@@ -20,7 +65,7 @@ extension PlaybackController {
 
     func applySpatialPreference(enabled: Bool? = nil) {
         let requested = enabled ?? PlatformSettings.shared.getBoolean(key: "spatial_audio", default: false)
-        let effective = requested && dolbyRenderer == nil && AudioRouteState.shared.permitsCustomSpatial
+        let effective = requested && !usesTransparentUSB && dolbyRenderer == nil && AudioRouteState.shared.permitsCustomSpatial
         try? engine.setSpatialEnabled(enabled: effective)
         if effective && soundMode == "ENHANCED" { headTracker.start(engine: engine) }
         else { headTracker.stop() }
@@ -110,7 +155,7 @@ extension PlaybackController {
 
     func scheduleLoudnessMeasurement() {
         loudnessMeasurementTask?.cancel()
-        guard soundMode == "ENHANCED", loudnessMode != "OFF", let path = loadedSourcePath,
+        guard !usesTransparentUSB, soundMode == "ENHANCED", loudnessMode != "OFF", let path = loadedSourcePath,
               !path.hasPrefix("http:"), !path.hasPrefix("https:") else { return }
         let engine = self.engine
         loudnessMeasurementTask = Task {
@@ -155,6 +200,7 @@ extension PlaybackController {
     /// selected mode for headphones or external routes.
     var routeAwareLoudnessMode: LoudnessMode {
         #if os(iOS)
+        if usesTransparentUSB { return .off }
         let builtInSpeaker = AudioRouteState.shared.kind == AVAudioSession.Port.builtInSpeaker.rawValue
         if builtInSpeaker,
            PlatformSettings.shared.getBoolean(key: "loudness_off_on_speaker", default: true) {
@@ -177,9 +223,7 @@ extension PlaybackController {
     func updateSoundMode(_ value: String) {
         soundMode = value == "ENHANCED" ? "ENHANCED" : "TRANSPARENT"
         PlatformSettings.shared.putString(key: "sound_mode", value: soundMode)
-        try? engine.setSoundMode(mode: soundMode == "ENHANCED" ? .enhanced : .transparent)
-        applySpatialPreference()
-        scheduleLoudnessMeasurement()
+        applyRouteProcessing()
     }
 
     nonisolated static func storedVocalReduction() -> Double {

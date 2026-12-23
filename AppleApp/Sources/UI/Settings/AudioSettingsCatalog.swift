@@ -25,13 +25,13 @@ enum AudioSettingsPage: String, CaseIterable, Identifiable {
 enum AudioSettingsItem: String, CaseIterable, Identifiable {
     case sources, wifi, cellular, ytmCodec, soundMode, clarityPreset, clarityMix, karaoke, normalization
     case spatial, equalizer, dolby, requested, decoded, device, activeProcessing, pipeline, technical
-    case pcm, sampleRate, bitPerfect, usb
+    case pcm, sampleRate, bitPerfect, usb, transparentUSB
     var id: String { rawValue }
     var availableOnPlatform: Bool {
         #if os(iOS)
         self != .bitPerfect
         #else
-        true
+        self != .transparentUSB
         #endif
     }
     var page: AudioSettingsPage {
@@ -39,7 +39,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .sources, .wifi, .cellular, .ytmCodec: return .source
         case .soundMode, .clarityPreset, .clarityMix, .karaoke, .normalization, .spatial, .equalizer, .dolby: return .processing
         case .requested, .decoded, .device, .activeProcessing, .pipeline, .technical: return .output
-        case .pcm, .sampleRate, .bitPerfect, .usb: return .technical
+        case .pcm, .sampleRate, .bitPerfect, .usb, .transparentUSB: return .technical
         }
     }
     var title: String {
@@ -66,6 +66,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .sampleRate: return "Match Source Sample Rate"
         case .bitPerfect: return "Bit-perfect Output"
         case .usb: return "Prefer USB DAC"
+        case .transparentUSB: return "Transparent USB playback"
         }
     }
     var keywords: [String] {
@@ -91,6 +92,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .pcm: return ["pcm 16", "float 32", "bit depth", "precision", "output"]
         case .sampleRate: return ["rate", "clock", "hz", "route", "dac"]
         case .bitPerfect: return ["bit perfect", "exclusive", "hog", "lossless", "bypass", "dac"]
+        case .transparentUSB: return ["usb", "dac", "dsp", "bypass", "transparent", "sample rate"]
         case .usb: return ["usb", "dac", "headphone", "route", "output"]
         }
     }
@@ -107,6 +109,19 @@ struct AudioSettingsReadout {
     var bitPerfectActive = false
     var bitPerfectReason = ""
     var activeStages: [String] = []
+
+    func usbRates(sessionRate: Double) -> String? {
+        guard loaded, outputStarted, !appleRenderer, sourceRate > 0, outputRate > 0,
+              sessionRate.isFinite, sessionRate > 0 else { return nil }
+        return "\(sourceRate) / \(outputRate) / \(String(format: "%.0f", sessionRate))"
+    }
+
+    var reportsUSBEffects: Bool {
+        activeStages.contains {
+            ["Manual EQ / tone", "Enhanced clarity (4× exciter)", "Spatial / head tracking",
+             "Normalization", "Normalization settling", "Silence trimming"].contains($0)
+        }
+    }
 
     var processingBypass: String? {
         if appleRenderer { return "Apple’s Dolby renderer handles this track; BitChord’s PCM effects are bypassed." }

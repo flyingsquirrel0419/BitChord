@@ -30,6 +30,21 @@ enum AudioSessionManager {
     private static let sessionQueue = DispatchQueue(label: "app.bitchord.BitChord.audio-session")
     private static let readiness = AudioSessionReadiness()
 
+    static let transparentUSBKey = "ios_transparent_usb"
+
+    static var matchesSourceRate: Bool {
+        let global = PlatformSettings.shared.getBoolean(key: "match_source_sample_rate", default: true)
+        #if os(iOS)
+        return LosslessRoute.matchesSource(
+            global: global,
+            usbOutput: AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType == .usbAudio,
+            transparentUSB: PlatformSettings.shared.getBoolean(key: transparentUSBKey, default: false)
+        )
+        #else
+        return global
+        #endif
+    }
+
     /// Successful activation, invalidated on deactivation/interruption/reset.
     /// A valid hardware format alone does not mean the session is active.
     static var isActive: Bool {
@@ -116,9 +131,7 @@ enum AudioSessionManager {
                     routeKind: outputKind,
                     requested: preferredSampleRate
                 )
-                if PlatformSettings.shared.getBoolean(
-                    key: "match_source_sample_rate", default: true
-                ), let effectivePreferredRate,
+                if matchesSourceRate, let effectivePreferredRate,
                    session.preferredSampleRate != effectivePreferredRate {
                     // A preference is a request, not a promise: read sampleRate
                     // after activation and give that actual value to the engine.

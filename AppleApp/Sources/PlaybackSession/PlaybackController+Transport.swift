@@ -105,9 +105,7 @@ extension PlaybackController {
                 // format snapshot is enough to prepare the output after the
                 // audio session has been reactivated.
                 let sourceFormat = engine.nerdStats()
-                let matchRate = PlatformSettings.shared.getBoolean(
-                    key: "match_source_sample_rate", default: true
-                )
+                let matchRate = AudioSessionManager.matchesSourceRate
                 let sessionFormat: AudioSessionManager.Format?
                 do {
                     sessionFormat = try await InterruptionActivation.run(
@@ -126,7 +124,7 @@ extension PlaybackController {
                         },
                         activate: {
                             try await AudioSessionManager.activate(
-                                preferredSampleRate: matchRate && sourceFormat.sampleRate > 0
+                                preferredSampleRate: !usesDolby && matchRate && sourceFormat.sampleRate > 0
                                     ? Double(sourceFormat.sampleRate) : nil,
                                 restartRouting: false
                             )
@@ -195,6 +193,7 @@ extension PlaybackController {
                             self.pausePlayback()
                             return
                         }
+                        if self.transparentUSB || self.appliedUSB { self.refreshOutputRoute() }
                         #endif
                         self.prepareNowPlayingForPlayback(entry: entry, duration: self.duration, position: self.position)
                         if let renderer = self.dolbyRenderer { renderer.play() } else { try engine.play() }

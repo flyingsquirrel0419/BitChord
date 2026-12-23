@@ -195,9 +195,7 @@ extension PlaybackController {
                     self?.playGeneration == generation
                 }
                 guard currentAfterProbe else { return }
-                let matchRate = PlatformSettings.shared.getBoolean(
-                    key: "match_source_sample_rate", default: true
-                )
+                let matchRate = AudioSessionManager.matchesSourceRate
                 let sessionFormat = try await AudioSessionManager.activate(
                     preferredSampleRate: matchRate
                         ? sourceFormat.map { Double($0.sampleRate) }
@@ -248,6 +246,9 @@ extension PlaybackController {
                 await MainActor.run { [weak self] in
                     guard let self, self.playGeneration == generation else { return }
                     do {
+                        #if os(iOS)
+                        if self.transparentUSB || self.appliedUSB { self.refreshOutputRoute() }
+                        #endif
                         self.prepareNowPlayingForPlayback(entry: entry, duration: info.durationSeconds, position: resume)
                         let hold = self.holdAfterLoad
                         if !hold { try engine.play() }
