@@ -1120,6 +1120,33 @@ struct RepeatGlyph: View {
     }
 }
 
+/// Glides between the playhead's quarter-second updates and eases a jump.
+struct PlayheadGlide<Content: View>: View {
+    let position: Double
+    let duration: Double
+    /// Follow at once, for a bar under the finger.
+    var immediate = false
+    @ViewBuilder var content: (Double) -> Content
+
+    @State private var shown: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var fraction: Double {
+        duration > 0 ? min(max(position / duration, 0), 1) : 0
+    }
+
+    var body: some View {
+        content(immediate ? fraction : shown ?? fraction)
+            .onChange(of: fraction) { old, new in
+                let jump = abs(new - old) * duration > 2
+                let glide: Animation? = jump
+                    ? Motion.once(reduceMotion, curve: .easeInOut(duration: 0.4))
+                    : (reduceMotion ? nil : .linear(duration: 0.3))
+                withAnimation(immediate ? nil : glide) { shown = new }
+            }
+    }
+}
+
 /// Upstream `ThinSlider.kt` — hairline capsule, Automix window marker, mix sheen.
 ///
 /// Hand-drawn rather than a `Slider` because a native one cannot show the Automix
@@ -1141,11 +1168,6 @@ struct ThinSlider: View {
 
     private var current: Double { dragging ? (dragValue ?? value) : value }
 
-    private var fraction: Double {
-        guard maximum > 0 else { return 0 }
-        return min(max(current / maximum, 0), 1)
-    }
-
     var body: some View {
         GeometryReader { geo in
             let height: CGFloat = dragging ? 12 : 7
@@ -1159,14 +1181,14 @@ struct ThinSlider: View {
                         .frame(width: max(0, to - from))
                         .offset(x: from)
                 }
-                if fraction > 0 {
+                PlayheadGlide(position: current, duration: maximum, immediate: dragging) { fraction in
                     Capsule()
                         .fill(Color.white.opacity(0.92))
                         .overlay {
                             if mixing && !dragging { MixSheenBar().opacity(0.35) }
                         }
                         .clipShape(Capsule())
-                        .frame(width: max(height, geo.size.width * fraction))
+                        .frame(width: fraction > 0 ? max(height, geo.size.width * fraction) : 0)
                 }
             }
             .frame(height: height)
