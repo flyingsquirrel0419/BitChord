@@ -36144,6 +36144,596 @@
           }
         }
       }
+    },
+    "Music Haptics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Music Haptics"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Musikhaptik"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibración con la música"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vibrations musicales"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "רטט במוזיקה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "संगीत हैप्टिक्स"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptik Musik"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feedback aptico musicale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュージックの触覚"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음악 햅틱"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haptyka muzyki"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resposta Tátil da Música"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тактильная музыка"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การสั่นตามเสียงเพลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Müzik Dokunuşları"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảm ứng nhạc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音乐触感"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音樂觸覺回饋"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音樂觸感回應"
+          }
+        }
+      }
+    },
+    "Beat pulses": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beat pulses"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rhythmische Impulse"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsos al ritmo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsations en rythme"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פעימות לפי הקצב"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ताल के साथ कंपन"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getaran sesuai irama"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impulsi a tempo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビートに合わせて振動"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "박자 진동"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impulsy w rytm muzyki"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsos no ritmo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрация в такт"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การสั่นตามจังหวะ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ritmik titreşimler"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rung theo nhịp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "节拍振动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "節拍震動"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "節拍震動"
+          }
+        }
+      }
+    },
+    "No known ISRC": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No known ISRC"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein ISRC bekannt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC desconocido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC inconnu"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קוד ISRC לא ידוע"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC अज्ञात है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC tidak diketahui"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC sconosciuto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC 不明"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC 정보 없음"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieznany ISRC"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC desconhecido"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC неизвестен"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่ทราบรหัส ISRC"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ISRC bilinmiyor"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có mã ISRC"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知 ISRC"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無已知 ISRC"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未有已知 ISRC"
+          }
+        }
+      }
+    },
+    "On a supported iPhone, turn on Music Haptics in Settings → Accessibility. Apple checks known ISRCs online.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On a supported iPhone, turn on Music Haptics in Settings → Accessibility. Apple checks known ISRCs online."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviere auf einem unterstützten iPhone die Musikhaptik unter Einstellungen → Bedienungshilfen. Apple prüft bekannte ISRCs online."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En un iPhone compatible, activa Vibración con la música en Ajustes → Accesibilidad. Apple comprueba los ISRC conocidos en línea."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur un iPhone compatible, activez Vibrations musicales dans Réglages → Accessibilité. Apple vérifie les ISRC connus en ligne."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ב‑iPhone נתמך, יש להפעיל רטט במוזיקה בהגדרות ← נגישות. Apple בודקת קודי ISRC ידועים באינטרנט."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "समर्थित iPhone पर सेटिंग्ज़ → ऐक्सेसिबिलिटी में संगीत हैप्टिक्स चालू करें। Apple ज्ञात ISRC की ऑनलाइन जाँच करता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Di iPhone yang didukung, nyalakan Haptik Musik di Pengaturan → Aksesibilitas. Apple memeriksa ISRC yang diketahui secara online."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Su un iPhone compatibile, attiva Feedback aptico musicale in Impostazioni → Accessibilità. Apple verifica online gli ISRC noti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対応する iPhone で「設定」→「アクセシビリティ」から「ミュージックの触覚」をオンにします。Apple が既知の ISRC をオンラインで確認します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지원되는 iPhone의 설정 → 손쉬운 사용에서 음악 햅틱을 켜세요. Apple이 알려진 ISRC를 온라인으로 확인합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na obsługiwanym iPhonie włącz haptykę muzyki w Ustawieniach → Dostępność. Apple sprawdza znane kody ISRC online."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em um iPhone compatível, ative a Resposta Tátil da Música em Ajustes → Acessibilidade. A Apple verifica os ISRCs conhecidos online."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На совместимом iPhone включите «Тактильная музыка» в разделе «Настройки» → «Универсальный доступ». Apple проверяет известные коды ISRC онлайн."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บน iPhone ที่รองรับ ให้เปิดการสั่นตามเสียงเพลงใน การตั้งค่า → การช่วยการเข้าถึง Apple จะตรวจสอบรหัส ISRC ที่ทราบทางออนไลน์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desteklenen bir iPhone’da Ayarlar → Erişilebilirlik bölümünde Müzik Dokunuşları’nı açın. Apple bilinen ISRC kodlarını çevrimiçi kontrol eder."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trên iPhone được hỗ trợ, bật Cảm ứng nhạc trong Cài đặt → Trợ năng. Apple kiểm tra các mã ISRC đã biết qua mạng."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在支持的 iPhone 上，前往“设置”→“辅助功能”打开“音乐触感”。Apple 会在线检查已知的 ISRC。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在支援的 iPhone 上，前往「設定」→「輔助使用」開啟「音樂觸覺回饋」。Apple 會在線上檢查已知的 ISRC。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在支援的 iPhone 上，前往「設定」→「輔助使用」開啟「音樂觸感回應」。Apple 會透過網絡檢查已知的 ISRC。"
+          }
+        }
+      }
+    },
+    "When Music Haptics is off or unavailable, feel beats measured by AutoMix while BitChord is open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When Music Haptics is off or unavailable, feel beats measured by AutoMix while BitChord is open."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn Musikhaptik aus oder nicht verfügbar ist, spürst du bei geöffneter BitChord-App den von AutoMix gemessenen Takt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la vibración con la música está desactivada o no está disponible, siente el ritmo medido por AutoMix mientras BitChord esté abierto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si les vibrations musicales sont désactivées ou indisponibles, ressentez le rythme mesuré par AutoMix tant que BitChord est ouvert."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כשהרטט במוזיקה כבוי או לא זמין, אפשר להרגיש את הקצב שמדד AutoMix כל עוד BitChord פתוח."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "संगीत हैप्टिक्स बंद या अनुपलब्ध होने पर, BitChord खुला रहने तक AutoMix की मापी हुई ताल महसूस करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saat Haptik Musik mati atau tidak tersedia, rasakan irama yang diukur AutoMix selama BitChord terbuka."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se il feedback aptico musicale è disattivato o non disponibile, senti il ritmo misurato da AutoMix mentre BitChord è aperto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「ミュージックの触覚」がオフまたは利用できない場合、BitChord を開いている間は AutoMix が測定したビートに合わせて振動します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음악 햅틱이 꺼져 있거나 사용할 수 없을 때 BitChord를 열어 두면 AutoMix가 측정한 박자에 맞춰 진동합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy haptyka muzyki jest wyłączona lub niedostępna, poczuj rytm zmierzony przez AutoMix, gdy aplikacja BitChord jest otwarta."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se a Resposta Tátil da Música estiver desativada ou indisponível, sinta o ritmo medido pelo AutoMix enquanto o BitChord estiver aberto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если «Тактильная музыка» выключена или недоступна, ощущайте ритм, измеренный AutoMix, пока открыт BitChord."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อปิดหรือใช้การสั่นตามเสียงเพลงไม่ได้ ให้สัมผัสจังหวะที่ AutoMix วัดไว้ขณะเปิด BitChord"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Müzik Dokunuşları kapalıysa veya kullanılamıyorsa BitChord açıkken AutoMix’in ölçtüğü ritmi hissedin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi Cảm ứng nhạc tắt hoặc không khả dụng, bạn có thể cảm nhận nhịp do AutoMix đo khi đang mở BitChord."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭或无法使用音乐触感时，打开 BitChord 即可感受 AutoMix 测得的节拍。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音樂觸覺回饋關閉或無法使用時，在 BitChord 開啟期間感受 AutoMix 測得的節拍。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音樂觸感回應已關閉或無法使用時，可在開啟 BitChord 期間感受 AutoMix 量度的節拍。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

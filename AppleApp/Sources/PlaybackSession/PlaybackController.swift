@@ -136,6 +136,9 @@ final class PlaybackController {
 
     var state: PlaybackState = .stopped {
         didSet {
+#if os(iOS)
+            if oldValue == .playing && state != .playing { nowPlaying.haptics.suspend() }
+#endif
             if oldValue == .playing && state == .paused { Resonance.shared.pause() }
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
@@ -646,6 +649,11 @@ final class PlaybackController {
     init() {
         NativeStreamVerifier.install()
 #if os(iOS)
+        nowPlaying.haptics.videoID = { [weak self] id in
+            guard let self, let entry = self.current, entry.id == id, !entry.isVideo,
+                  self.resolvedOrigin[id] != .substitute else { return nil }
+            return entry.videoId
+        }
         debugLog.record("audio mixing preference restored value=\(mixWithOtherAudio) saved=\(UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil)")
 #endif
         LoadingMonitor.shared.attach(self)
@@ -902,6 +910,12 @@ final class PlaybackController {
                 self.position = self.playbackPosition
                 self.positionSampledAt = Date()
                 self.nowPlaying.update(position: self.position)
+#if os(iOS)
+                if self.nowPlaying.haptics.beatsEnabled {
+                    self.nowPlaying.haptics.tick(id: self.current?.id, source: self.loadedSourcePath,
+                                                position: self.position, rate: self.playbackRate)
+                }
+#endif
                 if let sample = self.pendingPlaybackLatency,
                    sample.entryID == self.current?.id,
                    let resolvedAt = sample.resolvedAt,
@@ -1151,7 +1165,15 @@ final class PlaybackController {
     /// Independent pitch shift in semitones, −12…+12. 0 = neutral.
     var pitchSemitones: Float = 0.0
 
-    var resolvedOrigin: [String: ResolvedSource.Origin] = [:]
+    var resolvedOrigin: [String: ResolvedSource.Origin] = [:] {
+        didSet {
+#if os(iOS)
+            if let id = current?.id, oldValue[id] != resolvedOrigin[id] {
+                nowPlaying.haptics.recordingMatched(for: id)
+            }
+#endif
+        }
+    }
     var resolvedProviderName: [String: String] = [:]
 
 

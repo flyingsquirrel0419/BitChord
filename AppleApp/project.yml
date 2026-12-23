@@ -113,6 +113,7 @@ targets:
         # `PlaybackHandoffPayload.activityType`.
         NSUserActivityTypes:
           - app.bitchord.playback
+        MusicHapticsSupported: true
         NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers:
           - "$(PRODUCT_BUNDLE_IDENTIFIER).lyrics-sync.*"

@@ -222,6 +222,12 @@ pub fn align_versions(song_path: String, other_path: String) -> Option<VersionAl
     })
 }
 
+/// In-memory AutoMix beat timestamps for the current file, in playback seconds.
+#[uniffi::export]
+pub fn cached_playback_beats(path: String) -> Vec<f64> {
+    crate::analyzer::cached_playback_beats(&path)
+}
+
 /// Seed an external analysis overlay (e.g. Music Understanding) for `path`.
 /// The next Automix plan for that file merges the overlay onto DSP/ONNX results.
 #[uniffi::export]
