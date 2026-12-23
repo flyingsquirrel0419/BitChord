@@ -32,6 +32,7 @@ struct LibraryLandingView: View {
 
                 // 2. On Device Shelf
                 onDeviceShelf
+                SpotifyLibraryLink()
 
                 // 3. Signed-out prompt or Signed-in shelves
                 if !auth.signedIn {
