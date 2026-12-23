@@ -169,6 +169,7 @@ struct BitChordApp: App {
                     // library does not keep unused inference models resident.
                     Task {
                         await LaunchReadiness.shared.waitForContent()
+                        LibraryBridge.shared.prewarmUploads()
                         Task { await PageRequestCoordinator.shared.removeLegacyCache() }
                         await AutomixModelStore.shared.refresh()
                         AutomixModelStore.shared.onChanged = {
