@@ -121,6 +121,12 @@ pub struct TransitionPlanRec {
     /// audio pipeline readout.
     #[uniffi(default = "")]
     pub reason: String,
+    #[uniffi(default = "")]
+    pub outgoing_info: String,
+    #[uniffi(default = "")]
+    pub incoming_info: String,
+    #[uniffi(default = false)]
+    pub key_clash: bool,
 }
 
 impl From<TransitionPlanRec> for TransitionPlan {
@@ -190,6 +196,9 @@ impl From<TransitionPlan> for TransitionPlanRec {
             outgoing_duration_seconds: plan.outgoing_duration_seconds,
             beat_seconds: plan.beat_seconds,
             reason: plan.reason,
+            outgoing_info: String::new(),
+            incoming_info: String::new(),
+            key_clash: false,
         }
     }
 }
