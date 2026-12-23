@@ -471,6 +471,7 @@ final class PlaybackController {
     /// at unity and the readout says so.
     var soundMode = PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT")
     var clarityPreset = PlatformSettings.shared.getString(key: "clarity_preset", default: "REFERENCE")
+    var vocalReduction = storedVocalReduction()
     var clarityWet = Double(PlatformSettings.shared.getFloat(key: "clarity_wet", default: 1))
     var loudnessMode = PlatformSettings.shared.getString(key: "loudness_mode", default: PlatformSettings.shared.getBoolean(key: "loudness_normalization", default: true) ? "TRACK" : "OFF")
     var loudnessNormalization = PlaybackController.storedLoudnessMode() != .off
@@ -829,6 +830,7 @@ final class PlaybackController {
                 try eng.setSkipSilence(enabled: skip)
                 try eng.setPlaybackSpeed(speed: speed)
                 try eng.setPitchSemitones(semitones: pitch)
+                await MainActor.run { [weak self] in self?.applyVocalReduction() }
                 try eng.setEqTuning(
                     enabled: eq.enabled,
                     gainsDb: eq.gains,

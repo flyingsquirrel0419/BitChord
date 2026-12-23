@@ -182,6 +182,31 @@ extension PlaybackController {
         scheduleLoudnessMeasurement()
     }
 
+    nonisolated static func storedVocalReduction() -> Double {
+        let value = PlatformSettings.shared.getFloat(key: "karaoke_vocal_reduction", default: 0)
+        return value.isFinite ? Double(min(max(value, 0), 1)) : 0
+    }
+
+    func updateVocalReduction(_ value: Double) {
+        let amount = value.isFinite ? min(max(value, 0), 1) : 0
+        guard amount != vocalReduction else { return }
+        let changedState = (amount == 0) != (vocalReduction == 0)
+        vocalReduction = amount
+        PlatformSettings.shared.putFloat(key: "karaoke_vocal_reduction", value: Float(amount))
+        if started { applyVocalReduction(logChange: changedState) }
+    }
+
+    func applyVocalReduction(logChange: Bool = true) {
+        do {
+            try engine.setVocalReduction(amount: Float(vocalReduction))
+            if logChange {
+                PlaybackDebugLog.shared.record("Karaoke preference queued enabled=\(vocalReduction > 0)")
+            }
+        } catch {
+            PlaybackDebugLog.shared.record("Karaoke preference deferred until engine restart")
+        }
+    }
+
     func updateClarity(preset: String? = nil, wet: Double? = nil) {
         if let preset { clarityPreset = preset; PlatformSettings.shared.putString(key: "clarity_preset", value: preset) }
         if let wet { clarityWet = min(max(wet, 0), 1); PlatformSettings.shared.putFloat(key: "clarity_wet", value: Float(clarityWet)) }

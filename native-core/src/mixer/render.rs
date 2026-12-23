@@ -78,6 +78,10 @@ fn diagnostic_stage_signature(state: &MixerState) -> u32 {
                 .as_ref()
                 .is_some_and(|voice| voice.smoothed_normalization != 1.0),
     );
+    set(
+        16,
+        state.sound_mode == SoundMode::Enhanced && state.karaoke.active(),
+    );
     signature
 }
 
@@ -317,6 +321,9 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
         let mut pushed = 0;
         if produced > 0 {
             if state.sound_mode == SoundMode::Enhanced {
+                state
+                    .karaoke
+                    .process(&mut scratch[..produced], state.device_rate);
                 state.eq.process(&mut scratch[..produced]);
             }
             state.clarity.process(&mut scratch[..produced]);
@@ -381,6 +388,9 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
                     }
                     if state.volume != 1.0 || state.sleep_gain != 1.0 {
                         stages.push("Application volume".into());
+                    }
+                    if state.sound_mode == SoundMode::Enhanced && state.karaoke.active() {
+                        stages.push("Karaoke".into());
                     }
                     if state.clarity.active() {
                         stages.push("Enhanced clarity (4× exciter)".into());

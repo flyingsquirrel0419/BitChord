@@ -342,6 +342,7 @@ pub(super) fn handle_command(state: &mut MixerState, cmd: Command, ring: &mut Pr
                                     voice.skipped_regions[i] = true;
                                 }
                             }
+                            state.karaoke.flush();
                             state.eq.flush();
                             state.clarity.reset();
                             state.protector.reset();
@@ -571,10 +572,12 @@ pub(super) fn handle_command(state: &mut MixerState, cmd: Command, ring: &mut Pr
                 }
             });
         }
+        Command::SetVocalReduction(amount) => state.karaoke.set_reduction(amount),
         Command::SetSoundMode(mode) => {
             state.sound_mode = mode;
             state.clarity.set(mode, state.clarity_tuning.clone());
             state.protector.reset();
+            state.karaoke.flush();
             state.eq.flush();
             state.pipeline_tail_frames = 0;
             if let Some(v) = state.current.as_mut() {
@@ -687,6 +690,7 @@ pub(super) fn handle_command(state: &mut MixerState, cmd: Command, ring: &mut Pr
                     Ok(()) => {
                         voice.base_position = 0.0;
                         voice.reset_processing();
+                        state.karaoke.flush();
                         state.eq.flush();
                         state.clarity.reset();
                         state.protector.reset();

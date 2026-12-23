@@ -21,6 +21,7 @@ struct AudioSettingsPageView: View {
     let page: AudioSettingsPage
     var preferences: AudioSettingsPreferences
     var focus: AudioSettingsItem? = nil
+    @Environment(AppModel.self) private var appModel
     @Environment(PlaybackController.self) private var controller
     @State private var showingPipeline = false
 
@@ -114,6 +115,26 @@ struct AudioSettingsPageView: View {
                     .disabled(clarityUnavailable != nil)
                     .accessibilityLabel("Clarity Mix")
                 note(clarityUnavailable ?? (controller.clarityWet == 0 ? "Inactive · mix is set to zero." : readout.stageStatus("Enhanced clarity (4× exciter)")))
+            }
+        case .karaoke:
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(LocalizedStringKey(item.title))
+                    Spacer()
+                    Text(controller.vocalReduction, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                }
+                Slider(value: Binding(get: { controller.vocalReduction }, set: { controller.updateVocalReduction($0) }),
+                       in: 0...1, step: 0.01)
+                    .accessibilityLabel(Text(LocalizedStringKey(item.title)))
+                    .disabled(controller.soundMode != "ENHANCED" || readout.processingBypass != nil)
+                Text("Use Enhanced mode. Reduces centered vocals and instruments. 0% turns it off.")
+                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if loaded && controller.vocalReduction > 0 {
+                    let active = readout.processingBypass == nil && readout.activeStages.contains("Karaoke")
+                    Text(LocalizedStringKey(active ? "On" : "Off"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
         case .normalization:
             VStack(alignment: .leading, spacing: 6) {
@@ -233,7 +254,7 @@ struct AudioSettingsPageView: View {
     private var processingStatus: String {
         if let bypass = readout.processingBypass { return bypass }
         guard loaded else { return "Play a track to inspect processing." }
-        return readout.activeStages.isEmpty ? "No processing stages reported." : readout.activeStages.joined(separator: " · ")
+        return readout.activeStages.isEmpty ? "No processing stages reported." : readout.activeStages.map { AppLanguage.stageName($0, language: appModel.appLanguage) }.joined(separator: " · ")
     }
     private var outputPrecisionIsFixed: Bool {
         #if os(iOS)
