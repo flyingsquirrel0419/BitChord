@@ -88,7 +88,7 @@ struct SpotifyCanvasAuthView: View {
             } header: {
                 Text("Spotify Canvas Setup")
             } footer: {
-                Text("Paste the sp_dc cookie from an open Spotify web session. BitChord uses it only to look up looping motion art. Leave blank to skip.")
+                Text("Spotify Canvas and playlist access are optional. Leave blank to skip both.")
             }
         }
         .formStyle(.grouped)

@@ -13,6 +13,12 @@
 
 For a quick comparison, use the same track pair, source, and output route. Let the first track end naturally in each mode. To check whether an optional AutoMix model matters, compare the same pair with and without that model instead of changing tracks too.
 
+## Play a Spotify playlist
+
+Open **Spotify Library** from **Library** or the iPad **Playlists** page. It uses the existing optional Spotify Canvas connection. Search for a playlist and open it to match its tracks on YouTube Music.
+
+Tap a matched song, **Play**, or **Shuffle** to queue the matches available at that moment. Wait for the progress bar to finish to include every match. Missing and uncertain matches stay out of the queue. Playback does not import or modify the playlist.
+
 ## Check the source and output separately
 
 **Audio Pipeline** shows what BitChord receives and how it reaches the audio route. For example, FLAC at 48 kHz and an output at 44.1 kHz can both be correct: the source was lossless, and the output needed sample-rate conversion. A lossless source does not by itself establish bit-perfect output.

@@ -32,10 +32,6 @@ struct SpotifyImportSheet: View {
         case matching
     }
 
-    private var hasCookie: Bool {
-        !PlatformSettings.shared.getString(key: "spotify_spdc_token", default: "").isEmpty
-    }
-
     private var matchedRows: [SpotifyImportRow] { rows.filter { $0.status == .matched } }
     private var settledRows: Int { rows.filter { $0.status != .waiting && $0.status != .searching }.count }
 
@@ -100,7 +96,7 @@ struct SpotifyImportSheet: View {
                 Button("Load Playlist") { Task { await load(input: link) } }
                     .disabled(link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
             } footer: {
-                if hasCookie {
+                if SpotifyReader.hasCookie {
                     Text("Paste the share link, or pick one of your playlists below.")
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
@@ -109,7 +105,7 @@ struct SpotifyImportSheet: View {
                 }
             }
 
-            if hasCookie, phase == .loadingPlaylists {
+            if SpotifyReader.hasCookie, phase == .loadingPlaylists {
                 Section { ProgressView() }
             } else if !playlists.isEmpty {
                 Section("Your Spotify playlists") {
@@ -184,10 +180,10 @@ struct SpotifyImportSheet: View {
     // MARK: - Work
 
     private func loadPlaylistsIfPossible() async {
-        guard auth.signedIn, hasCookie, playlists.isEmpty else { return }
+        guard auth.signedIn, SpotifyReader.hasCookie, playlists.isEmpty else { return }
         phase = .loadingPlaylists
         defer { phase = .idle }
-        guard let payload = await fetchPlaylists() else { return }
+        guard let payload = await SpotifyReader.fetchPlaylists() else { return }
         playlists = payload
     }
 
@@ -200,8 +196,12 @@ struct SpotifyImportSheet: View {
         runID = run
         error = nil
         phase = .loadingPlaylist
-        guard let loaded = await fetchPlaylist(trimmed) else {
-            if runID == run { phase = .idle }
+        let (payload, message) = await SpotifyReader.fetchPlaylist(trimmed)
+        guard let loaded = payload else {
+            if runID == run {
+                error = message ?? "That playlist could not be read."
+                phase = .idle
+            }
             return
         }
         guard runID == run else { return }
@@ -236,7 +236,7 @@ struct SpotifyImportSheet: View {
                 let track = tracks[next]
                 next += 1
                 group.addTask {
-                    (track.id, await fetchMatch(track.title, track.artists, track.durationMs))
+                    (track.id, await SpotifyReader.fetchMatch(track.title, track.artists, track.durationMs))
                 }
             }
             for _ in 0..<min(width, tracks.count) { addTask() }
@@ -345,10 +345,14 @@ struct SpotifyImportSheet: View {
         let totalSeconds = Int(ms / 1000)
         return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
     }
+}
 
-    // MARK: - Bridge
+enum SpotifyReader {
+    static var hasCookie: Bool {
+        !PlatformSettings.shared.getString(key: "spotify_spdc_token", default: "").isEmpty
+    }
 
-    private func fetchPlaylists() async -> [SpotifyPlaylistsPayload.Item]? {
+    static func fetchPlaylists() async -> [SpotifyPlaylistsPayload.Item]? {
         await withCheckedContinuation { (cont: CheckedContinuation<[SpotifyPlaylistsPayload.Item]?, Never>) in
             SpotifyImportBridge.shared.playlists(callback: BridgeCallback { json, message in
                 if let json, let payload = SpotifyPlaylistsPayload.decode(json) {
@@ -361,20 +365,15 @@ struct SpotifyImportSheet: View {
         }
     }
 
-    private func fetchPlaylist(_ input: String) async -> SpotifyPlaylistPayload? {
-        await withCheckedContinuation { (cont: CheckedContinuation<SpotifyPlaylistPayload?, Never>) in
+    static func fetchPlaylist(_ input: String) async -> (SpotifyPlaylistPayload?, String?) {
+        await withCheckedContinuation { (cont: CheckedContinuation<(SpotifyPlaylistPayload?, String?), Never>) in
             SpotifyImportBridge.shared.playlist(input: input, callback: BridgeCallback { json, message in
-                if let json, let payload = SpotifyPlaylistPayload.decode(json) {
-                    cont.resume(returning: payload)
-                } else {
-                    Task { @MainActor in self.error = message ?? "That playlist could not be read." }
-                    cont.resume(returning: nil)
-                }
+                cont.resume(returning: (json.flatMap(SpotifyPlaylistPayload.decode), message))
             })
         }
     }
 
-    private func fetchMatch(_ title: String, _ artists: String, _ durationMs: Int64) async -> SpotifyMatchResult {
+    static func fetchMatch(_ title: String, _ artists: String, _ durationMs: Int64) async -> SpotifyMatchResult {
         await withCheckedContinuation { (cont: CheckedContinuation<SpotifyMatchResult, Never>) in
             SpotifyImportBridge.shared.match(
                 title: title, artists: artists, durationMs: durationMs,
@@ -467,58 +466,6 @@ private struct SpotifyImportRowView: View {
         case .missing: "Not found"
         }
     }
-}
-
-// MARK: - Payloads
-
-private struct SpotifyPlaylistsPayload: Decodable {
-    struct Item: Decodable, Identifiable {
-        let id: String
-        let name: String
-        let trackCount: Int
-    }
-
-    let playlists: [Item]
-
-    static func decode(_ json: String) -> Self? {
-        json.data(using: .utf8).flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
-    }
-}
-
-private struct SpotifyPlaylistPayload: Decodable {
-    struct Track: Decodable {
-        let title: String
-        let artists: String
-        let durationMs: Int64
-        let album: String?
-    }
-
-    let id: String
-    let name: String
-    let tracks: [Track]
-
-    static func decode(_ json: String) -> Self? {
-        json.data(using: .utf8).flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
-    }
-}
-
-private struct SpotifyMatchPayload: Decodable {
-    let status: String
-    let videoId: String?
-    let title: String?
-    let artist: String?
-    let durationText: String?
-    let thumbnailUrl: String?
-    let confidence: Double
-
-    static func decode(_ json: String) -> Self? {
-        json.data(using: .utf8).flatMap { try? JSONDecoder().decode(Self.self, from: $0) }
-    }
-}
-
-private enum SpotifyMatchResult {
-    case success(SpotifyMatchPayload)
-    case failure(String)
 }
 
 /// The Kotlin bridge calls back off the main thread.

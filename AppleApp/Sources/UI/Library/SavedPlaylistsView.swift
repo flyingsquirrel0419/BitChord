@@ -145,6 +145,7 @@ struct SavedPlaylistsView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 24) {
+                        SpotifyLibraryLink()
                         if auth.signedIn {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 180), spacing: 16)], spacing: 20) {
                                 NewPlaylistTile {
