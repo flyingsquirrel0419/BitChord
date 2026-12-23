@@ -6,6 +6,14 @@ import UniformTypeIdentifiers
 final class DriveBackup {
     static let shared = DriveBackup()
     private let defaults = UserDefaults.standard
+    private var filePrefix: String {
+        let key = "backup.installation"
+        if let existing = defaults.string(forKey: key) { return existing }
+        let prefix = UUID().uuidString
+        defaults.set(prefix, forKey: key)
+        return prefix
+    }
+
     private let bookmarkKey = "backup.selectedFolder"
     private(set) var active = UserDefaults.standard.data(forKey: "backup.selectedFolder") != nil
     private(set) var writing = false
@@ -44,8 +52,12 @@ final class DriveBackup {
             }
             let snapshot = Data(BitChordBackup.exportText().utf8)
             let day = Int(Date().timeIntervalSince1970 / 86400)
-            let prefix = UIDevice.current.identifierForVendor?.uuidString.prefix(8).description ?? "local"
+            let prefix = filePrefix
             let success = await Task.detached(priority: .utility) {
+                // Never rotate out a good snapshot if listening history encoding failed.
+                guard let root = try? JSONSerialization.jsonObject(with: snapshot) as? [String: Any],
+                      let history = root["listening"] as? [String: Any], !history.isEmpty,
+                      root["prefs"] is [String: Any] else { return false }
                 var stale = false
                 guard let folder = try? URL(resolvingBookmarkData: bookmark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &stale),
                       !stale, folder.startAccessingSecurityScopedResource() else { return false }
@@ -85,7 +97,7 @@ struct DriveBackupRow: View {
                 if backup.failed { Button("Retry") { backup.runIfDue(force: true) } }
                 Button("Disconnect", role: .destructive) { backup.disconnect() }
             } else {
-                Button(backup.failed ? "Retry" : "Enable") { picking = true }
+                Button { picking = true } label: { Text(backup.failed ? LocalizedStringKey("Retry") : LocalizedStringKey("Enable")) }
             }
             if backup.writing { ProgressView() }
         }
