@@ -47,6 +47,7 @@ fn read_track_metadata_impl(path: &str, include_artwork: bool) -> Option<TrackMe
         title: text(Tag::title),
         artist: text(Tag::artist),
         album: text(Tag::album),
+        genre: text(Tag::genre),
         duration_seconds: duration,
         artwork,
         track_number,
@@ -222,7 +223,10 @@ mod track_number_tests {
             tagged.insert_tag(Tag::new(tag_type));
         }
         tagged.primary_tag_mut().unwrap().insert_text(ItemKey::TrackNumber, "3".to_owned());
+        tagged.primary_tag_mut().unwrap().set_genre("Jazz".to_owned());
         tagged.save_to_path(&path, WriteOptions::default()).unwrap();
+        let summary = read_track_metadata_summary(path.to_str().unwrap()).unwrap();
+        assert_eq!(summary.genre, "Jazz");
         let meta = read_track_metadata(path.to_str().unwrap()).unwrap();
         assert_eq!(meta.track_number, 3);
         std::fs::remove_file(&path).ok();
