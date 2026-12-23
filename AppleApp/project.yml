@@ -92,6 +92,8 @@ targets:
       path: BitChord-Info.plist
       properties:
         CFBundleDisplayName: BitChord
+        NSBonjourServices: ["_bitchord._tcp"]
+        NSLocalNetworkUsageDescription: Connect to a PC to transfer and control playback.
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         BitChordRevision: "$(BITCHORD_BUILD_REVISION)"
@@ -148,6 +150,7 @@ targets:
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) BITCHORD_WIDGET"
     sources:
       - path: Resources/Localization
+        excludes: ["InfoPlist.xcstrings"]
         buildPhase: resources
       - Sources/Widget
       - Sources/Shared/LiveLyricsAttributes.swift
