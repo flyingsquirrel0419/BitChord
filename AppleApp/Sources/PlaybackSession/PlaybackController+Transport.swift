@@ -13,6 +13,9 @@ import AppKit
 // Transport: play/pause, next and previous, repeat, shuffle and seeking.
 extension PlaybackController {
     func audioInterruptionBegan() {
+        #if os(iOS)
+        bluetoothResume = nil
+        #endif
         debugLog.health(.interruptionBegan)
         guard isPlaying || isBuffering else { return }
         // Interruptions cancel an in-flight load. Carry its requested seek
@@ -40,7 +43,7 @@ extension PlaybackController {
         togglePlayPause(recoveringInterruption: false)
     }
 
-    private func togglePlayPause(recoveringInterruption: Bool) {
+    func togglePlayPause(recoveringInterruption: Bool, automaticOutput: String? = nil) {
         #if os(iOS)
         let room = DirectListening.shared
         if room.following && intentSuppression == 0 {
@@ -135,6 +138,7 @@ extension PlaybackController {
                     await MainActor.run { [weak self] in
                         guard let self, self.resumeGeneration == generation,
                               self.playGeneration == selection else { return }
+                        if automaticOutput != nil { self.debugLog.record("Bluetooth resume activation failed") }
                         self.audioActivationFailed(error)
                     }
                     return
@@ -185,8 +189,16 @@ extension PlaybackController {
                           let entry = self.current
                     else { return }
                     do {
+                        #if os(iOS)
+                        if let automaticOutput, !self.validateAutomaticResume(on: automaticOutput) {
+                            self.debugLog.record("Bluetooth resume cancelled during activation")
+                            self.pausePlayback()
+                            return
+                        }
+                        #endif
                         self.prepareNowPlayingForPlayback(entry: entry, duration: self.duration, position: self.position)
                         if let renderer = self.dolbyRenderer { renderer.play() } else { try engine.play() }
+                        if automaticOutput != nil { self.debugLog.record("Bluetooth resume succeeded") }
                         self.state = .playing
                         let speed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
                         self.playbackRate = speed.isFinite ? min(max(speed, 0.5), 2.0) : 1.0
@@ -198,6 +210,7 @@ extension PlaybackController {
                         self.nowPlaying.updateRate(0, position: self.position)
                         self.state = .paused
                         VideoPlayback.shared.transportClockChanged()
+                        if automaticOutput != nil { self.debugLog.record("Bluetooth resume failed") }
                         self.lastError = "Audio output could not resume: \(error)"
                     }
                 }

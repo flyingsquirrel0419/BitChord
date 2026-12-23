@@ -204,6 +204,27 @@ enum AudioSessionManager {
 #endif
     }
 
+    #if os(iOS)
+    private static func resumeOutputID(_ route: AVAudioSessionRouteDescription) -> String? {
+        guard route.outputs.count == 1, let port = route.outputs.first else { return nil }
+        switch port.portType {
+        case .bluetoothA2DP, .bluetoothLE, .carAudio: return port.uid
+        default: return nil
+        }
+    }
+
+    static func permitsAutomaticResume(on uid: String) -> Bool {
+        let session = AVAudioSession.sharedInstance()
+        return resumeOutputID(session.currentRoute) == uid
+            && !session.isOtherAudioPlaying && !session.secondaryAudioShouldBeSilencedHint
+    }
+    #endif
+
+    enum RouteChange {
+        case refresh
+        case newDevice(String?)
+    }
+
     /// Watches the session for output-route changes and calls `handler` on each.
     ///
     /// Returns the observer tokens; the caller holds them for as long as it
@@ -220,8 +241,8 @@ enum AudioSessionManager {
     /// device that has gone.
     @discardableResult
     static func observeRouteChanges(
-        _ handler: @escaping () -> Void,
-        onOldDeviceUnavailable: (() -> Void)? = nil
+        _ handler: @escaping (RouteChange) -> Void,
+        onOldDeviceUnavailable: @escaping (Bool) -> Void
     ) -> [NSObjectProtocol] {
 #if os(iOS)
         let center = NotificationCenter.default
@@ -233,22 +254,32 @@ enum AudioSessionManager {
             guard let raw = note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
                   let reason = AVAudioSession.RouteChangeReason(rawValue: raw)
             else { return }
+            let previous = note.userInfo?[AVAudioSessionRouteChangePreviousRouteKey] as? AVAudioSessionRouteDescription
             switch reason {
             case .oldDeviceUnavailable:
                 NSLog("[BitChord] audio route device unavailable (e.g. headphones unplugged)")
-                onOldDeviceUnavailable?()
-                handler()
-            case .newDeviceAvailable,
-                 .routeConfigurationChange, .categoryChange, .override:
+                let outputs = AVAudioSession.sharedInstance().currentRoute.outputs
+                let lostOutput = previous.map { route in
+                    guard route.outputs.count == 1, let port = route.outputs.first,
+                          port.portType == .headphones || resumeOutputID(route) != nil else { return false }
+                    return !outputs.contains { $0.uid == port.uid }
+                } ?? false
+                onOldDeviceUnavailable(lostOutput)
+                handler(.refresh)
+            case .newDeviceAvailable:
+                let uid = resumeOutputID(AVAudioSession.sharedInstance().currentRoute)
+                let prior = previous?.outputs.map { $0.uid } ?? []
+                handler(.newDevice(BluetoothResume.isFreshOutput(uid, previous: prior) ? uid : nil))
+            case .routeConfigurationChange, .categoryChange, .override:
                 NSLog("[BitChord] audio route changed (reason %d)", raw)
-                handler()
+                handler(.refresh)
             default:
                 break
             }
         }
         return [token]
 #else
-        return [MacAudioRoutes(changed: handler, disconnected: onOldDeviceUnavailable)]
+        return [MacAudioRoutes(changed: { handler(.refresh) }, disconnected: { onOldDeviceUnavailable(false) })]
 #endif
     }
 

@@ -19,6 +19,10 @@ For a quick comparison, use the same track pair, source, and output route. Let t
 
 An add-on can offer a higher-quality copy after playback has started. BitChord still needs to match and verify the recording before switching. A successful add-on connection test does not establish that a particular song can be matched or streamed.
 
+## Resume on Bluetooth
+
+On iPhone and iPad, enable **Settings → Playback → Resume on Bluetooth** to resume a track that paused when headphones or car audio disconnected. Connect a Bluetooth media output or car audio within five minutes. The option defaults to off. A manual pause, an interruption, or a restored queue does not trigger it. BitChord must still be running and receive the route change from iOS.
+
 ## Check system controls on the device
 
 For a Lock Screen, Control Center, or headphone-button report, start a track, lock the device, and try pause and resume from the affected control. Note the output route and whether **Mix with Other Audio** was enabled, if that setting is available. Working in-app controls do not verify system controls.

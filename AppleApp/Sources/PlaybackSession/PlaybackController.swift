@@ -612,6 +612,13 @@ final class PlaybackController {
     /// transport command arrives before it finishes.
     var resumeGeneration: UInt64 = 0
 #if os(iOS)
+    @ObservationIgnored var bluetoothResume: BluetoothResume?
+    var autoResumeBluetooth = PlatformSettings.shared.getBoolean(key: "auto_play_on_bluetooth_connection", default: false) {
+        didSet {
+            bluetoothResume = nil
+            PlatformSettings.shared.putBoolean(key: "auto_play_on_bluetooth_connection", value: autoResumeBluetooth)
+        }
+    }
     @ObservationIgnored var playbackStartTask: Task<Void, Never>?
 #endif
     let nowPlaying = NowPlayingController()
@@ -644,18 +651,26 @@ final class PlaybackController {
         // re-activate the session it rebuilds against. See `outputRouteChanged`.
         // Also pause if the old device became unavailable (e.g. headphones unplugged).
         routeObservers = AudioSessionManager.observeRouteChanges(
-            { [weak self] in
+            { [weak self] change in
                 Task { @MainActor in
                     AudioRouteState.shared.refresh()
                     self?.applySpatialPreference()
                     self?.outputRouteChanged()
+                    #if os(iOS)
+                    // Run recovery while still paused so only the resume path activates audio.
+                    if case let .newDevice(uid) = change { self?.newOutputAvailable(uid) }
+                    #endif
                 }
             },
-            onOldDeviceUnavailable: { [weak self] in
+            onOldDeviceUnavailable: { [weak self] eligible in
+                #if os(iOS)
+                MainActor.assumeIsolated { self?.pauseForDisconnectedOutput(eligible: eligible) }
+                #else
                 Task { @MainActor in
                     guard let self, self.isPlaying || self.isBuffering || self.wasInterrupted else { return }
                     self.pausePlayback()
                 }
+                #endif
             }
         )
         routeObservers.append(NotificationCenter.default.addObserver(

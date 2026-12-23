@@ -29718,6 +29718,242 @@
           }
         }
       }
+    },
+    "Resume on Bluetooth": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume on Bluetooth"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Bluetooth-Verbindung fortsetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar al conectar Bluetooth"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre à la connexion Bluetooth"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "המשך נגינה בחיבור Bluetooth"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ब्लूटूथ कनेक्ट होने पर फिर चलाएँ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lanjutkan saat Bluetooth tersambung"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riprendi alla connessione Bluetooth"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth接続時に再開"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth 연결 시 재생 재개"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wznów po połączeniu Bluetooth"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar ao conectar via Bluetooth"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Возобновлять при подключении Bluetooth"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เล่นต่อเมื่อเชื่อมต่อบลูทูธ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth bağlandığında devam et"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phát tiếp khi kết nối Bluetooth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接蓝牙时继续播放"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接藍牙時繼續播放"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接藍牙時繼續播放"
+          }
+        }
+      }
+    },
+    "If a disconnect pauses music, resume when Bluetooth or car audio connects within 5 minutes.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If a disconnect pauses music, resume when Bluetooth or car audio connects within 5 minutes."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn die Musik durch eine Trennung pausiert, wird sie fortgesetzt, sobald innerhalb von 5 Minuten eine Verbindung über Bluetooth oder zum Autoradio hergestellt wird."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si la música se pausa por una desconexión, se reanudará al conectar Bluetooth o el audio del coche en los siguientes 5 minutos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si une déconnexion met la musique en pause, la lecture reprend si le Bluetooth ou le système audio de la voiture se connecte dans les 5 minutes."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "אם הנגינה נעצרת עקב ניתוק, היא תתחדש בחיבור ל־Bluetooth או למערכת השמע ברכב תוך 5 דקות."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अगर कनेक्शन टूटने से संगीत रुक जाए, तो 5 मिनट के भीतर ब्लूटूथ या कार का ऑडियो सिस्टम कनेक्ट होने पर फिर से चलाएँ।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jika musik dijeda karena koneksi terputus, lanjutkan saat Bluetooth atau audio mobil tersambung dalam 5 menit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se la musica si interrompe per una disconnessione, riprende se il Bluetooth o l'audio dell'auto si collega entro 5 minuti."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続が切れて音楽が一時停止した場合、5分以内にBluetoothまたはカーオーディオに接続すると再生を再開します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결이 끊겨 음악이 일시 정지된 경우 5분 이내에 Bluetooth 또는 차량 오디오에 연결하면 재생을 재개합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeśli rozłączenie wstrzyma muzykę, odtwarzanie zostanie wznowione po połączeniu przez Bluetooth lub z systemem audio samochodu w ciągu 5 minut."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se a música pausar por uma desconexão, a reprodução será retomada se o Bluetooth ou o som do carro se conectar em até 5 minutos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если музыка приостановлена из-за разрыва связи, воспроизведение возобновится при подключении Bluetooth или автомобильной аудиосистемы в течение 5 минут."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หากเพลงหยุดชั่วคราวเพราะการเชื่อมต่อหลุด ให้เล่นต่อเมื่อเชื่อมต่อบลูทูธหรือเครื่องเสียงรถยนต์ภายใน 5 นาที"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantı kesildiğinde müzik duraklarsa 5 dakika içinde Bluetooth veya araç ses sistemi bağlandığında çalmaya devam et."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nếu nhạc tạm dừng do mất kết nối, hãy phát tiếp khi kết nối với Bluetooth hoặc hệ thống âm thanh ô tô trong vòng 5 phút."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果断开连接导致音乐暂停，在 5 分钟内连接蓝牙或车载音响时会继续播放。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若音樂因連線中斷而暫停，在 5 分鐘內連接藍牙或車用音響時會繼續播放。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如音樂因連線中斷而暫停，在 5 分鐘內連接藍牙或汽車音響時會繼續播放。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
