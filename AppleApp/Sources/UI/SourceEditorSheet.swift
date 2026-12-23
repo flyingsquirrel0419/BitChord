@@ -20,6 +20,8 @@ struct SourceEditorSheet: View {
 
     @State private var url = ""
     @State private var name = ""
+    @State private var proxy = AddonProxy()
+    @State private var proxyUnavailable = false
     @State private var testing = false
     @State private var result: TestOutcome?
     @State private var saving = false
@@ -59,6 +61,7 @@ struct SourceEditorSheet: View {
                 }
 
                 if config.kind == "ADDON" {
+                    proxySection
                     Section {
                         Toggle("Automatically renew temporary URLs", isOn: $autoRefresh)
                         if autoRefresh {
@@ -121,11 +124,50 @@ struct SourceEditorSheet: View {
         .frame(minWidth: 460, minHeight: 380)
         #endif
         .onAppear {
+            proxyUnavailable = false
+            if let saved = AddonProxyTransport.shared.load(config.proxyKey ?? "") {
+                proxy = saved
+            } else {
+                proxyUnavailable = true
+            }
             url = config.baseUrl
             name = config.label
             autoRefresh = config.refreshEnabled ?? false
             refreshUrl = config.refreshUrl ?? ""
         }
+    }
+
+    private var proxySection: some View {
+        Section {
+            if proxyUnavailable {
+                Text("Proxy unavailable")
+            } else {
+                Picker("Proxy", selection: $proxy.kind) {
+                    Text("Off").tag(AddonProxy.Kind.off)
+                    Text(verbatim: "HTTP CONNECT").tag(AddonProxy.Kind.http)
+                    Text(verbatim: "SOCKS5").tag(AddonProxy.Kind.socks5)
+                }
+                if proxy.kind != .off {
+                    Group {
+                        TextField("Proxy host", text: $proxy.host)
+                        TextField("Port", text: $proxy.port)
+                            #if os(iOS)
+                            .keyboardType(.numberPad)
+                            #endif
+                        TextField("Username (optional)", text: $proxy.username)
+                        SecureField("Password", text: $proxy.password)
+                    }
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                }
+            }
+        } footer: {
+            if proxy.kind != .off { Text("Use a trusted proxy. Proxy credentials may travel unencrypted.") }
+        }
+        .disabled(testing || saving)
+        .onChange(of: proxy) { _, _ in result = nil }
     }
 
     /// The URL as it will be stored.
@@ -139,7 +181,7 @@ struct SourceEditorSheet: View {
     }
 
     private var validConfiguration: Bool {
-        !normalised.isEmpty && (!autoRefresh || !refreshUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || config.refreshUrlUnavailable == true)
+        !proxyUnavailable && proxy.valid && !normalised.isEmpty && (!autoRefresh || !refreshUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || config.refreshUrlUnavailable == true)
     }
 
     /// What the kind actually needs, said before the field rather than after a
@@ -180,15 +222,22 @@ struct SourceEditorSheet: View {
     /// and then remove it again.
     private func test() {
         guard validConfiguration else { return }
+        guard let proxyKey = AddonProxyTransport.shared.stage(proxy, testing: true) else { return }
+        let started = PlaybackDebugLog.beginTiming()
         testing = true
         result = nil
         SourceResolverBridge.shared.probeCandidateWithRefresh(
             kind: kindName, baseUrl: normalised, label: name,
-            refreshEnabled: autoRefresh, refreshUrl: refreshUrl,
+            refreshEnabled: autoRefresh, refreshUrl: refreshUrl, proxyKey: proxyKey,
             callback: Verdict { ok, message in
+                AddonProxyTransport.shared.endProbe(proxyKey)
+                PlaybackDebugLog.finish(started, "addon probe proxied=\(!proxyKey.isEmpty) success=\(ok)")
                 Task { @MainActor in
                     testing = false
-                    let detail = message ?? ""
+                    let language = PlatformSettings.shared.getString(key: "app_language", default: "")
+                    let detail = message == "Proxy unavailable"
+                        ? String(localized: "Proxy unavailable", bundle: AppLanguage.bundle(language) ?? .main)
+                        : (message ?? "")
                     result = TestOutcome(
                         name: ok ? "ok" : "rejected",
                         // An empty detail is not a pass: the sheet has to say
@@ -217,6 +266,12 @@ struct SourceEditorSheet: View {
             toast.show("That address is already configured", kind: .failure)
             return
         }
+        guard let proxyKey = AddonProxyTransport.shared.stage(proxy, testing: false) else {
+            let language = PlatformSettings.shared.getString(key: "app_language", default: "")
+            toast.show(String(localized: "Proxy unavailable", bundle: AppLanguage.bundle(language) ?? .main), kind: .failure)
+            return
+        }
+        let oldKey = config.proxyKey ?? ""
         saving = true
         SourceResolverBridge.shared.saveWithRefresh(
             id: config.id.nilIfEmpty ?? UUID().uuidString,
@@ -227,7 +282,11 @@ struct SourceEditorSheet: View {
             refreshEnabled: autoRefresh,
             refreshUrl: refreshUrl,
             preserveUnavailableRefreshUrl: config.refreshUrlUnavailable == true && refreshUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            proxyKey: proxyKey,
             callback: Saved { ok, message in
+                PlaybackDebugLog.shared.record("addon save proxied=\(!proxyKey.isEmpty) success=\(ok)")
+                let discarded = ok ? oldKey : proxyKey
+                if !discarded.isEmpty { Keychain.clear("addon-proxy." + discarded) }
                 Task { @MainActor in
                     saving = false
                     guard ok else {

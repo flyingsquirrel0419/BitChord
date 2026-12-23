@@ -120,7 +120,12 @@ object StreamDownloadBridge {
     }
 
     fun streamSourceRequest(requestId: String, url: String, headers: Map<String, String>, ready: DownloadCallback, done: DownloadCallback) {
-        val job = DirectStreamDownload.create(bridgeScope, url, headers, ready, done)
+        streamRoutedSource(requestId, url, headers, "", ready, done)
+    }
+
+    fun streamRoutedSource(requestId: String, url: String, headers: Map<String, String>, proxyKey: String,
+                           ready: DownloadCallback, done: DownloadCallback) {
+        val job = DirectStreamDownload.create(bridgeScope, url, headers, ready, done, proxyKey)
         register(requestId, job)
         job.start()
     }

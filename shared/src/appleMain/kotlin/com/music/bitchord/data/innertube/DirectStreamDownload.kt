@@ -21,7 +21,8 @@ import platform.posix.*
 @OptIn(ExperimentalForeignApi::class)
 internal object DirectStreamDownload {
     fun create(scope: CoroutineScope, url: String, headers: Map<String, String>,
-               ready: StreamDownloadBridge.DownloadCallback, done: StreamDownloadBridge.DownloadCallback): Job =
+               ready: StreamDownloadBridge.DownloadCallback, done: StreamDownloadBridge.DownloadCallback,
+               proxyKey: String = ""): Job =
         scope.launch(start = CoroutineStart.LAZY) {
             var path: String? = null
             var output: CPointer<FILE>? = null
@@ -30,11 +31,14 @@ internal object DirectStreamDownload {
             var validator: String? = null
             var failures = 0
             var announced = false
+            var proxy: io.ktor.client.HttpClient? = null
             try {
+                if (proxyKey.isNotEmpty()) proxy = Http.proxyClient(proxyKey)
+                val client = proxy ?: Http.client
                 while (true) {
                     StreamDownloadBridge.awaitConnectivity()
                     try {
-                        Http.client.prepareGet(url) {
+                        client.prepareGet(url) {
                             headers.forEach { (key, value) -> header(key, value) }
                             if (offset > 0) {
                                 check(validator != null) { "Source cannot safely resume without a validator" }
@@ -117,7 +121,7 @@ internal object DirectStreamDownload {
                     NSMutableData().writeToFile("$it.complete", atomically = true)
                 }
                 done.onResult(null, failure.message ?: "Source transfer failed")
-            } finally { output?.let { fclose(it) } }
+            } finally { output?.let { fclose(it) }; proxy?.close() }
         }
 
     private fun containerExtension(bytes: ByteArray): String? {

@@ -15,7 +15,7 @@ struct LocalTrack { var path = ""; var title = ""; var artist = ""; var duration
 @MainActor enum PageSession { static func generation() -> Int64 { AuthBridge.shared.sessionGeneration() } }
 struct BridgeDownloadBackend: DownloadBackend {
     func resolve(_ entry: QueueEntry, quality: String) async throws -> String { throw URLError(.unsupportedURL) }
-    func transfer(id: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String { throw URLError(.unsupportedURL) }
+    func transfer(id: String, provider: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String { throw URLError(.unsupportedURL) }
     func cancel(id: String) {}
 }
 struct TestSong {
@@ -61,7 +61,7 @@ final class FixtureBackend: DownloadBackend, @unchecked Sendable {
         let id = sharedRecording ? "shared-recording" : entry.id
         return "{\"url\":\"fixture://audio\",\"provider\":\"fixture\",\"recordingIdentity\":\"\(id)\",\"codec\":\"PCM\",\"kbps\":1411,\"lossless\":true}"
     }
-    func transfer(id: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String {
+    func transfer(id: String, provider: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String {
         lock.withLock { active += 1; maximum = max(maximum, active); transfers += 1 }
         defer { lock.withLock { active -= 1 } }
         progress(3, 13)
