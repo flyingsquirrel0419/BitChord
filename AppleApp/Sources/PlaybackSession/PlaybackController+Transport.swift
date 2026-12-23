@@ -14,7 +14,7 @@ import AppKit
 extension PlaybackController {
     func audioInterruptionBegan() {
         #if os(iOS)
-        bluetoothResume = nil
+        cancelBluetoothRequest()
         #endif
         debugLog.health(.interruptionBegan)
         guard isPlaying || isBuffering else { return }
@@ -97,6 +97,9 @@ extension PlaybackController {
             let gate = loadSubmissionGate
             let usesDolby = dolbyRenderer != nil
             // Reflect intent immediately so a second tap cancels this resume.
+            #if os(iOS)
+            pendingBluetoothOutput = automaticOutput
+            #endif
             state = .playing
             let engine = self.engine
             let retainedActiveSession = AudioSessionManager.isActive
@@ -123,7 +126,15 @@ extension PlaybackController {
                             try await Task.sleep(for: .milliseconds(delay))
                         },
                         activate: {
-                            try await AudioSessionManager.activate(
+                            #if os(iOS)
+                            if let automaticOutput {
+                                guard let format = AudioSessionManager.automaticFormat(on: automaticOutput) else {
+                                    throw CancellationError()
+                                }
+                                return format
+                            }
+                            #endif
+                            return try await AudioSessionManager.activate(
                                 preferredSampleRate: !usesDolby && matchRate && sourceFormat.sampleRate > 0
                                     ? Double(sourceFormat.sampleRate) : nil,
                                 restartRouting: false
@@ -131,6 +142,16 @@ extension PlaybackController {
                         }
                     )
                 } catch is CancellationError {
+                    #if os(iOS)
+                    if automaticOutput != nil {
+                        await MainActor.run { [weak self] in
+                            guard let self, self.resumeGeneration == generation,
+                                  self.playGeneration == selection else { return }
+                            self.debugLog.record("Bluetooth playback lost the active output")
+                            self.pausePlayback()
+                        }
+                    }
+                    #endif
                     return
                 } catch {
                     await MainActor.run { [weak self] in
@@ -188,7 +209,8 @@ extension PlaybackController {
                     else { return }
                     do {
                         #if os(iOS)
-                        if let automaticOutput, !self.validateAutomaticResume(on: automaticOutput) {
+                        if let automaticOutput,
+                           self.pendingBluetoothOutput != automaticOutput || !self.validateAutomaticResume(on: automaticOutput) {
                             self.debugLog.record("Bluetooth resume cancelled during activation")
                             self.pausePlayback()
                             return
@@ -197,6 +219,10 @@ extension PlaybackController {
                         #endif
                         self.prepareNowPlayingForPlayback(entry: entry, duration: self.duration, position: self.position)
                         if let renderer = self.dolbyRenderer { renderer.play() } else { try engine.play() }
+                        #if os(iOS)
+                        self.autoStartedBluetoothOutput = automaticOutput
+                        self.pendingBluetoothOutput = nil
+                        #endif
                         if automaticOutput != nil { self.debugLog.record("Bluetooth resume succeeded") }
                         self.state = .playing
                         let speed = Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1))
@@ -474,6 +500,9 @@ extension PlaybackController {
         }
         #endif
         guard requestedSeconds.isFinite else { return }
+        #if os(iOS)
+        cancelBluetoothRequest()
+        #endif
         var seconds = max(0, requestedSeconds)
         if duration > 0, duration.isFinite { seconds = min(seconds, duration) }
         noteLocalIntent()

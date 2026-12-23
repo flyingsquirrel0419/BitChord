@@ -136,6 +136,12 @@ final class PlaybackController {
 
     var state: PlaybackState = .stopped {
         didSet {
+            #if os(iOS)
+            if state != .playing {
+                pendingBluetoothOutput = nil
+                autoStartedBluetoothOutput = nil
+            }
+            #endif
             if oldValue == .playing && state == .paused { Resonance.shared.pause() }
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
@@ -624,10 +630,20 @@ final class PlaybackController {
     var resumeGeneration: UInt64 = 0
 #if os(iOS)
     @ObservationIgnored var bluetoothResume: BluetoothResume?
-    var autoResumeBluetooth = PlatformSettings.shared.getBoolean(key: "auto_play_on_bluetooth_connection", default: false) {
+    @ObservationIgnored var lastBluetoothRoute = AudioSessionManager.bluetoothRoute
+    @ObservationIgnored var bluetoothSettleTask: Task<Void, Never>?
+    @ObservationIgnored var pendingBluetoothOutput: String?
+    @ObservationIgnored var autoStartedBluetoothOutput: String?
+    var bluetoothPlayback = BluetoothPlaybackMode.restore(
+        saved: PlatformSettings.shared.getString(key: "ios_bluetooth_playback", default: ""),
+        legacyEnabled: PlatformSettings.shared.getBoolean(key: "auto_play_on_bluetooth_connection", default: false)
+    ) {
         didSet {
-            bluetoothResume = nil
-            PlatformSettings.shared.putBoolean(key: "auto_play_on_bluetooth_connection", value: autoResumeBluetooth)
+            guard bluetoothPlayback != oldValue else { return }
+            cancelBluetoothRequest()
+            PlatformSettings.shared.putString(key: "ios_bluetooth_playback", value: bluetoothPlayback.rawValue)
+            // A downgrade must respect an explicit opt-out.
+            PlatformSettings.shared.putBoolean(key: "auto_play_on_bluetooth_connection", value: bluetoothPlayback == .reconnect)
         }
     }
     @ObservationIgnored var playbackStartTask: Task<Void, Never>?
@@ -661,28 +677,24 @@ final class PlaybackController {
         // The engine rebuilds the *device* on a route change; only the app can
         // re-activate the session it rebuilds against. See `outputRouteChanged`.
         // Also pause if the old device became unavailable (e.g. headphones unplugged).
-        routeObservers = AudioSessionManager.observeRouteChanges(
-            { [weak self] change in
-                Task { @MainActor in
-                    self?.refreshOutputRoute()
-                    self?.outputRouteChanged()
-                    #if os(iOS)
-                    // Run recovery while still paused so only the resume path activates audio.
-                    if case let .newDevice(uid) = change { self?.newOutputAvailable(uid) }
-                    #endif
-                }
-            },
-            onOldDeviceUnavailable: { [weak self] eligible in
-                #if os(iOS)
-                MainActor.assumeIsolated { self?.pauseForDisconnectedOutput(eligible: eligible) }
-                #else
+        routeObservers = AudioSessionManager.observeRouteChanges { [weak self] change in
+            #if os(iOS)
+            // Snapshot transport intent synchronously, before a subsequent Pause can arrive.
+            MainActor.assumeIsolated { self?.handleBluetoothRoute(change) }
+            #else
+            if case .disconnected = change {
                 Task { @MainActor in
                     guard let self, self.isPlaying || self.isBuffering || self.wasInterrupted else { return }
                     self.pausePlayback()
                 }
-                #endif
+                return
             }
-        )
+            #endif
+            Task { @MainActor in
+                self?.refreshOutputRoute()
+                self?.outputRouteChanged()
+            }
+        }
         routeObservers.append(NotificationCenter.default.addObserver(
             forName: .partyMembershipDidChange, object: nil, queue: .main
         ) { [weak self] _ in
@@ -945,6 +957,9 @@ final class PlaybackController {
     /// only when actively playing; do not hijack audio when paused or idle.
     func reactivateAudioSessionAfterForeground(reason: String = "foreground") {
         guard started, state == .playing else { return }
+        #if os(iOS)
+        if pendingBluetoothOutput != nil { return }
+        #endif
         let selection = playGeneration
         let intent = resumeGeneration
         Task.detached(priority: .userInitiated) { [weak self] in
@@ -998,6 +1013,9 @@ final class PlaybackController {
         routeRecoveryGeneration &+= 1
         let recovery = routeRecoveryGeneration
         guard started, state == .playing else { return }
+        #if os(iOS)
+        if pendingBluetoothOutput != nil { return }
+        #endif
         let selection = playGeneration
         let intent = resumeGeneration
         let engine = self.engine
