@@ -18,6 +18,9 @@ import kotlinx.serialization.json.Json
  */
 object LyricsBridge {
 
+    /** Read only a recording already matched by an enabled provider. */
+    fun knownRecordingCode(videoId: String): String? = LyricsRepository.rememberedIsrc(videoId)
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun interface LyricsCallback {

@@ -89,6 +89,9 @@ extension PlaybackController {
                           self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
+#if os(iOS)
+                    if !self.followsRoom { self.nowPlaying.haptics.recordingMatched(for: entry.id) }
+#endif
                     // The listener's choice outranks the race: when both the
                     // winner and the chosen source have lines, the chosen one
                     // is what this track sings.
@@ -107,6 +110,11 @@ extension PlaybackController {
                           self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
+#if os(iOS)
+                    if !self.followsRoom, lines?.isEmpty == false {
+                        self.nowPlaying.haptics.recordingMatched(for: entry.id)
+                    }
+#endif
                     self.lyricsProviderStates[source] = LyricsSourceState(state)
                     if let lines, !lines.isEmpty {
                         self.lyricsProviderResults[source] = lines

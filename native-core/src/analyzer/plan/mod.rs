@@ -15,6 +15,7 @@ mod wsola;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cache::analysis_cache::cached_playback_beats;
 pub(crate) use cache::clear_analysis_cache;
 pub use cache::{last_analysis_sources, next_energy_dip, seed_analysis_overlay, AnalysisOverlay};
 pub use cue::{last_transition_edges, TransitionEdges};

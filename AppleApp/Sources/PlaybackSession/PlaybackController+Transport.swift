@@ -475,6 +475,9 @@ extension PlaybackController {
         }
         pendingSeek = (engineLoadedId, seconds, Date().addingTimeInterval(10))
         if let dolbyRenderer { dolbyRenderer.seek(seconds) } else { engine.seek(seconds: seconds) }
+#if os(iOS)
+        nowPlaying.haptics.suspend()
+#endif
         nowPlaying.update(position: seconds)
         position = seconds
         positionSampledAt = Date()

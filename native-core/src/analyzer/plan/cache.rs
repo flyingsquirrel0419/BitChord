@@ -342,6 +342,27 @@ pub(super) mod analysis_cache {
         }
     }
 
+    /// Read existing measured beats only. Never trigger a decode or wait for analysis.
+    pub(crate) fn cached_playback_beats(path: &str) -> Vec<f64> {
+        let source = path.strip_prefix("file://").unwrap_or(path);
+        let identity = file_identity(source);
+        if identity.0 == 0 {
+            return Vec::new();
+        }
+        let guard = cache().lock().unwrap_or_else(|err| err.into_inner());
+        for key in guard.order.iter().rev() {
+            if (key.1, key.2) == identity && key.0.strip_prefix("file://").unwrap_or(&key.0) == source {
+                if let Some(track) = guard.entries.get(key) {
+                    if track.beat_confidence >= 0.5 && (40.0..=220.0).contains(&track.bpm) {
+                        return track.beats.clone();
+                    }
+                    break;
+                }
+            }
+        }
+        Vec::new()
+    }
+
     pub(crate) fn get_cached_energy_curve(
         path: &str,
     ) -> Option<Vec<crate::analyzer::audio_analysis::EnergyPoint>> {
