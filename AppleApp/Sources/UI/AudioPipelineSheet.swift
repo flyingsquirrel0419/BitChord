@@ -473,6 +473,9 @@ struct OutputDeviceSheet: View {
                 } header: {
                     Text("Audio Output")
                 }
+                #if os(iOS)
+                CastOutputSection()
+                #endif
                 Section {
                     HStack(spacing: 12) {
                         Image(systemName: controller.volume == 0 ? "speaker.slash.fill" : "speaker.fill")
