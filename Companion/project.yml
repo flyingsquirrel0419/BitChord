@@ -1,0 +1,20 @@
+name: PocketShelf
+options:
+  developmentLanguage: en
+targets:
+  PocketShelf:
+    type: application
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources: [Sources, Resources]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.bitchord.pocketshelf
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+    info:
+      path: Info.plist
+      properties:
+        UILaunchScreen: {}
+        CFBundleURLTypes:
+          - CFBundleURLSchemes: [pocketshelf]

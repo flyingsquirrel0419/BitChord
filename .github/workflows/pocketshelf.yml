@@ -1,0 +1,32 @@
+name: PocketShelf iOS
+on:
+  push:
+    branches: [feat/ios-standalone]
+    paths: ['Companion/**', '.github/workflows/pocketshelf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Companion
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash check.sh
+      - run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project PocketShelf.xcodeproj -scheme PocketShelf -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PocketShelf.app Payload/
+          ditto -c -k --keepParent Payload PocketShelf.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketShelf-unsigned
+          path: Companion/PocketShelf.ipa
+          if-no-files-found: error
