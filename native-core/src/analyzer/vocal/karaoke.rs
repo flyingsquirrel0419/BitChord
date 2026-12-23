@@ -1,6 +1,7 @@
-//! Offline Open-Unmix accompaniment. Only the finished WAV enters playback.
+//! Offline Open-Unmix separation for live vocal mixing or WAV export.
 use super::*;
 use crate::decode::{resampler::StreamResampler, SourceKind, SymphoniaDecoder};
+use crate::mixer::KaraokeStem;
 use std::io::{Seek, Write};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -30,15 +31,46 @@ impl KaraokeJob {
         self.cancelled.store(true, Ordering::Relaxed);
     }
 
-    pub fn prepare(&self, source: String, destination: String, model_path: String) -> bool {
-        if self.stopped() || !std::path::Path::new(&source).is_absolute() || model_path.is_empty() {
-            return false;
+    pub fn prepare_stem(&self, source: String, model_path: String) -> Option<Arc<KaraokeStem>> {
+        if !self.available(&source, &model_path) {
+            return None;
         }
-        let marker = |suffix: &str| std::path::Path::new(&format!("{source}.{suffix}")).exists();
-        if marker("failed")
-            || marker("playback-cancelled")
-            || (marker("grow") && !marker("complete"))
-        {
+        // One bounded, interleaved PCM16 vocal estimate. Never write a user recording
+        // to disk. Keep the source's high frequencies and original dynamic range dry.
+        let mut vocals = Vec::new();
+        let mut source_rate = 0;
+        self.separate(
+            source.clone(),
+            &model_path,
+            |input, backing, rate, duration| {
+                source_rate = rate;
+                if vocals.is_empty() {
+                    let samples = ((duration + 1.) * SAMPLE_RATE) as usize * CHANNELS;
+                    vocals.try_reserve_exact(samples.min(LIMIT)).ok()?;
+                }
+                vocals.try_reserve_exact(backing.len()).ok()?;
+                for (&original, &instrumental) in input.iter().zip(backing) {
+                    let voice = original - instrumental;
+                    if !voice.is_finite() {
+                        return None;
+                    }
+                    vocals.push((voice * 32767.).round() as i16);
+                }
+                Some(())
+            },
+        )?;
+        (!self.stopped()).then(|| {
+            Arc::new(KaraokeStem {
+                source,
+                source_rate,
+                rate: RATE,
+                vocals,
+            })
+        })
+    }
+
+    pub fn prepare(&self, source: String, destination: String, model_path: String) -> bool {
+        if !self.available(&source, &model_path) {
             return false;
         }
         let Ok(mut file) = std::fs::File::create_new(&destination) else {
@@ -55,11 +87,49 @@ impl KaraokeJob {
 }
 
 impl KaraokeJob {
+    fn available(&self, source: &str, model_path: &str) -> bool {
+        if self.stopped() || !std::path::Path::new(source).is_absolute() || model_path.is_empty() {
+            return false;
+        }
+        let marker = |suffix: &str| std::path::Path::new(&format!("{source}.{suffix}")).exists();
+        if marker("failed")
+            || marker("playback-cancelled")
+            || (marker("grow") && !marker("complete"))
+        {
+            return false;
+        }
+        true
+    }
+
     fn stopped(&self) -> bool {
         self.cancelled.load(Ordering::Relaxed)
     }
 
     fn write_track(&self, path: String, file: &mut std::fs::File, model_path: &str) -> Option<()> {
+        file.write_all(&[0; 44]).ok()?;
+        let written = self.separate(path, model_path, |_, output, _, _| {
+            let mut bytes = Vec::with_capacity(output.len() * 2);
+            for &sample in output {
+                if !sample.is_finite() {
+                    return None;
+                }
+                bytes.extend_from_slice(
+                    &((sample.clamp(-1., 1.) * 32767.).round() as i16).to_le_bytes(),
+                );
+            }
+            file.write_all(&bytes).ok()?;
+            Some(())
+        })?;
+        file.rewind().ok()?;
+        file.write_all(&wav_header(written)).ok()
+    }
+
+    fn separate(
+        &self,
+        path: String,
+        model_path: &str,
+        mut consume: impl FnMut(&[f32], &[f32], u32, f64) -> Option<()>,
+    ) -> Option<usize> {
         let mut decoder =
             SymphoniaDecoder::open_available(&SourceKind::Path(path), &Default::default()).ok()?;
         let rate = decoder.sample_rate();
@@ -75,7 +145,7 @@ impl KaraokeJob {
         let mut tail = Vec::new();
         let mut written = 0;
         let mut eof = false;
-        file.write_all(&[0; 44]).ok()?;
+
         loop {
             while !eof && pcm.len() <= WINDOW {
                 if self.stopped() {
@@ -113,16 +183,7 @@ impl KaraokeJob {
             let mut output = synthesize([&left, &right], spec.frames, &mask);
             blend(&mut output, &tail);
             let count = if last { output.len() } else { WINDOW - OVERLAP };
-            let mut bytes = Vec::with_capacity(count * 2);
-            for &sample in &output[..count] {
-                if !sample.is_finite() {
-                    return None;
-                }
-                bytes.extend_from_slice(
-                    &((sample.clamp(-1., 1.) * 32767.).round() as i16).to_le_bytes(),
-                );
-            }
-            file.write_all(&bytes).ok()?;
+            consume(&block[..count], &output[..count], rate, duration)?;
             written += count;
             if last {
                 break;
@@ -133,8 +194,7 @@ impl KaraokeJob {
         if (written as f64 / (CHANNELS as f64 * SAMPLE_RATE) - duration).abs() > 1.0 {
             return None;
         }
-        file.rewind().ok()?;
-        file.write_all(&wav_header(written)).ok()
+        Some(written)
     }
 }
 
@@ -291,7 +351,10 @@ mod tests {
         assert!(!job.prepare(source.clone(), dest.clone(), "missing".into()));
         assert!(!std::path::Path::new(&dest).exists());
         if let Ok(model) = std::env::var("KARAOKE_MODEL") {
-            assert!(job.prepare(source.clone(), dest.clone(), model));
+            assert!(job.prepare(source.clone(), dest.clone(), model.clone()));
+            let stem = job.prepare_stem(source.clone(), model).unwrap();
+            assert_eq!(stem.vocals.len(), 2 * RATE as usize);
+            assert_eq!(stem.source, source);
             let result = std::fs::read(&dest).unwrap();
             assert_eq!(result.len(), original.len());
             assert_ne!(result, original);
@@ -308,6 +371,7 @@ mod tests {
             std::fs::remove_file(&dest).unwrap();
         }
         job.cancel();
+        assert!(job.prepare_stem(source.clone(), "unused".into()).is_none());
         assert!(!job.prepare(source.clone(), dest, "unused".into()));
         assert_eq!(std::fs::read(&source).unwrap(), original);
         std::fs::remove_dir_all(dir).unwrap();

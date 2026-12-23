@@ -867,7 +867,11 @@ impl PlayerEngine {
         }))
     }
 
-    /// Center-channel attenuation in Enhanced mode, from bypass to full reduction.
+    pub fn attach_karaoke(&self, stem: Arc<crate::mixer::KaraokeStem>) -> Result<(), EngineError> {
+        self.send(Command::AttachKaraoke(stem))
+    }
+
+    /// Vocal attenuation from bypass to full reduction.
     pub fn set_vocal_reduction(&self, amount: f32) -> Result<(), EngineError> {
         self.send(Command::SetVocalReduction(amount))
     }

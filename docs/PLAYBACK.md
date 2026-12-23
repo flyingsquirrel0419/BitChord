@@ -13,6 +13,14 @@
 
 For a quick comparison, use the same track pair, source, and output route. Let the first track end naturally in each mode. To check whether an optional AutoMix model matters, compare the same pair with and without that model instead of changing tracks too.
 
+## Sing along
+
+Tap the microphone in **Lyrics** or open **Settings → Sound & Quality → Sound Processing → Karaoke**. Switch on Karaoke to reduce centered vocals immediately. Stereo reduction may also soften centered instruments. Move **Vocal reduction** to 0% to hear the original vocals. **Pitch** changes the key in semitones and **Speed** changes the tempo. Both settings persist independently of the Karaoke switch.
+
+With the optional Open-Unmix vocal model installed, BitChord processes complete local, downloaded or cached recordings up to ten minutes long on the device. It fades in the AI mix automatically and keeps the vocal estimate in memory for the current recording. The original file and queue stay unchanged. If separation is unavailable, stereo reduction continues.
+
+Karaoke works independently of the sound mode. Transparent USB playback, exclusive bit-perfect output and the Apple Dolby renderer bypass vocal reduction.
+
 ## Play a Spotify playlist
 
 Open **Spotify Library** from **Library** or the iPad **Playlists** page. It uses the existing optional Spotify Canvas connection. Search for a playlist and open it to match its tracks on YouTube Music.

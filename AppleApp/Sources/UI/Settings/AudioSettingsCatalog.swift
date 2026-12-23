@@ -51,7 +51,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .soundMode: return "Sound Mode"
         case .clarityPreset: return "Clarity Preset"
         case .clarityMix: return "Clarity Mix"
-        case .karaoke: return "Karaoke · Vocal reduction (non-AI)"
+        case .karaoke: return "Karaoke"
         case .normalization: return "Loudness Normalization"
         case .spatial: return "BitChord spatial effect"
         case .equalizer: return "Equalizer"
@@ -78,7 +78,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .soundMode: return ["transparent", "enhanced", "dsp", "clarity"]
         case .clarityPreset: return ["reference", "speaker", "headphone", "dac", "enhanced"]
         case .clarityMix: return ["wet", "tone", "enhanced"]
-        case .karaoke: return ["karaoke", "vocals", "center", "enhanced"]
+        case .karaoke: return ["karaoke", "vocals", "center", "ai", "pitch", "speed"]
         case .normalization: return ["loudness", "track", "album", "off on iphone speaker", "normalize"]
         case .spatial: return ["head tracking", "widening", "airpods", "mono", "spatial audio"]
         case .equalizer: return ["eq", "bands", "bass", "treble", "tone"]

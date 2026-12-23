@@ -15,6 +15,9 @@ notice = info["strings"]["NSLocalNetworkUsageDescription"]["localizations"]
 assert set(notice) == regions and all(value["stringUnit"]["value"].strip() for value in notice.values())
 assert "NSLocalNetworkUsageDescription: " + notice["en"]["stringUnit"]["value"] in project
 required = {
+    "Karaoke", "Original vocals", "Vocal reduction", "AI vocal reduction", "Stereo reduction", "Stereo · Preparing AI",
+    "Pitch", "Speed", "Reset", "Get the Open-Unmix vocal model",
+    "AI runs on this device for complete files up to 10 minutes. Stereo reduction may also soften centered instruments.",
     "Play on PC", "Pair if codes match", "Forget paired PC", "Disconnect", "Retry",
     "Open BitChord Connect on a PC on the same Wi-Fi network.",
     "Songs added to the queue.",

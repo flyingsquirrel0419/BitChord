@@ -59,6 +59,7 @@ struct NowPlayingView: View {
     @State var showLyricsOffset = false
     @State var showLyricsSources = false
     enum LyricsToolDestination { case source, timing }
+    @State var showKaraoke = false
     @State var showLyricsTools = false
     @State var lyricsToolDestination: LyricsToolDestination?
     /// Lyric share-picking, driven from the lyrics header: upstream's header
@@ -123,6 +124,7 @@ struct NowPlayingView: View {
             OutputDeviceSheet()
                 .environment(controller)
         }
+        .sheet(isPresented: $showKaraoke) { KaraokePanel() }
         .sheet(isPresented: $showLyricsTools, onDismiss: {
             let destination = lyricsToolDestination
             lyricsToolDestination = nil

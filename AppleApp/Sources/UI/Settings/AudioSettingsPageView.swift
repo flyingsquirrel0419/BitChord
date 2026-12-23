@@ -26,6 +26,7 @@ struct AudioSettingsPageView: View {
     var focus: AudioSettingsItem? = nil
     @Environment(AppModel.self) private var appModel
     @Environment(PlaybackController.self) private var controller
+    @State private var showingKaraoke = false
     @State private var showingPipeline = false
 
     var body: some View {
@@ -51,40 +52,9 @@ struct AudioSettingsPageView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingKaraoke) { KaraokePanel() }
             .sheet(isPresented: $showingPipeline) { AudioPipelineSheet() }
         }
-    }
-
-    private var karaokeControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("AI karaoke · Complete files up to 10 min · Set vocal reduction to 0%")
-                .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            if controller.karaokeJob != nil {
-                HStack {
-                    ProgressView()
-                    Button("Cancel") { controller.clearKaraoke() }
-                }
-            } else if let alternate = controller.karaokeAlternate {
-                if controller.loadedSourcePath == alternate.path {
-                    Button("Play original") { controller.switchKaraoke(to: nil) }
-                } else {
-                    Button("Play AI accompaniment") { controller.switchKaraoke(to: alternate) }
-                        .disabled(!controller.canPrepareKaraoke)
-                }
-            } else if AutomixModelStore.shared.installedPath(.vocals) == nil {
-                PushLink { AutomixModelsPage() } label: {
-                    Text("Get the Open-Unmix vocal model")
-                }
-            } else {
-                Button("Prepare AI accompaniment") { controller.prepareKaraoke() }
-                    .disabled(!controller.canPrepareKaraoke)
-            }
-            if controller.karaokeFailed {
-                Text("AI separation unavailable. Using the original.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-        }
-        .buttonStyle(.borderless)
     }
 
     private var metered: Bool { NetworkQuality.shared.metered }
@@ -159,26 +129,17 @@ struct AudioSettingsPageView: View {
                 note(clarityUnavailable ?? (controller.clarityWet == 0 ? "Inactive · mix is set to zero." : readout.stageStatus("Enhanced clarity (4× exciter)")))
             }
         case .karaoke:
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(LocalizedStringKey(item.title))
+            Button { showingKaraoke = true } label: {
+                HStack {
+                    Label("Karaoke", systemImage: "mic.fill")
                     Spacer()
-                    Text(controller.vocalReduction, format: .percent.precision(.fractionLength(0)))
-                        .monospacedDigit()
+                    Text(LocalizedStringKey(controller.karaokeEnabled ? "On" : "Off"))
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
                 }
-                Slider(value: Binding(get: { controller.vocalReduction }, set: { controller.updateVocalReduction($0) }),
-                       in: 0...1, step: 0.01)
-                    .accessibilityLabel(Text(LocalizedStringKey(item.title)))
-                    .disabled(controller.playingKaraoke || controller.usesTransparentUSB || controller.soundMode != "ENHANCED" || readout.processingBypass != nil)
-                Text("Use Enhanced mode. Reduces centered vocals and instruments. 0% turns it off.")
-                    .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if loaded && controller.vocalReduction > 0 {
-                    let active = readout.processingBypass == nil && readout.activeStages.contains("Karaoke")
-                    Text(LocalizedStringKey(active ? "On" : "Off"))
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
+                .contentShape(Rectangle())
             }
-            karaokeControls
+            .buttonStyle(.plain)
         case .normalization:
             VStack(alignment: .leading, spacing: 6) {
                 SettingsToggleLine(glyph: .loudness, title: item.title, subtitle: "Levels tracks to a consistent loudness", isOn: preferences.$loudness)
