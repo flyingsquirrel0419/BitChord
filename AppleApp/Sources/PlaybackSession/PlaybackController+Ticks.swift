@@ -33,6 +33,9 @@ extension PlaybackController {
     }
 
     func tickScrobble() {
+        if let current {
+            Resonance.shared.update(entry: current, position: position, duration: duration)
+        }
         guard let current, duration > 0 else { return }
         let minDur = Double(PlatformSettings.shared.getInt(key: "scrobble_min_duration", default: 30))
         let pct = Double(PlatformSettings.shared.getFloat(key: "scrobble_delay_percent", default: 0.5))

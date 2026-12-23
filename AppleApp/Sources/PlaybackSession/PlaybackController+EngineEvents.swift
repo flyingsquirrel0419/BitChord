@@ -85,6 +85,10 @@ extension PlaybackController {
         } else {
             return
         }
+        if let current {
+            Resonance.shared.update(entry: current, position: position, duration: duration, ended: true)
+        }
+        Resonance.shared.resetPlay()
         let outgoingPosition = position
         let sameSong = current?.id == queue[playingIndex].id
         cancelRecommendationFill()
@@ -142,6 +146,9 @@ extension PlaybackController {
         if resumeAfterFailedDownload(source: source.isEmpty ? loadedSourcePath : source) { return }
         if historyVideoID != nil {
             PlaybackTrackerBridge.shared.onPlaybackFinished(positionSeconds: Int64(position))
+        }
+        if let current {
+            Resonance.shared.update(entry: current, position: position, duration: duration, ended: true)
         }
         if sleepAfterTrack {
             sleepAfterTrack = false

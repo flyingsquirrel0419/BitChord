@@ -308,11 +308,15 @@ extension PlaybackController {
     /// "&" and "＆" and takes the first part, so "A, B & C" scrobbles as "A".
     func scrobbleArtist(for entry: QueueEntry) -> String {
         guard scrobblePrimaryArtist == "album" else { return entry.artist }
-        let commaFirst = entry.artist.components(separatedBy: ",").first ?? entry.artist
+        return Self.leadArtist(entry.artist)
+    }
+
+    static func leadArtist(_ artist: String) -> String {
+        let commaFirst = artist.components(separatedBy: ",").first ?? artist
         let ampSplit = commaFirst.components(separatedBy: " & ").first ?? commaFirst
         let fullWidthSplit = ampSplit.components(separatedBy: " ＆ ").first ?? ampSplit
         let lead = fullWidthSplit.trimmingCharacters(in: .whitespaces)
-        return lead.isEmpty ? entry.artist : lead
+        return lead.isEmpty ? artist : lead
     }
 
     /// Renders the equaliser settings into the ten-slot curve and hands it to
