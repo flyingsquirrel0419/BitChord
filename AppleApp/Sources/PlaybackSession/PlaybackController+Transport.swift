@@ -404,7 +404,7 @@ extension PlaybackController {
         defer { LiveLyricsController.shared.playbackRequested(self) }
         #endif
         if position > Self.backRestartsAfter {
-            seek(to: 0)
+            restartCurrent()
             return
         }
         if playingIndex > 0 {
@@ -414,8 +414,17 @@ extension PlaybackController {
         } else if repeatMode == .all, queue.count > 1 {
             loadCurrent(queue.count - 1)
         } else {
-            seek(to: 0)
+            restartCurrent()
         }
+    }
+
+    /// Going back to another song always plays it, so a restart does too.
+    private func restartCurrent() {
+        guard current != nil else { return }
+        // A restored session would otherwise resume from its saved position.
+        restoredStart = nil
+        seek(to: 0)
+        if !isPlaying && state != .buffering { togglePlayPause() }
     }
 
     func cycleRepeat() {
@@ -464,6 +473,7 @@ extension PlaybackController {
             PlaybackTrackerBridge.shared.onTrackChanged(positionSeconds: Int64(position))
             PlaybackTrackerBridge.shared.onPlaying(videoId: id)
         }
+        pendingSeek = (engineLoadedId, seconds, Date().addingTimeInterval(10))
         if let dolbyRenderer { dolbyRenderer.seek(seconds) } else { engine.seek(seconds: seconds) }
         nowPlaying.update(position: seconds)
         position = seconds

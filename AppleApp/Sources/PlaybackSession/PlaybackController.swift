@@ -318,9 +318,8 @@ final class PlaybackController {
         }
     }
 #endif
-    var canPlayPrevious: Bool {
-        playingIndex > 0 || contextWindowBaseIndex > 0 || (repeatMode == .all && !queue.isEmpty)
-    }
+    /// `previous()` restarts the current song when nothing comes before it.
+    var canPlayPrevious: Bool { current != nil }
     var canPlayNext: Bool {
         playingIndex + 1 < queue.count
             || (repeatMode == .all && !queue.isEmpty)
@@ -529,9 +528,23 @@ final class PlaybackController {
 
     /// Id the engine currently has loaded — nil after a cold restore until Play.
     var dolbyRenderer: AppleDolbyRenderer?
-    var playbackPosition: Double { dolbyRenderer?.position ?? engine.positionSeconds() }
+    /// A seek is only queued, and a stream may have to fetch first. Until it
+    /// lands the engine still reports the old spot, so report the target.
+    var playbackPosition: Double {
+        let reading = dolbyRenderer?.position ?? engine.positionSeconds()
+        guard let seek = pendingSeek else { return reading }
+        let landed = (seek.target - 1...seek.target + 2).contains(reading)
+        if landed || seek.entryId != engineLoadedId || Date() >= seek.deadline {
+            pendingSeek = nil
+            return reading
+        }
+        return seek.target
+    }
+    @ObservationIgnored var pendingSeek: (entryId: String?, target: Double, deadline: Date)?
     @ObservationIgnored var durationRepairTask: Task<Void, Never>?
-    var engineLoadedId: String?
+    var engineLoadedId: String? {
+        didSet { pendingSeek = nil }
+    }
     /// Cached once per selection; history polling does not scan download assets.
     var historyVideoID: String?
     /// The file the engine actually opened for the loaded track, as it reports
