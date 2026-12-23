@@ -126,6 +126,17 @@ extension SettingsView {
             )
         }
 #if os(iOS)
+        rows.row("Resume on Bluetooth", "headphones", "car", "airpods", "auto play") {
+            SettingsToggleLine(
+                glyph: .musicOnly,
+                title: "Resume on Bluetooth",
+                subtitle: "If a disconnect pauses music, resume when Bluetooth or car audio connects within 5 minutes.",
+                isOn: Binding(
+                    get: { controller.autoResumeBluetooth },
+                    set: { controller.autoResumeBluetooth = $0 }
+                )
+            )
+        }
         rows.row("Play Alongside Other Apps", "mix", "other apps", "background audio", "interrupt") {
             SettingsToggleLine(
                 glyph: .musicOnly,
