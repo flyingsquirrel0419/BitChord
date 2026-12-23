@@ -169,7 +169,7 @@ struct AudioSettingsPageView: View {
                 Slider(value: Binding(get: { controller.vocalReduction }, set: { controller.updateVocalReduction($0) }),
                        in: 0...1, step: 0.01)
                     .accessibilityLabel(Text(LocalizedStringKey(item.title)))
-                    .disabled(controller.playingKaraoke || controller.soundMode != "ENHANCED" || readout.processingBypass != nil)
+                    .disabled(controller.playingKaraoke || controller.usesTransparentUSB || controller.soundMode != "ENHANCED" || readout.processingBypass != nil)
                 Text("Use Enhanced mode. Reduces centered vocals and instruments. 0% turns it off.")
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if loaded && controller.vocalReduction > 0 {
