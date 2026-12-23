@@ -277,6 +277,8 @@ struct BitChordApp: App {
                 #endif
                 .onOpenURL { url in
                     #if os(iOS)
+                    // Keep OAuth callbacks out of music links and invite handling.
+                    if GoogleDriveBackup.handleCallback(url) { return }
                     if url.scheme?.lowercased() == "bitchord", url.host?.lowercased() == "direct" {
                         DirectListening.shared.input = url.absoluteString
                         appModel.listenTogetherPresented = true
