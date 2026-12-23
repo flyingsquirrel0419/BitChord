@@ -8,6 +8,8 @@
 //! layers are int8. `plan.rs` trims the decoder's chunk overshoot to the window
 //! asked for so the 960-frame input is exact.
 
+mod karaoke;
+
 use super::models;
 use super::resample;
 use super::{fft, hann_window, Complex};
@@ -128,6 +130,12 @@ fn compute(left: &[f32], right: &[f32], sample_rate: f64) -> Option<Spectrogram>
 }
 
 fn infer(model: &rten::Model, spec: &Spectrogram) -> Option<Vec<f32>> {
+    magnitudes(model, spec, |mix, target| reduce_to_band_curve(mix, target, spec.frames))
+}
+
+fn magnitudes<T>(
+    model: &rten::Model, spec: &Spectrogram, consume: impl FnOnce(&[f32], &[f32]) -> T,
+) -> Option<T> {
     let input_id = *model.input_ids().first()?;
     let mix = fill_fixed_frames(&spec.values, spec.frames);
     let tensor = NdTensorView::from_data([1, CHANNELS, BINS, FIXED_FRAMES], mix.as_slice());
@@ -148,7 +156,7 @@ fn infer(model: &rten::Model, spec: &Spectrogram) -> Option<Vec<f32>> {
     if target.len() < CHANNELS * BINS * FIXED_FRAMES {
         return None;
     }
-    Some(reduce_to_band_curve(&mix, &target, spec.frames))
+    Some(consume(&mix, &target))
 }
 
 fn fill_fixed_frames(values: &[f32], frames: usize) -> Vec<f32> {

@@ -12,7 +12,7 @@ import AppKit
 
 // Loading a queue entry into the engine, including Dolby Atmos.
 extension PlaybackController {
-    func loadCurrent(_ index: Int, startAt: Double? = nil, refreshAutoplay: Bool = true, freshResolution: Bool = false, reuseCurrentSource: Bool = false) {
+    func loadCurrent(_ index: Int, startAt: Double? = nil, refreshAutoplay: Bool = true, freshResolution: Bool = false, reuseCurrentSource: Bool = false, karaoke: KaraokeAlternate? = nil) {
         guard queue.indices.contains(index) else { return }
         startEngineIfNeeded()
         let engineStartupTask = self.engineStartupTask
@@ -25,6 +25,8 @@ extension PlaybackController {
         }
         deferredNetworkRecovery = nil
         let repeatedSource = reuseCurrentSource && current?.id == entry.id ? repeatableCurrentSource() : nil
+        // Retain the file while a natural repeat temporarily clears loadedSourcePath.
+        let karaoke = karaoke ?? (repeatedSource != nil && playingKaraoke ? karaokeAlternate : nil)
         let requiresFreshResolution = freshResolution || (recoveryNeedsFreshResolution && current?.id == entry.id)
         if current?.id == entry.id, playingIndex == index, engineLoadedId == entry.id,
            state == .buffering || state == .playing {
@@ -151,7 +153,10 @@ extension PlaybackController {
                 try await engineStartupTask?.value
                 try Task.checkCancellation()
                 let outcome: ResolveOutcome
-                if let repeatedSource {
+                if let karaoke {
+                    let source = ResolvedSource(source: karaoke.path, headers: [:], kbps: 1411, origin: .local)
+                    outcome = ResolveOutcome(source: source, leftover: nil)
+                } else if let repeatedSource {
                     outcome = ResolveOutcome(source: repeatedSource, leftover: nil)
                     await latencyRecorder(ProcessInfo.processInfo.systemUptime, "cached", "repeat")
                 } else {
@@ -253,19 +258,20 @@ extension PlaybackController {
                         let hold = self.holdAfterLoad
                         if !hold { try engine.play() }
                         self.currentLoudnessDb = resolved.loudnessDb
+                        if let karaoke { self.karaokeAlternate = karaoke }
                         self.loadDidSucceed(
                             entry: entry, index: index, info: info,
                             startAt: resume, headers: resolved.headers
                         )
                         if hold { self.settleHeldLoad() }
                     } catch {
-                        self.loadDidFail(entry: entry, error: error)
+                        self.handleLoadError(entry, error: error, karaoke: karaoke)
                     }
                 }
             } catch {
                 await MainActor.run { [weak self] in
                     guard let self, self.playGeneration == generation else { return }
-                    self.loadDidFail(entry: entry, error: error)
+                    self.handleLoadError(entry, error: error, karaoke: karaoke)
                 }
             }
         }
@@ -274,6 +280,19 @@ extension PlaybackController {
 #else
         _ = task
 #endif
+    }
+
+    private func handleLoadError(_ entry: QueueEntry, error: Error, karaoke: KaraokeAlternate?) {
+        guard karaoke != nil else {
+            loadDidFail(entry: entry, error: error)
+            return
+        }
+        debugLog.record("AI karaoke playback failed, restoring original")
+        let hold = holdAfterLoad
+        engineLoadedId = nil
+        loadCurrent(playingIndex, startAt: position, refreshAutoplay: false)
+        holdAfterLoad = hold
+        karaokeFailed = true
     }
 
     private func loadDolby(_ source: ResolvedSource, entry: QueueEntry, index: Int, start: Double, generation: UInt64) async throws {
