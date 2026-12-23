@@ -30426,6 +30426,124 @@
           }
         }
       }
+    },
+    "Choose a private Drive folder in Files for daily settings and history backups.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a private Drive folder in Files for daily settings and history backups."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle in „Dateien“ einen privaten Drive-Ordner für tägliche Sicherungen von Einstellungen und Verlauf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige una carpeta privada de Drive en Archivos para guardar ajustes e historial cada día."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans Fichiers, choisissez un dossier Drive privé pour sauvegarder les réglages et l’historique chaque jour."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בחרו בתיקייה פרטית ב-Drive ביישום קבצים לגיבוי יומי של הגדרות והיסטוריה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सेटिंग और इतिहास के रोज़ाना बैकअप के लिए फ़ाइलें में निजी Drive फ़ोल्डर चुनें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih folder Drive pribadi di File untuk mencadangkan pengaturan dan riwayat setiap hari."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli una cartella Drive privata in File per il backup giornaliero di impostazioni e cronologia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「ファイル」で設定と履歴を毎日バックアップする非公開の Drive フォルダを選択します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일 앱에서 설정과 기록을 매일 백업할 비공개 Drive 폴더를 선택하세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz prywatny folder Dysku w aplikacji Pliki do codziennych kopii ustawień i historii."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma pasta privada do Drive em Arquivos para salvar ajustes e histórico diariamente."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В «Файлах» выберите личную папку Диска для ежедневного копирования настроек и истории."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เลือกโฟลเดอร์ Drive ส่วนตัวในไฟล์เพื่อสำรองการตั้งค่าและประวัติทุกวัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayarları ve geçmişi günlük yedeklemek için Dosyalar’da özel bir Drive klasörü seçin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn thư mục Drive riêng tư trong Tệp để sao lưu cài đặt và lịch sử hằng ngày."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“文件”中选择私密的云端硬盘文件夹，每天备份设置和历史记录。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「檔案」中選取私人雲端硬碟資料夾，每天備份設定和記錄。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「檔案」選擇私人雲端硬碟資料夾，每日備份設定和記錄。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

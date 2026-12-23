@@ -34,6 +34,9 @@ extension SettingsView {
                 isOn: $replayGenres
             )
         }
+        #if os(iOS)
+        rows.row("Google Drive", "backup", "folder") { DriveBackupRow() }
+        #endif
         rows.row("Export Data", "export", "backup", "json", "data", "history", "reset", "erase", "privacy") {
             Button {
                 exportPresented = true
