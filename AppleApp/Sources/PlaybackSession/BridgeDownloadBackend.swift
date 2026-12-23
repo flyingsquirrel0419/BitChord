@@ -42,10 +42,12 @@ struct BridgeDownloadBackend: DownloadBackend {
         return String(decoding: try JSONSerialization.data(withJSONObject: payload), as: UTF8.self)
     }
 
-    func transfer(id: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String {
+    func transfer(id: String, provider: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String {
         guard let parsed = URL(string: url), ["https", "http"].contains(parsed.scheme?.lowercased() ?? "") else { throw URLError(.badURL) }
+        let sourceID = provider.hasPrefix("source:") ? String(provider.dropFirst(7)) : nil
+        let proxyKey = try AddonProxyTransport.mediaKey(sourceID)
         let host = parsed.host?.lowercased() ?? ""
-        if host == "googlevideo.com" || host.hasSuffix(".googlevideo.com") {
+        if proxyKey.isEmpty && (host == "googlevideo.com" || host.hasSuffix(".googlevideo.com")) {
             let path = try await withTaskCancellationHandler {
                 try Task.checkCancellation()
                 return try await withCheckedThrowingContinuation { continuation in
@@ -62,7 +64,17 @@ struct BridgeDownloadBackend: DownloadBackend {
             guard NativeStreamVerifier.verifyCachedFile(path) != nil else { throw URLError(.cannotDecodeContentData) }
             return path
         }
-        let transport = FileDownloadTransport.requiresRedirectControl(url: parsed, headers: headers) ? FileDownloadTransport.credentialed : FileDownloadTransport.shared
+        let transport: FileDownloadTransport
+        if proxyKey.isEmpty {
+            transport = FileDownloadTransport.requiresRedirectControl(url: parsed, headers: headers) ? .credentialed : .shared
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            guard AddonProxyTransport.shared.configure(key: proxyKey, session: configuration) else {
+                throw URLError(.resourceUnavailable)
+            }
+            transport = FileDownloadTransport(directory: FileDownloadTransport.authenticatedDirectory, configuration: configuration)
+        }
+        defer { if !proxyKey.isEmpty { transport.invalidate() } }
         let path = try await transport.download(id: id, url: parsed, headers: headers,
             allowsCellular: !PlatformSettings.shared.getBoolean(key: "wifi_only_downloads", default: true), progress: progress)
         guard NativeStreamVerifier.verifyCachedFile(path) != nil else {

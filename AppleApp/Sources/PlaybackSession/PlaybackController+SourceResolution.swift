@@ -588,9 +588,12 @@ extension PlaybackController {
     /// A failed speculative download retains the remote stream for normal loading.
     static func bufferPreparedSource(_ outcome: ResolveOutcome, mediaId: String) async throws -> ResolveOutcome {
         let chosen = outcome.source
-        guard chosen.origin == .substitute,
-              chosen.source.hasPrefix("https://") || chosen.source.hasPrefix("http://"),
+        guard chosen.origin == .substitute, !chosen.source.hasPrefix("/") else { return outcome }
+        let route = try AddonProxyTransport.mediaKey(chosen.sourceConfigId)
+        let routed = !route.isEmpty
+        guard let scheme = URL(string: chosen.source)?.scheme?.lowercased(), ["https", "http"].contains(scheme),
               !PlaybackCodecCapabilities.shared.canRenderDolby(codec: chosen.codec, headers: chosen.headers) else {
+            if routed { throw URLError(.unsupportedURL) }
             return outcome
         }
         do {
@@ -598,7 +601,7 @@ extension PlaybackController {
                 videoId: "\(mediaId)#prepared-\(DiskCache.hashName(chosen.source))",
                 url: chosen.source, headers: chosen.headers,
                 codec: chosen.codec ?? "unknown", kbps: chosen.kbps,
-                durationSeconds: chosen.durationSec, sourceConfigId: chosen.sourceConfigId
+                durationSeconds: chosen.durationSec, sourceConfigId: chosen.sourceConfigId, selectedProxyKey: route
             )
             try Task.checkCancellation()
             let buffered = ResolvedSource(
@@ -612,6 +615,8 @@ extension PlaybackController {
             throw CancellationError()
         } catch {
             try Task.checkCancellation()
+            // The native player would open the remote URL directly.
+            if routed { throw error }
             PlaybackDebugLog.shared.record("next-track buffer unavailable; retaining selected stream", about: mediaId)
             return outcome
         }
@@ -726,13 +731,14 @@ extension PlaybackController {
     /// appending; [StreamFileCache] is filled when the last one lands so a
     /// re-tap does not fetch again.
     static func streamViaKtor(
-        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0, codecPreference: String = "AUTO"
+        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0, codecPreference: String = "AUTO", selectedProxyKey: String? = nil
     ) async throws -> String {
         let streamStart = PlaybackDebugLog.beginTiming()
-        let taskKey = videoId + "|" + StreamFileCache.qualityIdentity + "|" + codecPreference + "|" + DiskCache.hashName(url)
+        let proxyKey = try selectedProxyKey ?? AddonProxyTransport.mediaKey(sourceConfigId)
+        let taskKey = proxyKey + "|" + videoId + "|" + StreamFileCache.qualityIdentity + "|" + codecPreference + "|" + DiskCache.hashName(url)
         let flight: (id: UUID, task: Task<String, Error>) = streamGate.lock.withLock {
             if let existing = streamGate.tasks[taskKey] { return existing }
-            let created = Task { try await streamViaKtorOnce(videoId: videoId, url: url, headers: headers, codec: codec, kbps: kbps, relativeLoudnessDb: relativeLoudnessDb, youtubeVideoId: youtubeVideoId, durationSeconds: durationSeconds, sourceConfigId: sourceConfigId, maxKbps: maxKbps, expectedMimeType: expectedMimeType, firstRangeRetry: firstRangeRetry, codecPreference: codecPreference) }
+            let created = Task { try await streamViaKtorOnce(proxyKey: proxyKey, videoId: videoId, url: url, headers: headers, codec: codec, kbps: kbps, relativeLoudnessDb: relativeLoudnessDb, youtubeVideoId: youtubeVideoId, durationSeconds: durationSeconds, sourceConfigId: sourceConfigId, maxKbps: maxKbps, expectedMimeType: expectedMimeType, firstRangeRetry: firstRangeRetry, codecPreference: codecPreference) }
             let flight = (id: UUID(), task: created)
             streamGate.tasks[taskKey] = flight
             return flight
@@ -754,7 +760,7 @@ extension PlaybackController {
     }
 
     private static func streamViaKtorOnce(
-        videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0, codecPreference: String = "AUTO"
+        proxyKey: String, videoId: String, url: String, headers: [String: String], codec: String = "unknown", kbps: Int = 0, relativeLoudnessDb: Double? = nil, youtubeVideoId: String? = nil, durationSeconds: Int? = nil, sourceConfigId: String? = nil, maxKbps: Int = Int(Int32.max), expectedMimeType: String? = nil, firstRangeRetry: Int = 0, codecPreference: String = "AUTO"
     ) async throws -> String {
         let qualityIdentity = StreamFileCache.qualityIdentity
         let requestID = "playback:" + UUID().uuidString
@@ -832,7 +838,7 @@ extension PlaybackController {
                     ready: ready, done: done)
                 return
             }
-            StreamDownloadBridge.shared.streamSourceRequest(requestId: requestID, url: url, headers: headers, ready: ready, done: done)
+            StreamDownloadBridge.shared.streamRoutedSource(requestId: requestID, url: url, headers: headers, proxyKey: proxyKey, ready: ready, done: done)
         }
     }
 }

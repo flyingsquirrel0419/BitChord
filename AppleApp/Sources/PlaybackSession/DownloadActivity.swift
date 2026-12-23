@@ -44,7 +44,7 @@ typealias DownloadProgressHandler = @Sendable (Int64, Int64?) -> Void
 protocol DownloadBackend: Sendable {
     func resolve(_ entry: QueueEntry, quality: String) async throws -> String
     func resolve(_ entry: QueueEntry, quality: String, youtubeFallback: Bool) async throws -> String
-    func transfer(id: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String
+    func transfer(id: String, provider: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String
     func restoreTransfer(id: String, progress: @escaping DownloadProgressHandler) async throws -> String?
     func hasCompletedTransfer(id: String) -> Bool
     func cancel(id: String)

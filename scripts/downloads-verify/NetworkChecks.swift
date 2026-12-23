@@ -11,7 +11,7 @@ final class ProgressSamples: @unchecked Sendable {
 struct JournalBackend: DownloadBackend {
     let transport: FileDownloadTransport
     func resolve(_ entry: QueueEntry, quality: String) async throws -> String { fatalError("Completed background transfer resolved again") }
-    func transfer(id: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String { fatalError("Completed background transfer downloaded twice") }
+    func transfer(id: String, provider: String, url: String, headers: [String: String], progress: @escaping DownloadProgressHandler) async throws -> String { fatalError("Completed background transfer downloaded twice") }
     func restoreTransfer(id: String, progress: @escaping DownloadProgressHandler) async throws -> String? { try await transport.restore(id: id, progress: progress) }
     func hasCompletedTransfer(id: String) -> Bool { transport.hasCompleted(id: id) }
     func cancel(id: String) { transport.cancel(id: id) }

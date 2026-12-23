@@ -293,6 +293,7 @@ object SourceRegistry {
         // The secret outlives the config that named it, so drop it with them.
         publish(_configs.value.filterNot { it.id == configId })
         PlatformSettings.putSecret(secretAccount(target.id), null)
+        if (target.proxyKey.isNotEmpty()) PlatformSettings.putSecret("addon-proxy.${target.proxyKey}", null)
     }
 
     /**
@@ -514,6 +515,8 @@ data class SourceConfig(
     val refreshEnabled: Boolean = false,
     val refreshUrl: String = "",
     @Transient val refreshUrlUnavailable: Boolean = false,
+    // Opaque reference only. Endpoint and credentials stay in the Keychain.
+    val proxyKey: String = "",
 ) {
     /** What the sources screen and the player show. Never blank. */
     val displayName: String

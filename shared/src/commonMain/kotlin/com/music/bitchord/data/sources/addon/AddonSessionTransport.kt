@@ -1,6 +1,6 @@
 package com.music.bitchord.data.sources.addon
 
-import com.music.bitchord.data.http.Http
+import com.music.bitchord.data.http.routedClient
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.prepareRequest
@@ -20,8 +20,8 @@ internal object AddonSessionTransport {
     val noRedirects = AttributeKey<Boolean>("AddonSessionNoRedirects")
     private const val MAX_BYTES = 16_384
 
-    suspend fun request(url: String, body: String? = null, client: HttpClient = Http.client): String =
-        client.prepareRequest(url) {
+    suspend fun request(url: String, body: String? = null, client: HttpClient? = null): String =
+        (client ?: routedClient()).prepareRequest(url) {
             attributes.put(noRedirects, true)
             method = if (body == null) HttpMethod.Get else HttpMethod.Post
             timeout {

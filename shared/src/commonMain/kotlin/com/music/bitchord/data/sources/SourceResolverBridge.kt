@@ -301,11 +301,16 @@ object SourceResolverBridge {
         baseUrl: String,
         label: String,
         callback: ActionCallback,
-    ) = probeCandidateWithRefresh(kind, baseUrl, label, false, "", callback)
+    ) = probeCandidateWithRefresh(kind, baseUrl, label, false, "", "", callback)
+
+    // A stale media selection must not silently become a direct request.
+    fun mediaProxyKey(configId: String): String? = runCatching {
+        SourceRegistry.config(configId)?.proxyKey
+    }.getOrNull()
 
     fun probeCandidateWithRefresh(
         kind: String, baseUrl: String, label: String,
-        refreshEnabled: Boolean, refreshUrl: String, callback: ActionCallback,
+        refreshEnabled: Boolean, refreshUrl: String, proxyKey: String, callback: ActionCallback,
     ) {
         scope.launch {
             val resolved = SourceKind.entries.firstOrNull { it.name == kind }
@@ -316,6 +321,7 @@ object SourceResolverBridge {
             val health = SourceRegistry.probeCandidate(
                 SourceConfig(
                     id = "candidate",
+                    proxyKey = proxyKey,
                     kind = resolved,
                     label = label,
                     baseUrl = baseUrl,
@@ -354,12 +360,12 @@ object SourceResolverBridge {
             return
         }
         saveWithRefresh(id, kind, label, baseUrl, enabled,
-            existing?.refreshEnabled ?: false, existing?.refreshUrl.orEmpty(), existing?.refreshUrlUnavailable ?: false, callback)
+            existing?.refreshEnabled ?: false, existing?.refreshUrl.orEmpty(), existing?.refreshUrlUnavailable ?: false, existing?.proxyKey.orEmpty(), callback)
     }
 
     fun saveWithRefresh(
         id: String, kind: String, label: String, baseUrl: String, enabled: Boolean,
-        refreshEnabled: Boolean, refreshUrl: String, preserveUnavailableRefreshUrl: Boolean = false, callback: ActionCallback,
+        refreshEnabled: Boolean, refreshUrl: String, preserveUnavailableRefreshUrl: Boolean = false, proxyKey: String, callback: ActionCallback,
     ) {
         scope.launch {
             try {
@@ -382,6 +388,7 @@ object SourceResolverBridge {
                     refreshEnabled = refreshEnabled,
                     refreshUrl = refreshUrl,
                     refreshUrlUnavailable = preserveLink,
+                    proxyKey = proxyKey,
                 )
                 if (SourceRegistry.config(id) == null) {
                     SourceRegistry.add(config)
@@ -539,6 +546,7 @@ object SourceResolverBridge {
                     refreshEnabled = config.refreshEnabled,
                     refreshUrl = config.refreshUrl,
                     refreshUrlUnavailable = config.refreshUrlUnavailable,
+                    proxyKey = config.proxyKey,
                 )
             },
         )
@@ -591,6 +599,7 @@ data class ConfigDocument(
     val refreshEnabled: Boolean = false,
     val refreshUrl: String = "",
     val refreshUrlUnavailable: Boolean = false,
+    val proxyKey: String = "",
 )
 
 @Serializable

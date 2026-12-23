@@ -632,7 +632,7 @@ final class DownloadStore {
             let temporary = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension(URL(fileURLWithPath: cached).pathExtension)
             try FileManager.default.copyItem(atPath: cached, toPath: temporary.path); path = temporary.path
         } else {
-            path = try await backend.transfer(id: job.runID, url: hit.url, headers: hit.headers ?? [:], progress: progress)
+            path = try await backend.transfer(id: job.runID, provider: hit.provider, url: hit.url, headers: hit.headers ?? [:], progress: progress)
         }
         var retainDownloadedFile = false
         defer {

@@ -44,9 +44,10 @@ import platform.Foundation.HTTPShouldHandleCookies
 import platform.Foundation.valueForHTTPHeaderField
 
 /**
- * Apple actual of [Http] — Ktor's Darwin engine, **one** client.
+ * Apple actual of [Http] — Ktor's Darwin engine, one default client.
+ * Explicit addon proxies use separate sessions so connections cannot cross routes.
  *
- * ## Why exactly one
+ * ## Why share the default client
  *
  * Upstream's `data/Http.kt` is a single OkHttp client and its header comment is
  * entirely about why the *innertube* calls and the *media* fetch must not be
@@ -90,13 +91,20 @@ actual object Http {
         }
 
     /**
-     * The one client. `httpShouldSetCookies` stays on so provider cookies
+     * The default client. `httpShouldSetCookies` stays on so provider cookies
      * written by [setHostCookies] are sent, and so a provider's own `Set-Cookie`
      * rotations are honoured across requests. Neither reaches the account
      * session: nothing writes that here, and requests to Google hosts neither
      * read nor write the jar.
      */
-    internal actual val client: HttpClient = HttpClient(Darwin) {
+    internal actual val client: HttpClient = makeClient(null)
+
+    internal actual fun proxyClient(key: String): HttpClient {
+        require(key.isNotEmpty())
+        return makeClient(key)
+    }
+
+    private fun makeClient(proxyKey: String?): HttpClient = HttpClient(Darwin) {
         engine {
             configureRequest {
                 // An explicit account snapshot owns this request's Cookie
@@ -110,6 +118,9 @@ actual object Http {
             configureSession {
                 HTTPShouldSetCookies = true
                 HTTPCookieStorage = cookieJar
+                if (proxyKey != null) {
+                    check(AddonProxyBridge.configure(proxyKey, this)) { "Proxy unavailable" }
+                }
             }
         }
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }) }
@@ -247,7 +258,7 @@ actual object Http {
         query: Map<String, String>,
         timeoutMillis: Long,
     ): RawHttpText {
-        val response = client.get(url) {
+        val response = routedClient().get(url) {
             timeout {
                 requestTimeoutMillis = timeoutMillis
                 connectTimeoutMillis = 8_000
@@ -296,7 +307,7 @@ actual object Http {
         headers: Map<String, String>,
         timeoutMillis: Long,
     ): RawHttpText {
-        val response = client.request(url) {
+        val response = routedClient().request(url) {
             // Set on the builder rather than passed to `request`, because Ktor 3
             // has no `request(url, method)` overload — and a WebDAV method is a
             // perfectly ordinary token, so naming it is better than reaching for

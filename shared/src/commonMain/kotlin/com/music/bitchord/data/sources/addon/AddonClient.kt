@@ -2,6 +2,7 @@ package com.music.bitchord.data.sources.addon
 
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.http.Http
+import com.music.bitchord.data.http.withAddonRoute
 import com.music.bitchord.data.sources.percent
 import com.music.bitchord.data.sources.module.SharedCalls
 import kotlinx.coroutines.CancellationException
@@ -33,7 +34,7 @@ import kotlin.time.TimeSource
  * shaped by it survive across tracks — see [SourceRegistry]'s instance map and
  * [SharedCalls] for why sharing matters.
  */
-class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
+class AddonClient(rawBaseUrl: String, refreshSource: String? = null, private val proxyKey: String = "") {
 
     /** Where this addon lives, with `/manifest.json` and trailing slashes off. */
     val baseUrl: String = normalizeBase(rawBaseUrl)
@@ -247,7 +248,7 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
     // A refreshed lease must not reuse a stream URL cached under an older lease,
     // even when the provider returns the same base URL with a new lifetime.
     private suspend fun cacheIdentity(): Result<String> =
-        runCatching { AddonRefresh.cacheIdentity(baseUrl, refreshUrl) }.onFailure {
+        runCatching { withAddonRoute(proxyKey) { AddonRefresh.cacheIdentity(baseUrl, refreshUrl) } }.onFailure {
             if (it is CancellationException) throw it
         }
 
@@ -290,7 +291,9 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
      * precisely the miss the caller is equipped to handle and not something to log
      * as a fault.
      */
-    private suspend fun body(url: String): String = withContext(Dispatchers.Default) {
+    private suspend fun body(url: String): String = withAddonRoute(proxyKey) { requestBody(url) }
+
+    private suspend fun requestBody(url: String): String = withContext(Dispatchers.Default) {
         var attempt = 0
         var authRetries = 0
         var requestUrl = AddonRefresh.rewrite(url, baseUrl, refreshUrl)

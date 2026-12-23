@@ -17,6 +17,10 @@ import Foundation
             precondition(state.finishLoad(payload, revision: revision))
         }
         let a = source("a"), b = source("b"), c = source("c")
+        var routed = a
+        routed.proxyKey = "fixture-route"
+        try load([routed, b])
+        precondition(state.configs[0].proxyKey == "fixture-route" && state.configs[1].proxyKey == nil)
         try load([a, b, c])
         for bad in [nil, "broken", "{}", try document([a, a])] {
             let revision = state.beginLoad()

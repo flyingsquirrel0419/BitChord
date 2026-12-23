@@ -119,6 +119,7 @@ struct BitChordApp: App {
                     ApplePoTokenWiring.install()
                     PlaybackCodecCapabilities.shared.setAppleDolbyAvailable(value: AppleDolbyRenderer.available)
                     SecretStoreWiring.install()
+                    AddonProxyBridge.shared.setImpl(value: AddonProxyTransport.shared)
                     LegacyDiscordCleanup.clearLoginData()
                     #if DISCORD_SOCIAL_SDK
                     DiscordPresence.shared.start(controller)

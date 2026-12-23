@@ -28,3 +28,11 @@ active desktop state confirms the transfer before local playback pauses.
 
 The wire reference is [BitChord Android v1.11.1](https://github.com/kushagrasinghx/BitChord/tree/99f43f42ae37dedf3f5f021b1ede437662198f7b/app/src/main/java/com/music/bitchord/connect).
 Run `bash scripts/check-connect.sh` on macOS for queue and CryptoKit compatibility checks.
+
+## Addon proxies
+
+The addon editor stores an opaque Keychain reference with each source. Test uses a temporary in-memory reference. The shared addon client scopes the Darwin session to the request, including renewal and redirects. Playback and downloads look up the route by source ID so two addons can use the same CDN through different proxies.
+
+Apple's HTTP CONNECT and SOCKS5 routes disable direct failover. Use trusted networks and proxies because proxy authentication can cross the network in cleartext. Proxied downloads use a foreground session. Remote streams that require direct native playback, including the separate Dolby path, are rejected when proxied.
+
+Run `bash scripts/check-addon-proxy.sh` for input validation. On device, compare two addons sharing a host with different routes, test credentials and renewal, then stop the proxy and verify that no direct request reaches the server during playback or download.
