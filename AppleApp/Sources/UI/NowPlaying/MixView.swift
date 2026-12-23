@@ -12,7 +12,10 @@ struct MixView: View {
                         Text(verbatim: controller.current?.title ?? "—").font(.headline)
                         if !plan.outgoingInfo.isEmpty { Text(verbatim: plan.outgoingInfo).monospacedDigit() }
                         if let window = controller.smartTransitionWindow {
-                            let duration = max(controller.duration, window.end, 1)
+                            // TransitionWindow is normalized to the outgoing duration.
+                            let duration = max(controller.duration, 0.001)
+                            let start = window.start * duration
+                            let end = window.end * duration
                             VStack {
                                 GeometryReader { geo in
                                     let scale = geo.size.width / CGFloat(duration)
@@ -21,12 +24,13 @@ struct MixView: View {
                                         Capsule().fill(.secondary.opacity(0.5))
                                             .frame(width: scale * CGFloat(min(duration, max(0, controller.position))))
                                         Capsule().fill(Color.accentColor)
-                                            .frame(width: scale * CGFloat(max(0, window.end - window.start)))
-                                            .offset(x: scale * CGFloat(window.start))
+                                            .frame(width: scale * CGFloat(max(0, end - start)))
+                                            .offset(x: scale * CGFloat(start))
                                     }
                                 }
                                 .frame(height: 10)
-                                Text(verbatim: QueueEntry.formatDuration(window.start) + " → " + QueueEntry.formatDuration(window.end))
+                                .environment(\.layoutDirection, .leftToRight)
+                                Text(verbatim: QueueEntry.formatDuration(start) + " → " + QueueEntry.formatDuration(end))
                                     .monospacedDigit()
                             }
                         }
@@ -43,7 +47,11 @@ struct MixView: View {
                         LabeledContent("Playback") { Text(verbatim: String(format: "%.3f×", plan.playbackRate)) }
                     }
                 } else {
-                    Label(controller.smartMixInProgress ? "Playing" : "Idle", systemImage: "waveform")
+                    if controller.smartMixInProgress {
+                        Label("Playing", systemImage: "waveform")
+                    } else {
+                        Label("Idle", systemImage: "waveform")
+                    }
                 }
             }
             .navigationTitle("Mix View")
