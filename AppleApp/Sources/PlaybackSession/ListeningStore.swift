@@ -102,7 +102,7 @@ final class ListeningStore {
     private var pendingPersist: (month: StoredBucket, bucket: Bucket)?
     private var persistRunning = false
     private var lastPersistAt = Date.distantPast
-    /// Filled by Replay after `ArtistFacts.warmup` so genre ranking is MainActor-cheap.
+    /// Filled by Replay during `ArtistFacts.resolve` so genre ranking is MainActor-cheap.
     var knownGenres: [String: [String]] = [:]
 
     /// v1 all-time mirror so existing ReplayView / Settings backup still decode
@@ -319,6 +319,15 @@ final class ListeningStore {
         }
     }
 
+    func rankedGenres(_ artists: [(String, Double)]) -> [Ranked] {
+        var totals: [String: Double] = [:]
+        for (artist, ms) in artists {
+            for genre in knownGenres[artist] ?? [] { totals[genre, default: 0] += ms }
+        }
+        return Array(totals.map { Ranked(name: $0.key, ms: $0.value, browseId: nil) }
+            .sorted { $0.ms == $1.ms ? $0.name < $1.name : $0.ms > $1.ms }.prefix(10))
+    }
+
     /// All-time Replay — existing call sites keep working.
     func summary(includeGenres: Bool = true) -> ReplaySummary {
         summary(period: .allTime, includeGenres: includeGenres)
@@ -445,18 +454,8 @@ final class ListeningStore {
             }
         }
 
-        let withGenres = includeGenres && ArtistFacts.genresEnabled
-        var genres: [Ranked] = []
-        if withGenres {
-            var genreMs: [String: Double] = [:]
-            for artist in artists.values {
-                for genre in (knownGenres[artist.name] ?? []) {
-                    genreMs[genre, default: 0] += artist.ms
-                }
-            }
-            genres = genreMs.map { Ranked(name: $0.key, ms: $0.value, browseId: nil) }
-                .sorted { $0.ms > $1.ms }.prefix(10).map { $0 }
-        }
+        let genres = includeGenres && ArtistFacts.genresEnabled
+            ? rankedGenres(artists.values.map { ($0.name, $0.ms) }) : []
 
         let songs = tracks.values.sorted { $0.ms > $1.ms }
         let busiest = days.max { $0.value < $1.value }
