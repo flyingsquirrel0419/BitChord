@@ -12,6 +12,13 @@ struct LicenseAcknowledgementsView: View {
             url: "https://github.com/flyingsquirrel0419/BitChord/blob/main/LICENSE"
         ),
         .init(
+            name: "Google Cast SDK 4.8.6",
+            detail: "Google LLC · GoogleCastDynamic",
+            license: "Google Cast SDK Terms of Service",
+            file: "GoogleCast.txt",
+            url: "https://developers.google.com/cast/docs/terms"
+        ),
+        .init(
             name: "Orchard analyzer code",
             detail: "Selected tempo and audio-analysis files are ported from Orchard by SFG545 through BitChord's Android implementation.",
             license: "AGPL-3.0-or-later",

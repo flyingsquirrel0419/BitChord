@@ -49,3 +49,17 @@ Ktor, Kotlin, kotlinx, and other transitive dependencies have their own upstream
 ## In-app acknowledgements
 
 Settings → About → **Open-source licenses** lists the shipped components and provides access to the corresponding license text and upstream notices. The same license files are available in the repository under `LICENSES/` and `AppleApp/Resources/AudioLicenses/`; individual source files retain their own copyright and license headers.
+
+## Google Cast for iOS
+
+BitChord uses Google's [Google Cast SDK 4.8.6](https://github.com/googlecast/google-cast-ios-sdk/tree/4.8.6)
+(dynamic framework) under the [Google Cast SDK terms](https://developers.google.com/cast/docs/terms).
+The SDK's [third-party notices](AppleApp/Resources/AudioLicenses/GoogleCast.txt) are bundled with the app.
+The iOS sender was implemented independently with reference to
+[BitChord for Android v1.11.1](https://github.com/kushagrasinghx/BitChord/tree/99f43f42ae37dedf3f5f021b1ede437662198f7b/app/src/main/java/com/music/bitchord/playback/cast).
+
+From Now Playing, open Audio Output, select a Google Cast receiver and choose
+**Cast current track**. Use a trusted Wi-Fi network. The receiver reads the selected
+audio file, including embedded tags, over local HTTP. Keep the app in the foreground.
+BitChord does not forward provider URLs, cookies or authentication headers.
+See Google's [Cast SDK data disclosure](https://developers.google.com/cast/docs/ios_sender/app_privacy).

@@ -39,6 +39,9 @@ struct BitChordApp: App {
     #endif
 
     init() {
+        #if os(iOS)
+        CastAudio.configure()
+        #endif
         LegacyDiscordCleanup.run()
         // Music videos are a per-session choice: the owner wants every session
         // to start with the artwork, and the pill's toggle to turn the picture

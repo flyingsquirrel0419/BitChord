@@ -1,0 +1,124 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord finds Google Cast devices and streams the selected audio file over Wi-Fi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord findet Google Cast-Geräte und streamt die ausgewählte Audiodatei über WLAN."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord busca dispositivos Google Cast y transmite el archivo de audio seleccionado por wifi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord détecte les appareils Google Cast et diffuse le fichier audio sélectionné par Wi-Fi."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‏BitChord מאתר מכשירי Google Cast ומזרים את קובץ השמע שנבחר דרך Wi-Fi."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord Google Cast डिवाइस खोजता है और चुनी हुई ऑडियो फ़ाइल वाई-फ़ाई से स्ट्रीम करता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord mencari perangkat Google Cast dan menyiarkan berkas audio yang dipilih melalui Wi-Fi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord trova i dispositivi Google Cast e trasmette il file audio selezionato tramite Wi-Fi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChordはGoogle Cast対応機器を検出し、選択した音声ファイルをWi-Fiで配信します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord가 Google Cast 기기를 찾고 선택한 오디오 파일을 Wi-Fi로 스트리밍합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord wyszukuje urządzenia Google Cast i przesyła wybrany plik audio przez Wi-Fi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O BitChord encontra dispositivos Google Cast e transmite o arquivo de áudio selecionado por Wi-Fi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord находит устройства Google Cast и передаёт выбранный аудиофайл по Wi-Fi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord ค้นหาอุปกรณ์ Google Cast และสตรีมไฟล์เสียงที่เลือกผ่าน Wi-Fi"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord, Google Cast cihazlarını bulur ve seçilen ses dosyasını Wi-Fi üzerinden yayınlar."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord tìm thiết bị Google Cast và truyền tệp âm thanh đã chọn qua Wi-Fi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord 会查找 Google Cast 设备并通过无线网络串流所选音频文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord 會尋找 Google Cast 裝置並透過 Wi-Fi 串流所選音訊檔。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BitChord 會搜尋 Google Cast 裝置並透過 Wi-Fi 串流所選音訊檔案。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
