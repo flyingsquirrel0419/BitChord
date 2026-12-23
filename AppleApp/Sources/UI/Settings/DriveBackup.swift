@@ -170,7 +170,9 @@ final class GoogleDriveBackup {
                 auth.signOut()
                 email = nil
                 file = nil
-                failed = (error as NSError).domain != kGIDSignInErrorDomain || (error as NSError).code != GIDSignInErrorCode.canceled.rawValue
+                // GoogleSignIn 9.0 GIDSignIn.h defines kGIDSignInErrorCodeCanceled as -5.
+                let cancelled = (error as NSError).domain == kGIDSignInErrorDomain && (error as NSError).code == -5
+                failed = !cancelled
                 PlaybackDebugLog.shared.record("drive \(action.rawValue) \(failed ? "failed" : "cancelled")")
             }
         }
