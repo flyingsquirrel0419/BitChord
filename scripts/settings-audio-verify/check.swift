@@ -7,6 +7,8 @@ import Foundation
   precondition(AudioSettingsItem.ytmCodec.page == .source)
   precondition(AudioSettingsItem.ytmCodec.title == "YouTube Music Codec")
   precondition(AudioSettingsItem.ytmCodec.keywords.contains("opus") && AudioSettingsItem.ytmCodec.keywords.contains("aac"))
+  precondition(AudioSettingsItem.karaoke.page == .processing)
+  precondition(AudioSettingsItem.karaoke.keywords.contains("vocals"))
   var output = AudioSettingsReadout()
   precondition(!output.bitPerfectStatus(requested: true).contains("Active ·"))
   output.loaded = true; output.outputStarted = true; output.sourceRate = 44100; output.outputRate = 48000

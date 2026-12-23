@@ -867,6 +867,11 @@ impl PlayerEngine {
         }))
     }
 
+    /// Center-channel attenuation in Enhanced mode, from bypass to full reduction.
+    pub fn set_vocal_reduction(&self, amount: f32) -> Result<(), EngineError> {
+        self.send(Command::SetVocalReduction(amount))
+    }
+
     pub fn set_skip_silence(&self, enabled: bool) -> Result<(), EngineError> {
         self.send(Command::SetSkipSilence(enabled))
     }

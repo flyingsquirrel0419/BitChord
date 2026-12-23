@@ -30,6 +30,11 @@ enum AppLanguage {
         return Bundle(path: path)
     }
 
+    static func stageName(_ name: String, language: String) -> String {
+        guard name == "Karaoke" else { return name }
+        return text("Karaoke · Vocal reduction (non-AI)", bundle: bundle(language))
+    }
+
     static func text(_ key: String, bundle: Bundle?) -> String {
         bundle?.localizedString(forKey: key, value: key, table: nil) ?? key
     }

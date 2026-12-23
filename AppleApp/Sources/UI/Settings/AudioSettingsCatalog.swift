@@ -23,7 +23,7 @@ enum AudioSettingsPage: String, CaseIterable, Identifiable {
 
 /// One catalogue drives navigation and row-level search, including nested pages.
 enum AudioSettingsItem: String, CaseIterable, Identifiable {
-    case sources, wifi, cellular, ytmCodec, soundMode, clarityPreset, clarityMix, normalization
+    case sources, wifi, cellular, ytmCodec, soundMode, clarityPreset, clarityMix, karaoke, normalization
     case spatial, equalizer, dolby, requested, decoded, device, activeProcessing, pipeline, technical
     case pcm, sampleRate, bitPerfect, usb
     var id: String { rawValue }
@@ -37,7 +37,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
     var page: AudioSettingsPage {
         switch self {
         case .sources, .wifi, .cellular, .ytmCodec: return .source
-        case .soundMode, .clarityPreset, .clarityMix, .normalization, .spatial, .equalizer, .dolby: return .processing
+        case .soundMode, .clarityPreset, .clarityMix, .karaoke, .normalization, .spatial, .equalizer, .dolby: return .processing
         case .requested, .decoded, .device, .activeProcessing, .pipeline, .technical: return .output
         case .pcm, .sampleRate, .bitPerfect, .usb: return .technical
         }
@@ -51,6 +51,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .soundMode: return "Sound Mode"
         case .clarityPreset: return "Clarity Preset"
         case .clarityMix: return "Clarity Mix"
+        case .karaoke: return "Karaoke · Vocal reduction (non-AI)"
         case .normalization: return "Loudness Normalization"
         case .spatial: return "BitChord spatial effect"
         case .equalizer: return "Equalizer"
@@ -76,6 +77,7 @@ enum AudioSettingsItem: String, CaseIterable, Identifiable {
         case .soundMode: return ["transparent", "enhanced", "dsp", "clarity"]
         case .clarityPreset: return ["reference", "speaker", "headphone", "dac", "enhanced"]
         case .clarityMix: return ["wet", "tone", "enhanced"]
+        case .karaoke: return ["karaoke", "vocals", "center", "enhanced"]
         case .normalization: return ["loudness", "track", "album", "off on iphone speaker", "normalize"]
         case .spatial: return ["head tracking", "widening", "airpods", "mono", "spatial audio"]
         case .equalizer: return ["eq", "bands", "bass", "treble", "tone"]
