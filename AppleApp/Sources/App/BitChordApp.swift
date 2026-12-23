@@ -213,6 +213,9 @@ struct BitChordApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
                         LegacyDiscordCleanup.retryIfNeeded()
+                        #if os(iOS)
+                        DriveBackup.shared.runIfDue()
+                        #endif
                         #if DISCORD_SOCIAL_SDK
                         DiscordPresence.shared.resume()
                         #endif
