@@ -38,6 +38,9 @@ settings:
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
     EXCLUDED_ARCHS[sdk=macosx*]: x86_64
 packages:
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS.git
+    exactVersion: "9.0.0"
   GoogleCast:
     url: https://github.com/googlecast/google-cast-ios-sdk.git
     exactVersion: "4.8.6"
@@ -48,6 +51,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.bitchord.BitChord
+        # Public prefix before .apps.googleusercontent.com for your iOS OAuth client.
+        GOOGLE_IOS_CLIENT_PREFIX: "unconfigured"
         # The Mac executable lives in Contents/MacOS while embedded frameworks
         # live in Contents/Frameworks; the iOS default runpath omits this parent.
         LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]: "$(inherited) @executable_path/../Frameworks"
@@ -80,6 +85,8 @@ targets:
         type: folder
         buildPhase: resources
     dependencies:
+      - package: GoogleSignIn
+        product: GoogleSignIn
       - package: GoogleCast
         product: GoogleCastDynamic
       - target: BitChordWidget
@@ -104,7 +111,10 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         BitChordRevision: "$(BITCHORD_BUILD_REVISION)"
         LSApplicationCategoryType: public.app-category.music
+        GIDClientID: "$(GOOGLE_IOS_CLIENT_PREFIX).apps.googleusercontent.com"
         CFBundleURLTypes:
+          - CFBundleURLName: app.bitchord.BitChord.google
+            CFBundleURLSchemes: ["com.googleusercontent.apps.$(GOOGLE_IOS_CLIENT_PREFIX)"]
           - CFBundleURLName: app.bitchord.BitChord
             CFBundleURLSchemes: [bitchord]
         # Handoff of playback: the activity type the payload is carried in. The

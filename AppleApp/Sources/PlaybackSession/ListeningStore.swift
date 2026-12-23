@@ -101,6 +101,8 @@ final class ListeningStore {
     private let persistInterval: TimeInterval = 2
     private var pendingPersist: (month: StoredBucket, bucket: Bucket)?
     private var persistRunning = false
+    // Only a restore changes this counter, with both the main and writer queues held.
+    private var restoreGeneration = 0
     private var lastPersistAt = Date.distantPast
     /// Filled by Replay after `ArtistFacts.warmup` so genre ranking is MainActor-cheap.
     var knownGenres: [String: [String]] = [:]
@@ -151,7 +153,7 @@ final class ListeningStore {
         var dayHours: [String: [Double]]? = nil
     }
 
-    private struct ExportEnvelope: Codable {
+    struct ExportEnvelope: Codable {
         var version: Int = 2
         var months: [StoredBucket]
     }
@@ -304,11 +306,14 @@ final class ListeningStore {
         pendingPersist = nil
         persistRunning = true
         let wait = max(0, persistInterval - Date().timeIntervalSince(lastPersistAt))
+        let generation = restoreGeneration
         persistQueue.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self else { return }
-            self.writeMonth(snapshot.month)
-            if let data = try? JSONEncoder().encode(snapshot.bucket) {
-                UserDefaults.standard.set(data, forKey: self.v1Key)
+            if self.restoreGeneration == generation {
+                self.writeMonth(snapshot.month)
+                if let data = try? JSONEncoder().encode(snapshot.bucket) {
+                    UserDefaults.standard.set(data, forKey: self.v1Key)
+                }
             }
             DispatchQueue.main.async {
                 self.lastPersistAt = Date()
@@ -776,10 +781,50 @@ final class ListeningStore {
                 try? FileManager.default.removeItem(at: url)
             }
         }
-        var rebuilt = Bucket()
         for month in months {
             guard month.month.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { continue }
             writeMonth(month)
+        }
+        bucket = Self.rebuild(months)
+        let nowKey = Self.monthKey()
+        open = Self.readMonth(nowKey).map(OpenBucket.from) ?? OpenBucket(key: nowKey)
+        persist()
+    }
+
+    // Stage every validated month before replacing any local history. A delayed
+    // playback write from before the swap must not resurrect the old month.
+    @MainActor
+    func restoreValidatedMonths(_ months: [StoredBucket]) throws {
+        let manager = FileManager.default
+        let target = Self.folder
+        let staging = target.deletingLastPathComponent().appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: staging) }
+        for month in months {
+            let file = staging.appendingPathComponent("\(month.month).json")
+            try JSONEncoder().encode(month).write(to: file)
+        }
+        let rebuilt = Self.rebuild(months)
+        let mirror = try JSONEncoder().encode(rebuilt)
+        try persistQueue.sync {
+            if manager.fileExists(atPath: target.path) {
+                _ = try manager.replaceItemAt(target, withItemAt: staging)
+            } else {
+                try manager.moveItem(at: staging, to: target)
+            }
+            restoreGeneration += 1
+            UserDefaults.standard.set(mirror, forKey: v1Key)
+        }
+        pendingPersist = nil
+        bucket = rebuilt
+        let key = Self.monthKey()
+        open = months.first { $0.month == key }.map(OpenBucket.from) ?? OpenBucket(key: key)
+    }
+
+    private static func rebuild(_ months: [StoredBucket]) -> Bucket {
+        var rebuilt = Bucket()
+        for month in months {
+            guard month.month.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { continue }
             for track in month.tracks {
                 if var existing = rebuilt.tracks[track.id] {
                     existing.ms += track.ms
@@ -793,10 +838,7 @@ final class ListeningStore {
                 rebuilt.days["\(month.month)-\(String(format: "%02d", day))", default: 0] += ms
             }
         }
-        bucket = rebuilt
-        let nowKey = Self.monthKey()
-        open = Self.readMonth(nowKey).map(OpenBucket.from) ?? OpenBucket(key: nowKey)
-        persist()
+        return rebuilt
     }
 
     private func migrateV1IfNeeded() {
