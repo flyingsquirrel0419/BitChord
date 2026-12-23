@@ -93,7 +93,7 @@ extension PlaybackController {
         )
         nowPlaying.playbackDidStart()
         recoverArtistCredit(for: entry)
-        if dolbyRenderer == nil && !playingKaraoke { lookForBetterCopy(entry, codec: info.codec, kbps: info.kbps) }
+        if dolbyRenderer == nil { lookForBetterCopy(entry, codec: info.codec, kbps: info.kbps) }
         let output = engine.outputDevice()
         debugLog.health(.environment(rate: output.sampleRate, bitPerfect: output.bitPerfectActive))
         let sourceKind: String

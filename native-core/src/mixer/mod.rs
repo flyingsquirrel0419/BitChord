@@ -19,6 +19,7 @@ mod curves;
 mod deck;
 mod fx;
 mod karaoke;
+pub use karaoke::KaraokeStem;
 mod render;
 mod state;
 mod swap_alignment;

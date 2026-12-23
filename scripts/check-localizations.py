@@ -17,6 +17,9 @@ assert "NSLocalNetworkUsageDescription: " + notice["en"]["stringUnit"]["value"] 
 required = {
     "Work Out Genres", "Genre sources", "Top genres", "No API key needed", "Requires a Last.fm API key",
     "Replay reads local tags first. For missing genres, it sends artist names to the services you enable, in order.",
+    "Karaoke", "Original vocals", "Vocal reduction", "AI vocal reduction", "Stereo reduction", "Stereo · Preparing AI",
+    "Pitch", "Speed", "Reset", "Get the Open-Unmix vocal model",
+    "AI runs on this device for complete files up to 10 minutes. Stereo reduction may also soften centered instruments.",
     "Play on PC", "Pair if codes match", "Forget paired PC", "Disconnect", "Retry",
     "Open BitChord Connect on a PC on the same Wi-Fi network.",
     "Songs added to the queue.",

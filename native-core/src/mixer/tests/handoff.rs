@@ -1162,3 +1162,36 @@ fn gapless_drained_voice_hands_off_before_arm_timeout() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn karaoke_stem_stays_with_its_deck_across_handoff() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("karaoke-handoff-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let a = dir.join("a.wav");
+    let b = dir.join("b.wav");
+    test_wav(&a, 1., 440.);
+    test_wav(&b, 1., 880.);
+    let mut state = armed_test_state(&a, &b, Phase::Arming);
+    let (mut ring, _) = rtrb::RingBuffer::new(4096);
+    let stem = Arc::new(KaraokeStem {
+        source: a.display().to_string(),
+        source_rate: 44_100,
+        rate: 44_100,
+        vocals: vec![0; 88200],
+    });
+    let weak = Arc::downgrade(&stem);
+    commands::handle_command(&mut state, Command::AttachKaraoke(stem.clone()), &mut ring);
+    assert_eq!(weak.strong_count(), 2);
+    state.promote_incoming();
+    assert_eq!(
+        state.current.as_ref().unwrap().info.source,
+        b.display().to_string()
+    );
+    // A completion that raced the handoff must not attach to the next recording.
+    commands::handle_command(&mut state, Command::AttachKaraoke(stem), &mut ring);
+    assert!(weak.upgrade().is_none());
+    drop(state);
+    std::fs::remove_dir_all(dir).unwrap();
+}

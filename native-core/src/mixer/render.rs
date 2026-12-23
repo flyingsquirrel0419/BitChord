@@ -78,10 +78,7 @@ fn diagnostic_stage_signature(state: &MixerState) -> u32 {
                 .as_ref()
                 .is_some_and(|voice| voice.smoothed_normalization != 1.0),
     );
-    set(
-        16,
-        state.sound_mode == SoundMode::Enhanced && state.karaoke.active(),
-    );
+    set(16, state.karaoke > 0.0);
     signature
 }
 
@@ -164,6 +161,7 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
         while let Some(mut ret) = retiring_storage.pop() {
             let elapsed = ret.started_at.elapsed().as_millis() as f64 / BAIL_MS as f64;
             if elapsed < 1.0 {
+                ret.voice.karaoke.set_reduction(state.karaoke);
                 ret.voice
                     .pull_into(CHUNK_FRAMES, state.device_rate, &mut voice_scratch);
                 if !voice_scratch.is_empty() {
@@ -189,6 +187,7 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
             if state.playing {
                 let rate = state.device_rate;
                 let speed = state.playback_speed;
+                voice.karaoke.set_reduction(state.karaoke);
                 voice.drive_tempo_glide(rate, speed);
                 voice.pull_into(CHUNK_FRAMES, rate, &mut voice_scratch);
                 let frames = &voice_scratch;
@@ -254,6 +253,7 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
             .is_some_and(|t| t.phase == Phase::Fading);
         if let Some(voice) = &mut state.incoming {
             if state.playing && incoming_renders {
+                voice.karaoke.set_reduction(state.karaoke);
                 voice.pull_into(CHUNK_FRAMES, state.device_rate, &mut voice_scratch);
                 if !voice_scratch.is_empty() {
                     audible = true;
@@ -321,9 +321,6 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
         let mut pushed = 0;
         if produced > 0 {
             if state.sound_mode == SoundMode::Enhanced {
-                state
-                    .karaoke
-                    .process(&mut scratch[..produced], state.device_rate);
                 state.eq.process(&mut scratch[..produced]);
             }
             state.clarity.process(&mut scratch[..produced]);
@@ -389,7 +386,7 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
                     if state.volume != 1.0 || state.sleep_gain != 1.0 {
                         stages.push("Application volume".into());
                     }
-                    if state.sound_mode == SoundMode::Enhanced && state.karaoke.active() {
+                    if state.karaoke > 0.0 {
                         stages.push("Karaoke".into());
                     }
                     if state.clarity.active() {

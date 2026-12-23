@@ -316,6 +316,7 @@ pub enum Command {
     /// is preserved and only pitch moves.
     SetPitchSemitones(f32),
     SetVocalReduction(f32),
+    AttachKaraoke(Arc<super::KaraokeStem>),
     SetSkipSilence(bool),
     /// Full equaliser tuning: the ten-slot gains and Qs, the make-up preamp
     /// (computed once by the caller, never on the audio thread), and balance.

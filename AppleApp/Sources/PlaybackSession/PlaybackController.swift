@@ -484,7 +484,12 @@ final class PlaybackController {
     var soundMode = PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT")
     var clarityPreset = PlatformSettings.shared.getString(key: "clarity_preset", default: "REFERENCE")
     var karaokeJob: KaraokeJob?
-    var karaokeAlternate: KaraokeAlternate?
+    var karaokeStem: KaraokeStem?
+    @ObservationIgnored var karaokeRetryAfter = Date.distantPast
+    var karaokeEnabled = PlatformSettings.shared.getBoolean(
+        key: "karaoke_enabled", default: storedVocalReduction() > 0
+            && PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT") == "ENHANCED"
+    )
     var karaokeFailed = false
     var vocalReduction = storedVocalReduction()
     var clarityWet = Double(PlatformSettings.shared.getFloat(key: "clarity_wet", default: 1))
@@ -912,6 +917,7 @@ final class PlaybackController {
                     self.debugLog.record("audio output rebuilds=\(health.outputRebuilds)")
                 }
                 self.pollStreamRecovery()
+                if self.karaokeEnabled { self.refreshKaraoke() }
                 guard self.state == .playing else { return }
                 // Load/handoff snapshots precede the first rendered chunk. Refresh
                 // engine evidence as playback changes; do not display that stale snapshot.

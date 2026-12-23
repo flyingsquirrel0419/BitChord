@@ -32,7 +32,7 @@ enum AppLanguage {
 
     static func stageName(_ name: String, language: String) -> String {
         guard name == "Karaoke" else { return name }
-        return text("Karaoke · Vocal reduction (non-AI)", bundle: bundle(language))
+        return text("Karaoke", bundle: bundle(language))
     }
 
     static func text(_ key: String, bundle: Bundle?) -> String {

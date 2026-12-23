@@ -91,7 +91,7 @@ pub(super) struct MixerState {
     /// Independent pitch shift in semitones, −12…+12. 0 = neutral passthrough.
     pub(super) pitch_semitones: f32,
     pub(super) skip_silence: bool,
-    pub(super) karaoke: super::karaoke::Karaoke,
+    pub(super) karaoke: f32,
     pub(super) eq: EqualizerProcessor,
     pub(super) sound_mode: SoundMode,
     pub(super) clarity_tuning: ClarityTuning,
@@ -262,7 +262,6 @@ impl MixerState {
     /// remaining backlog before the new track starts.
     pub(super) fn hard_cut(&mut self) {
         self.reject_pending_swap();
-        self.karaoke.flush();
         self.eq.flush();
         self.clarity.reset();
         self.protector.reset();

@@ -45,6 +45,10 @@ extension PlaybackController {
             do {
                 try applyEffectiveSoundMode()
                 try engine.setLoudnessMode(mode: routeAwareLoudnessMode)
+                if appliedUSB != usesTransparentUSB {
+                    applyVocalReduction(logChange: false)
+                    if usesTransparentUSB { clearKaraoke(keepStem: true) }
+                }
                 appliedUSB = usesTransparentUSB
                 debugLog.record("route processing configured enhanced=\(appliedEnhanced == true) transparentUSB=\(usesTransparentUSB)")
             } catch {
@@ -238,13 +242,16 @@ extension PlaybackController {
         vocalReduction = amount
         PlatformSettings.shared.putFloat(key: "karaoke_vocal_reduction", value: Float(amount))
         if started { applyVocalReduction(logChange: changedState) }
+        if amount == 0 { clearKaraoke(keepStem: true) }
+        else if changedState { refreshKaraoke() }
     }
 
     func applyVocalReduction(logChange: Bool = true) {
         do {
-            try engine.setVocalReduction(amount: Float(vocalReduction))
+            let amount = karaokeEnabled && !usesTransparentUSB ? Float(vocalReduction) : 0
+            try engine.setVocalReduction(amount: amount)
             if logChange {
-                PlaybackDebugLog.shared.record("Karaoke preference queued enabled=\(vocalReduction > 0)")
+                PlaybackDebugLog.shared.record("Karaoke preference queued enabled=\(amount > 0)")
             }
         } catch {
             PlaybackDebugLog.shared.record("Karaoke preference deferred until engine restart")
