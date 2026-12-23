@@ -162,6 +162,7 @@ pub fn plan_pair(
         tier_label,
         allow_effects,
         0,
+        |_, _, _| {},
         decode,
         duration_of,
     )
@@ -180,6 +181,7 @@ pub fn plan_pair_with_phrase_bars(
     tier_label: &str,
     allow_effects: bool,
     phrase_bars: u32,
+    report: impl FnOnce(String, String, bool),
     decode: impl Fn(&str, f64, f64, bool) -> Option<(Vec<f32>, u32, f64)>,
     duration_of: impl Fn(&str) -> f64,
 ) -> TransitionPlan {
@@ -253,6 +255,17 @@ pub fn plan_pair_with_phrase_bars(
 
     let incoming_duration = hinted_duration(incoming_duration_hint, incoming_path);
     let inc = analyze_cached(incoming_path, skip_vocals, &decode, incoming_duration);
+
+    // Return the exact pair for this plan. Concurrent previews never share display state.
+    let describe = |bpm: f64, key: &str, confidence: f64| {
+        let tempo = if bpm.is_finite() && bpm > 0.0 { format!("{bpm:.1} BPM") } else { "—".into() };
+        if confidence >= 0.25 && !key.is_empty() { format!("{tempo} · {key}") } else { tempo }
+    };
+    report(
+        describe(out.bpm, &out.key, out.key_confidence),
+        describe(inc.bpm, &inc.key, inc.key_confidence),
+        key::keys_clash(&out.key, out.key_confidence, &inc.key, inc.key_confidence),
+    );
 
     // The most ambitious move: a beat-matched, harmonically-compatible pair gets
     // a WSOLA phrase-switch before the adaptive overlap (upstream `phraseSwitch`).

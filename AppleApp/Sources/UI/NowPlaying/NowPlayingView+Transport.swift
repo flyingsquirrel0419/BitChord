@@ -244,6 +244,7 @@ extension NowPlayingView {
                 SongActionButtons(entry: current, showSleepTimer: true, showDebugLog: true)
             }
             Divider()
+            if controller.automixEnabled { Button("Mix View") { showMixView = true } }
             Button("Speed & Pitch…") { showSpeedPitch = true }
             // The output route and live pipeline have their own player control;
             // this menu follows the upstream track-action list.

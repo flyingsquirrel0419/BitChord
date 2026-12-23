@@ -93,6 +93,7 @@ pub(super) fn plan_automix_impl_with_tier_and_phrase_bars(
     if skip_vocals {
         log::info!("automix: beat grid + energy, vocal model skipped");
     }
+    let mut details = None;
     let plan = crate::analyzer::plan_pair_with_phrase_bars(
         outgoing,
         incoming,
@@ -106,6 +107,7 @@ pub(super) fn plan_automix_impl_with_tier_and_phrase_bars(
         tier.name(),
         allow_effects,
         phrase_bars,
+        |a, b, clash| details = Some((a, b, clash)),
         |path, start, dur, mono| {
             let headers = if path == outgoing {
                 outgoing_headers
@@ -144,7 +146,13 @@ pub(super) fn plan_automix_impl_with_tier_and_phrase_bars(
             .unwrap_or(0.0)
         },
     );
-    TransitionPlanRec::from(plan)
+    let mut record = TransitionPlanRec::from(plan);
+    if let Some((a, b, clash)) = details {
+        record.outgoing_info = a;
+        record.incoming_info = b;
+        record.key_clash = clash;
+    }
+    record
 }
 
 /// Scene changes also apply to analysis that started before screen lock.

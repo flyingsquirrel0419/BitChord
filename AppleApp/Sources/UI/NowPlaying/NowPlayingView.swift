@@ -39,6 +39,7 @@ struct NowPlayingView: View {
     @State var lyricsControlActivity = 0
     @State var lyricsScrubbing = false
     @State var volumeDragging = false
+    @State var showMixView = false
     @State var showSpeedPitch = false
     @State var showOutputDevice = false
     @State var confirmAudioMixing = false
@@ -143,6 +144,7 @@ struct NowPlayingView: View {
             // lyric, and the sources settings stay in Settings.
             LyricsProviderSheet()
         }
+        .sheet(isPresented: $showMixView) { MixView().environment(controller) }
         .sheet(isPresented: $showSpeedPitch) {
             SpeedPitchSheet()
                 .environment(controller)
