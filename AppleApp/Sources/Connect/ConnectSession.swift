@@ -90,24 +90,29 @@ final class ConnectSession {
                 "id": Data(deviceID.utf8), "v": Data("1".utf8), "platform": Data("ios".utf8)
             ])
             server.service = NWListener.Service(name: name, type: "_bitchord._tcp", txtRecord: txt)
+            // Both listener handlers are delivered on the main queue passed to start below.
             server.stateUpdateHandler = { [weak self, weak server] state in
-                guard let self, let server, self.listener === server else { return }
-                switch state {
-                case .failed, .waiting: self.fail()
-                case .ready: PlaybackDebugLog.shared.record("Connect listening")
-                default: break
+                MainActor.assumeIsolated {
+                    guard let self, let server, self.listener === server else { return }
+                    switch state {
+                    case .failed, .waiting: self.fail()
+                    case .ready: PlaybackDebugLog.shared.record("Connect listening")
+                    default: break
+                    }
                 }
             }
             server.newConnectionHandler = { [weak self, weak server] connection in
-                guard let self, let server, self.listener === server, self.socket == nil else {
-                    connection.cancel()
-                    return
+                MainActor.assumeIsolated {
+                    guard let self, let server, self.listener === server, self.socket == nil else {
+                        connection.cancel()
+                        return
+                    }
+                    self.socket = connection
+                    self.timing = PlaybackDebugLog.beginTiming()
+                    self.timeout(12)
+                    connection.start(queue: .main)
+                    self.receive(connection)
                 }
-                self.socket = connection
-                self.timing = PlaybackDebugLog.beginTiming()
-                self.timeout(12)
-                connection.start(queue: .main)
-                self.receive(connection)
             }
             server.start(queue: .main)
         } catch { fail() }
