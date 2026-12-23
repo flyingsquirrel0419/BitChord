@@ -471,6 +471,9 @@ final class PlaybackController {
     /// at unity and the readout says so.
     var soundMode = PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT")
     var clarityPreset = PlatformSettings.shared.getString(key: "clarity_preset", default: "REFERENCE")
+    var karaokeJob: KaraokeJob?
+    var karaokeAlternate: KaraokeAlternate?
+    var karaokeFailed = false
     var vocalReduction = storedVocalReduction()
     var clarityWet = Double(PlatformSettings.shared.getFloat(key: "clarity_wet", default: 1))
     var loudnessMode = PlatformSettings.shared.getString(key: "loudness_mode", default: PlatformSettings.shared.getBoolean(key: "loudness_normalization", default: true) ? "TRACK" : "OFF")
@@ -566,6 +569,7 @@ final class PlaybackController {
     var loudnessMeasurementTask: Task<Void, Never>?
     var loadedSourcePath: String? {
         didSet { if oldValue != loadedSourcePath {
+            if oldValue != nil { clearKaraoke() }
             refreshCachedAverageBitrate()
             scheduleLoudnessMeasurement()
             if let source = loadedSourcePath {

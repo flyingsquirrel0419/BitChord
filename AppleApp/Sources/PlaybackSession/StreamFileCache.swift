@@ -157,6 +157,11 @@ actor StreamFileCache {
         try? data.write(to: URL(fileURLWithPath: path).appendingPathExtension("loudness.json"), options: .atomic)
     }
 
+    func isCompleteForKaraoke(_ path: String) -> Bool {
+        guard let manifest = metadata(at: path) else { return false }
+        return verified(path, manifest: manifest)
+    }
+
     func metadata(at path: String) -> Manifest? {
         if let data = try? Data(contentsOf: manifestURL(path)) {
             return try? JSONDecoder().decode(Manifest.self, from: data)
