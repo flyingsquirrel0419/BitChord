@@ -12,6 +12,13 @@ import UniformTypeIdentifiers
 /// skeleton while loading, retry on error. Local music lives in Library.
 struct HomeView: View {
     @AppStorage("home_speed_dial") private var homeSpeedDial = false
+    @AppStorage("home.sections.v1") private var sectionData = Data()
+    @State private var editingSections = false
+
+    private var sections: HomeSections {
+        (try? JSONDecoder().decode(HomeSections.self, from: sectionData)) ?? HomeSections()
+    }
+
     @Bindable var feed: FeedLoader
     @Environment(PlaybackController.self) private var controller
     @Environment(AuthController.self) private var auth
@@ -28,11 +35,34 @@ struct HomeView: View {
                 .navigationTitle("Listen Now")
                 .toolbar {
                     #if os(iOS)
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if case .loaded = feed.phase {
+                            Button("Edit home sections", systemImage: "slider.horizontal.3") {
+                                editingSections = true
+                            }
+                        }
+                    }
                     // Upstream FrostedTopBar's root-page leading BitChord logo.
                     TopBarLeadingItems()
                     ToolbarItem(placement: .topBarTrailing) { TopBarAccountButton() }
                     #endif
                 }
+                #if os(iOS)
+                .sheet(isPresented: $editingSections) {
+                    if case .loaded(let shelves) = feed.phase {
+                        let layout = HomeSpeedDial.layout(
+                            shelves.map { $0.items.isEmpty ? nil : $0.title }, enabled: homeSpeedDial
+                        )
+                        let titles = layout.order.map { shelves[$0].title }
+                        HomeSectionsEditor(titles: sections.sorted(titles), hidden: sections.hidden) { value in
+                            if let data = try? JSONEncoder().encode(value) {
+                                sectionData = data
+                                controller.debugLog.record("home sections saved")
+                            }
+                        }
+                    }
+                }
+                #endif
                 .refreshable { await loadFeed(force: true) }
                 .task(id: auth.sessionEpoch) { await loadFeed(force: false) }
                 .onAppear {
@@ -81,11 +111,19 @@ struct HomeView: View {
             let layout = HomeSpeedDial.layout(
                 shelves.map { $0.items.isEmpty ? nil : $0.title }, enabled: homeSpeedDial
             )
-            let ordered = layout.order.map { (index: $0, shelf: shelves[$0]) }
+            let preferences = sections
+            let titles = layout.order.map { shelves[$0].title }
+            let indices = preferences.sorted(titles).compactMap { title in
+                preferences.hidden.contains(title) ? nil : layout.order.first { shelves[$0].title == title }
+            }
+            let ordered = indices.map { (index: $0, shelf: shelves[$0]) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     if !auth.signedIn {
                         SignInBanner { auth.loginPresented = true }
+                    }
+                    if ordered.isEmpty && !titles.isEmpty {
+                        Button("Show all") { sectionData = Data() }
                     }
                     ForEach(ordered, id: \.shelf.id) { index, shelf in
                         Group {
@@ -100,7 +138,7 @@ struct HomeView: View {
                             }
                         }
                         .onAppear {
-                            if index == layout.order.last { Task { await feed.loadMore() } }
+                            if index == indices.last { Task { await feed.loadMore() } }
                         }
                     }
                 }
@@ -484,3 +522,53 @@ private extension Array {
         return out
     }
 }
+
+private struct HomeSections: Codable {
+    var order: [String] = []
+    var hidden: Set<String> = []
+
+    func sorted(_ available: [String]) -> [String] {
+        let current = Set(available)
+        var seen = Set<String>()
+        return (order + available).filter { current.contains($0) && seen.insert($0).inserted }
+    }
+}
+
+#if os(iOS)
+private struct HomeSectionsEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var titles: [String]
+    @State var hidden: Set<String>
+    let save: (HomeSections) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(titles, id: \.self) { title in
+                    Toggle(isOn: Binding(
+                        get: { !hidden.contains(title) },
+                        set: { if $0 { hidden.remove(title) } else { hidden.insert(title) } }
+                    )) { Text(verbatim: title) }
+                }
+                .onMove { titles.move(fromOffsets: $0, toOffset: $1) }
+                Button("Reset layout") {
+                    save(HomeSections())
+                    dismiss()
+                }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Edit home sections")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        save(HomeSections(order: titles, hidden: hidden))
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+}
+#endif
