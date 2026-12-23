@@ -17,7 +17,7 @@ Search, browse, and play YouTube Music. Keep downloads, local files, and WebDAV 
 
 <a href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"><img src="artwork/readme/download-ios.svg" width="195" alt="Download BitChord for iPhone and iPad"></a>
 
-[**Features**](#features) · [Install](#install) · [Build from source](#build-from-source) · [Docs](docs/README.md)
+[**Website**](https://flyingsquirrel0419.github.io/BitChord/) · [**Features**](#features) · [Install](#install) · [Build from source](#build-from-source) · [Docs](docs/README.md)
 
 <a href="artwork/readme/iphone-listen-now.jpg"><img src="artwork/readme/iphone-listen-now.jpg" width="31%" alt="iPhone Listen Now with recent tracks and the mini player"></a>&nbsp;&nbsp;<a href="artwork/readme/iphone-explore.jpg"><img src="artwork/readme/iphone-explore.jpg" width="31%" alt="iPhone Explore with mood and genre cards"></a>
 
