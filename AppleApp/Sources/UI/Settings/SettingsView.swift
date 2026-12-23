@@ -589,6 +589,11 @@ struct SettingsView: View {
             Form {
                 if search.isEmpty {
                     Section {
+                        #if os(iOS)
+                        PushLink { ConnectView() } label: {
+                            Label { Text(verbatim: "BitChord Connect") } icon: { Image(systemName: "desktopcomputer") }
+                        }
+                        #endif
                         ForEach(SettingsSection.allCases) { section in
                             PushLink { settingsSectionPage(section) } label: {
                                 VStack(alignment: .leading, spacing: 4) {
