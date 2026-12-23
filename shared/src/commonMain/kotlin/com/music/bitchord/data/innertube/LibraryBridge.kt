@@ -106,8 +106,12 @@ object LibraryBridge {
             // The optional shelf must not prevent access to playlists and albums.
         }
         Innertube.checkSession(generation)
+        UpstreamPlaybackExtractor.rememberUploads(items.keys, generation)
+        UpstreamPlaybackExtractor.prewarmUploads()
         return if (items.isEmpty()) null else HomeShelf("Uploads", items.values.toList())
     }
+
+    fun prewarmUploads() = UpstreamPlaybackExtractor.prewarmUploads()
 
     fun library(callback: FeedCallback) {
         val generation = Innertube.sessionGeneration

@@ -16,6 +16,7 @@ import com.metrolist.innertubex.models.YouTubeClient
 import com.metrolist.innertubex.models.YouTubeLocale
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.http.Http
+import com.music.bitchord.data.settings.PlatformSettings
 import com.music.bitchord.data.settings.YtmCodecPreference
 import io.ktor.client.statement.bodyAsText
 import kotlin.concurrent.atomics.AtomicReference
@@ -94,8 +95,8 @@ internal object UpstreamPlaybackExtractor {
             if (excluded.compareAndSet(old, next)) break
         }
         refreshScope.launch {
-            lock.withLock { session?.takeIf { it.generation == origin.generation }?.cipher }
-                ?.let { runCatching { it.refreshAfterStreamRejection() } }
+            lock.withLock { listOfNotNull(session, uploadSession).filter { it.generation == origin.generation } }
+                .forEach { runCatching { it.cipher.refreshAfterStreamRejection() } }
         }
     }
     /**
@@ -109,8 +110,9 @@ internal object UpstreamPlaybackExtractor {
      */
     suspend fun rebuildSession(videoId: String) {
         lock.withLock {
-            session?.let { it.innerTube.close(); it.cipher.dispose() }
+            listOfNotNull(session, uploadSession).forEach { it.innerTube.close(); it.cipher.dispose() }
             session = null
+            uploadSession = null
         }
         while (true) {
             val old = excluded.load()
@@ -122,6 +124,55 @@ internal object UpstreamPlaybackExtractor {
     }
     private val lock = Mutex()
     private var session: Session? = null
+    /** The en-US session uploads need, kept so its player config is fetched once. */
+    private var uploadSession: Session? = null
+    private const val UPLOADS_KEY = "known_upload_ids"
+    private const val MAX_UPLOADS = 5_000
+    private val uploads by lazy {
+        AtomicReference(PlatformSettings.getString(UPLOADS_KEY, "").split(',').filter { it.isNotEmpty() }.toSet())
+    }
+    private val uploadWrites = Mutex()
+    private val warming = Mutex()
+    /** Tracks known to be the account's own uploads, kept so a launch knows them before Library loads. */
+    suspend fun rememberUploads(ids: Collection<String>, generation: Long): Unit = uploadWrites.withLock {
+        Innertube.checkSession(generation)
+        while (true) {
+            val old = uploads.load()
+            Innertube.checkSession(generation)
+            val next = (old + ids).toList().takeLast(MAX_UPLOADS).toSet()
+            if (next == old) return
+            if (uploads.compareAndSet(old, next)) {
+                PlatformSettings.putString(UPLOADS_KEY, next.joinToString(","))
+                // A sign-out may have cleared the set while preferences were being written.
+                if (uploads.load() !== next) PlatformSettings.putString(UPLOADS_KEY, "")
+                return
+            }
+        }
+    }
+    fun forgetUploads() {
+        uploads.store(emptySet())
+        PlatformSettings.putString(UPLOADS_KEY, "")
+    }
+    /** Fetches the player config and cipher an upload needs, so the first one played does not wait for them. */
+    fun prewarmUploads() {
+        val generation = Innertube.sessionGeneration
+        if (Innertube.cookie == null) return
+        refreshScope.launch {
+            if (uploads.load().isEmpty() || !warming.tryLock()) return@launch
+            try {
+                Innertube.checkSession(generation)
+                val target = uploadSession(generation) ?: current()
+                Innertube.checkSession(generation)
+                target.extractor.prewarm()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                DebugLog.d("Upload prewarm failed, playback will prepare on demand")
+            } finally {
+                warming.unlock()
+            }
+        }
+    }
     private val logger = InnerTubeLogger { event ->
         // Library diagnostics may contain signed URLs. The shared redactor is
         // applied before anything reaches the system log; never print details maps.
@@ -135,6 +186,21 @@ internal object UpstreamPlaybackExtractor {
             session?.takeIf { it.generation == generation }?.let { return@withLock it }
             session?.let { it.innerTube.close(); it.cipher.dispose() }
             newSession(generation).also { session = it }
+        }
+    }
+
+    /** Null when the account's own language already is the one uploads need. */
+    private suspend fun uploadSession(generation: Long): Session? {
+        val locale = uploadLanguageFallback(current().innerTube.locale) ?: return null
+        return lock.withLock {
+            Innertube.checkSession(generation)
+            uploadSession?.takeIf { it.generation == generation }?.let { return@withLock it }
+            uploadSession?.let { it.innerTube.close(); it.cipher.dispose() }
+            uploadSession = null
+            newSession(generation).also {
+                it.innerTube.locale = locale
+                uploadSession = it
+            }
         }
     }
 
@@ -171,6 +237,26 @@ internal object UpstreamPlaybackExtractor {
         codecPreference: YtmCodecPreference = YtmCodecPreference.AUTO,
     ): StreamResolver.ResolvedStream? {
         val generation = Innertube.sessionGeneration
+        val started = TimeSource.Monotonic.markNow()
+        val known = Innertube.cookie != null && videoId in uploads.load()
+        return uploadFirst(
+            known,
+            upload = {
+                extractStream(videoId, maxKbps, codecPreference, uploaded = true, isolated = uploadSession(generation))
+                    ?.let { resolved(it, videoId, maxKbps, generation) }
+                    ?.also { DebugLog.d("Known upload resolved in ${started.elapsedNow().inWholeMilliseconds}ms") }
+            },
+            ordinary = { extractOrdinary(videoId, maxKbps, codecPreference, generation, started) },
+        )
+    }
+
+    private suspend fun extractOrdinary(
+        videoId: String,
+        maxKbps: Int,
+        codecPreference: YtmCodecPreference,
+        generation: Long,
+        started: TimeMark,
+    ): StreamResolver.ResolvedStream? {
         var clean: CleanVisionClient.Outcome? = null
         val stream = try {
             extractWithPaths(
@@ -204,21 +290,17 @@ internal object UpstreamPlaybackExtractor {
                 language = { error, attempt ->
                     Innertube.checkSession(generation)
                     currentCoroutineContext().ensureActive()
-                    val locale = uploadLanguageFallback(current().innerTube.locale) ?: throw error
-                    DebugLog.d("Retrying possible upload attempt=$attempt with en-US")
                     // Never mutate the locale of parallel playback or prefetch requests.
-                    val isolated = newSession(generation)
-                    try {
-                        Innertube.checkSession(generation)
-                        isolated.innerTube.locale = locale
-                        extractStream(videoId, maxKbps, codecPreference, uploaded = true, isolated = isolated)
-                    } finally {
-                        isolated.innerTube.close()
-                        isolated.cipher.dispose()
-                    }
+                    val isolated = uploadSession(generation) ?: throw error
+                    DebugLog.d("Retrying possible upload attempt=$attempt with en-US")
+                    Innertube.checkSession(generation)
+                    extractStream(videoId, maxKbps, codecPreference, uploaded = true, isolated = isolated)
                 },
             )
-            upload?.let { resolved(it, videoId, maxKbps, generation) }
+            upload?.let { resolved(it, videoId, maxKbps, generation) }?.also {
+                rememberUploads(listOf(videoId), generation)
+                DebugLog.d("Upload resolved by retry in ${started.elapsedNow().inWholeMilliseconds}ms")
+            }
         }
         return stream
     }
@@ -446,6 +528,17 @@ internal inline fun <T> retryUpload(
     }
     if (error.reason != StreamResolveException.Reason.UNAVAILABLE) throw error
     return language(error, if (alreadyTried) 1 else 2)
+}
+
+// A known upload skips the pass that refuses it. A miss still gets that pass;
+// a network failure would only fail there again.
+internal inline fun <T : Any> uploadFirst(known: Boolean, upload: () -> T?, ordinary: () -> T?): T? {
+    if (known) try {
+        upload()?.let { return it }
+    } catch (e: StreamResolveException) {
+        if (e.reason == StreamResolveException.Reason.NETWORK) throw e
+    }
+    return ordinary()
 }
 
 private val uploadErrorClients = setOf("WEB_REMIX", "WEB_CREATOR", "VISIONOS")
