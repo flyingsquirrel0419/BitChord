@@ -11,6 +11,10 @@ enum LosslessRoute {
         return codec.contains("aptx lossless")
     }
 
+    static func matchesSource(global: Bool, usbOutput: Bool, transparentUSB: Bool) -> Bool {
+        global || (usbOutput && transparentUSB)
+    }
+
     static func cappedLosslessSampleRate(routeKind: String, requested: Double?) -> Double? {
         guard let requested, requested > 0 else { return nil }
         guard routeKind.lowercased().contains("airplay") else { return requested }

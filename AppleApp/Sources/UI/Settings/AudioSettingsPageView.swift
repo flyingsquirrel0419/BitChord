@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import AVFoundation
+#endif
 import BitChordShared
 
 /// Bind to the owning Settings screen so the existing persistence path stays authoritative.
@@ -88,14 +91,21 @@ struct AudioSettingsPageView: View {
             }
         case .soundMode:
             VStack(alignment: .leading, spacing: 6) {
-                Picker(item.title, selection: Binding(get: { controller.soundMode }, set: { controller.updateSoundMode($0) })) {
+                Picker(item.title, selection: Binding(
+                    get: { controller.usesTransparentUSB ? "TRANSPARENT" : controller.soundMode },
+                    set: { controller.updateSoundMode($0) }
+                )) {
                     Text("Transparent").tag("TRANSPARENT")
                     Text("Enhanced").tag("ENHANCED")
                 }
-                .disabled(readout.processingBypass != nil)
-                note(readout.processingBypass ?? (controller.soundMode == "TRANSPARENT"
-                     ? "Transparent preserves the recording. Normalization, speed and transitions retain their own preferences."
-                     : readout.stageStatus("Enhanced clarity (4× exciter)")))
+                .disabled(readout.processingBypass != nil || controller.usesTransparentUSB)
+                if controller.usesTransparentUSB && !readout.appleRenderer {
+                    Text("Transparent USB playback").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    note(readout.processingBypass ?? (controller.soundMode == "TRANSPARENT"
+                         ? "Transparent preserves the recording. Normalization, speed and transitions retain their own preferences."
+                         : readout.stageStatus("Enhanced clarity (4× exciter)")))
+                }
             }
         case .clarityPreset:
             VStack(alignment: .leading, spacing: 6) {
@@ -127,7 +137,9 @@ struct AudioSettingsPageView: View {
                 #if os(iOS)
                 SettingsSubToggle(title: "Off on iPhone Speaker", isOn: preferences.$loudnessOffOnSpeaker)
                 #endif
-                note(normalizationStatus)
+                if controller.usesTransparentUSB && !readout.appleRenderer {
+                    Text("Transparent USB playback").font(.footnote).foregroundStyle(.secondary)
+                } else { note(normalizationStatus) }
             }
         case .spatial:
             VStack(alignment: .leading, spacing: 6) {
@@ -203,7 +215,9 @@ struct AudioSettingsPageView: View {
         case .sampleRate:
             VStack(alignment: .leading, spacing: 6) {
                 SettingsToggleLine(glyph: .precision, title: item.title, subtitle: "Request each track’s native rate from the output route", isOn: preferences.$matchSourceRate)
-                note(readout.sampleRateStatus(requested: preferences.matchSourceRate))
+                if !controller.usesTransparentUSB {
+                    note(readout.sampleRateStatus(requested: preferences.matchSourceRate))
+                }
             }
         case .bitPerfect:
             #if os(macOS)
@@ -214,6 +228,21 @@ struct AudioSettingsPageView: View {
             #else
             valueRow(item.title, "Unavailable on iOS · exclusive integer PCM output is supported on Mac only.")
             #endif
+        case .transparentUSB:
+            #if os(iOS)
+            VStack(alignment: .leading, spacing: 6) {
+                SettingsToggleLine(glyph: .precision, title: item.title,
+                    subtitle: "Requests the source rate on USB and bypasses Enhanced effects and normalization. iOS may still process audio.",
+                    isOn: Binding(get: { controller.transparentUSB }, set: { controller.updateTransparentUSB($0) }))
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    VStack(alignment: .leading, spacing: 4) { usbReadout }
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            #else
+            EmptyView()
+            #endif
         case .usb:
             VStack(alignment: .leading, spacing: 6) {
                 SettingsToggleLine(glyph: .precision, title: item.title, subtitle: "Prefer a supported USB device when opening audio output", isOn: preferences.$preferUsbDac)
@@ -221,6 +250,30 @@ struct AudioSettingsPageView: View {
             }
         }
     }
+
+    #if os(iOS)
+    @ViewBuilder private var usbReadout: some View {
+        let session = AVAudioSession.sharedInstance()
+        let snapshot = readout
+        if let port = session.currentRoute.outputs.first, port.portType == .usbAudio {
+            Text(verbatim: port.portName)
+            if controller.isPlaying, AudioSessionManager.isActive, controller.nerd?.decoderImplementation.isEmpty == false,
+               let rates = snapshot.usbRates(sessionRate: session.sampleRate) {
+                Text("Source / Engine / iOS (Hz)")
+                Text(verbatim: "\u{2066}\(rates)\u{2069}").monospacedDigit()
+                if snapshot.reportsUSBEffects {
+                    Text("Effects or normalization reported")
+                } else {
+                    Text("No Enhanced effects or normalization reported")
+                }
+            } else {
+                Text("Waiting for PCM playback")
+            }
+        } else {
+            Text("Waiting for USB audio")
+        }
+    }
+    #endif
 
     private var dolbyStatus: String {
         guard AppleDolbyRenderer.available else { return "Unavailable · this system does not support the Apple Dolby renderer." }

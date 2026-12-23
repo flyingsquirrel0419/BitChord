@@ -466,13 +466,18 @@ final class PlaybackController {
     /// the route, so there it stays advisory and the readout says which route
     /// is in effect.
     var preferUsbDac = PlatformSettings.shared.getBoolean(key: "prefer_usb_dac", default: false)
-    /// Level every track to the same loudness. The engine applies the
-    /// catalogue figure per track (upstream's clamp); tracks without one play
-    /// at unity and the readout says so.
+    #if os(iOS)
+    var transparentUSB = PlatformSettings.shared.getBoolean(key: AudioSessionManager.transparentUSBKey, default: false)
+    #endif
+    @ObservationIgnored var appliedUSB = false
+    @ObservationIgnored var appliedEnhanced: Bool?
     var soundMode = PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT")
     var clarityPreset = PlatformSettings.shared.getString(key: "clarity_preset", default: "REFERENCE")
     var clarityWet = Double(PlatformSettings.shared.getFloat(key: "clarity_wet", default: 1))
     var loudnessMode = PlatformSettings.shared.getString(key: "loudness_mode", default: PlatformSettings.shared.getBoolean(key: "loudness_normalization", default: true) ? "TRACK" : "OFF")
+    /// Level every track to the same loudness. The engine applies the
+    /// catalogue figure per track (upstream's clamp); tracks without one play
+    /// at unity and the readout says so.
     var loudnessNormalization = PlaybackController.storedLoudnessMode() != .off
     /// CPU budget for Automix's background analysis (EFFICIENT / BALANCED /
     /// PERFORMANCE). EFFICIENT skips the vocal model; the 1 / 2 / 4 thread
@@ -646,8 +651,7 @@ final class PlaybackController {
         routeObservers = AudioSessionManager.observeRouteChanges(
             { [weak self] in
                 Task { @MainActor in
-                    AudioRouteState.shared.refresh()
-                    self?.applySpatialPreference()
+                    self?.refreshOutputRoute()
                     self?.outputRouteChanged()
                 }
             },
@@ -703,8 +707,7 @@ final class PlaybackController {
             if event == "audio media services were reset" {
                 Task { @MainActor in
                     self?.nowPlaying.audioSessionUnavailable()
-                    AudioRouteState.shared.refresh()
-                    self?.applySpatialPreference()
+                    self?.refreshOutputRoute()
                     self?.outputRouteChanged()
                 }
             }
@@ -789,7 +792,6 @@ final class PlaybackController {
         // (upstream runs PlaybackService on its own thread).
         let eng = engine
         let crossfade = Double(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
-        let spatial = PlatformSettings.shared.getBoolean(key: "spatial_audio", default: false) && AudioRouteState.shared.permitsCustomSpatial
         let skip = PlatformSettings.shared.getBoolean(key: "skip_silence", default: false)
         let speed = PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)
         let pitch = PlatformSettings.shared.getFloat(key: "pitch_semitones", default: 0)
@@ -821,11 +823,17 @@ final class PlaybackController {
                     rate: format?.rate,
                     channels: format?.channels
                 )
-                try eng.setSoundMode(mode: PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT") == "ENHANCED" ? .enhanced : .transparent)
+                try await MainActor.run { [weak self] in
+                    guard let self else { return }
+                    AudioRouteState.shared.refresh()
+                    self.appliedEnhanced = nil
+                    try self.applyEffectiveSoundMode()
+                    try eng.setLoudnessMode(mode: self.routeAwareLoudnessMode)
+                    self.appliedUSB = self.usesTransparentUSB
+                    self.applySpatialPreference()
+                }
                 try eng.setClarityTuning(tuning: Self.storedClarityTuning())
-                try eng.setLoudnessMode(mode: Self.storedLoudnessMode())
                 try eng.setCrossfadeWindow(seconds: crossfade)
-                try eng.setSpatialEnabled(enabled: spatial)
                 try eng.setSkipSilence(enabled: skip)
                 try eng.setPlaybackSpeed(speed: speed)
                 try eng.setPitchSemitones(semitones: pitch)
@@ -835,10 +843,6 @@ final class PlaybackController {
                     qs: eq.qs,
                     balance: eq.balance
                 )
-
-                if spatial && PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT") == "ENHANCED" {
-                    await MainActor.run { [weak self] in self?.headTracker.start(engine: eng) }
-                }
             } catch {
                 await MainActor.run { [weak self] in
                     guard let self else { return }
@@ -945,6 +949,12 @@ final class PlaybackController {
         lastError = "Audio session could not activate: \(error)"
     }
 
+    func refreshOutputRoute() {
+        AudioRouteState.shared.refresh()
+        if appliedUSB != usesTransparentUSB { applyRouteProcessing() }
+        else { applySpatialPreference() }
+    }
+
     /// The output route moved under us — AirPods put down, a device connected,
     /// the route reconfigured.
     ///
@@ -970,10 +980,12 @@ final class PlaybackController {
         let intent = resumeGeneration
         let engine = self.engine
         let sessionWasActive = AudioSessionManager.isActive
+        let usbRate = usesTransparentUSB && dolbyRenderer == nil && current?.id == engineLoadedId
+            ? nerd.map { Double($0.sampleRate) } : nil
         Task.detached(priority: .userInitiated) { [weak self] in
             let sessionFormat: AudioSessionManager.Format?
             do {
-                sessionFormat = try await AudioSessionManager.activate()
+                sessionFormat = try await AudioSessionManager.activate(preferredSampleRate: usbRate)
             } catch {
                 await MainActor.run { [weak self] in
                     guard let self, self.playGeneration == selection,

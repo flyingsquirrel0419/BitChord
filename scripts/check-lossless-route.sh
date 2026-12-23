@@ -45,6 +45,29 @@ import Foundation
 struct RoutePolicySelfCheck {
     static func main() {
         // AVAudioSession.Port.builtInSpeaker.rawValue is "Speaker"; .airPlay.rawValue is "AirPlay".
+        for global in [true, false] {
+            for usb in [true, false] {
+                for enabled in [true, false] {
+                    let request = LosslessRoute.matchesSource(global: global, usbOutput: usb, transparentUSB: enabled)
+                    precondition(request == (usb && enabled ? true : global))
+                }
+            }
+        }
+        var pcm = AudioSettingsReadout(loaded: true, outputStarted: true, sourceRate: 96000, outputRate: 48000)
+        precondition(pcm.usbRates(sessionRate: 44100) == "96000 / 48000 / 44100")
+        precondition(pcm.usbRates(sessionRate: 0) == nil && pcm.usbRates(sessionRate: .nan) == nil)
+        pcm.activeStages = ["Application volume", "Transition"]
+        precondition(!pcm.reportsUSBEffects)
+        for stage in ["Manual EQ / tone", "Normalization settling", "Spatial / head tracking", "Enhanced clarity (4× exciter)"] {
+            pcm.activeStages = [stage]
+            precondition(pcm.reportsUSBEffects)
+        }
+        pcm.appleRenderer = true
+        precondition(pcm.usbRates(sessionRate: 48000) == nil)
+        pcm.appleRenderer = false
+        pcm.outputStarted = false
+        precondition(pcm.usbRates(sessionRate: 48000) == nil)
+        print("PASS USB rate policy, session readout and effect reports")
         precondition(LosslessRoute.permitsLossless(routeKind: "Speaker"))
         precondition(LosslessRoute.permitsLossless(routeKind: "USB"))
         precondition(LosslessRoute.permitsLossless(routeKind: "HDMI"))
@@ -65,5 +88,5 @@ struct RoutePolicySelfCheck {
     }
 }
 SWIFT
-swiftc "$root/AppleApp/Sources/PlaybackSession/LosslessRoute.swift" "$scratch/RoutePolicySelfCheck.swift" -o "$scratch/route-policy-self-check"
+swiftc "$root/AppleApp/Sources/UI/Settings/AudioSettingsCatalog.swift" "$root/AppleApp/Sources/PlaybackSession/LosslessRoute.swift" "$scratch/RoutePolicySelfCheck.swift" -o "$scratch/route-policy-self-check"
 "$scratch/route-policy-self-check"
