@@ -54,7 +54,7 @@ struct SourceEditorSheet: View {
                         #endif
                     TextField("Name (optional)", text: $name)
                 } header: {
-                    Text("Address")
+                    Label("Address", systemImage: "link")
                 } footer: {
                     Text(urlHelp)
                 }
@@ -72,7 +72,7 @@ struct SourceEditorSheet: View {
                                 #endif
                         }
                     } header: {
-                        Text("Automatic renewal")
+                        Label("Automatic renewal", systemImage: "arrow.triangle.2.circlepath")
                     } footer: {
                         if config.refreshUrlUnavailable == true {
                             Text("The renewal link is temporarily unavailable. Unlock your device or Keychain, then reopen this editor to edit it.")
@@ -103,8 +103,16 @@ struct SourceEditorSheet: View {
                         .font(.subheadline)
                     }
 
-                    Button(isNew ? "Add" : "Save") { save() }
-                        .disabled(!validConfiguration || saving || SourceListState.shared.changing != nil)
+                    Button { save() } label: {
+                        HStack {
+                            if saving { ProgressView().controlSize(.small) }
+                            Text(isNew ? "Add" : "Save")
+                        }
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!validConfiguration || saving || SourceListState.shared.changing != nil)
                 }
             }
             .formStyle(.grouped)
