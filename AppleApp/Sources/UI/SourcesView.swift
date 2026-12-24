@@ -362,9 +362,10 @@ struct SourcesView: View {
 
     @MainActor private func check(_ config: ConfigDocument) async {
         guard let request = sourceState.beginProbe(config) else { return }
+        let start = ContinuousClock.now
         let answer = await withCheckedContinuation { continuation in
             SourceResolverBridge.shared.health(configId: config.id, callback: HealthProbe { _, name, detail in
-                continuation.resume(returning: Health(name: name, detail: detail))
+                continuation.resume(returning: Health(name: name, detail: detail, duration: start.duration(to: .now)))
             })
         }
         sourceState.finishProbe(request, result: Task.isCancelled ? nil : answer)
@@ -470,6 +471,7 @@ private struct SourceRow: View {
     let changing: Bool
     let onCheck: (() -> Void)?
     let handle: (() -> AnyView)?
+    @State private var showingDetails = false
 
     var body: some View {
         // Dimmed for the same reason an off source is: it is not in the walk. The
@@ -519,22 +521,96 @@ private struct SourceRow: View {
                     .foregroundStyle(.secondary)
             }
 
-            if onClick != nil || onCheck != nil {
-                Menu {
-                    if let onClick { Button("Edit source", action: onClick) }
-                    if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .disabled(changing)
-                .accessibilityLabel("Actions for \(config.displayName)")
+            Menu {
+                Button("Source details", systemImage: "info.circle") { showingDetails = true }
+                if let onClick { Button("Edit source", action: onClick) }
+                if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
+            .disabled(changing)
+            .accessibilityLabel("Actions for \(config.displayName)")
             if let handle { handle().disabled(changing) }
         }
         .padding(.vertical, 5)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
+        .sheet(isPresented: $showingDetails) { details }
+    }
+
+    private var details: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label { Text(verbatim: config.displayName).font(.headline) } icon: {
+                        Image(systemName: icon).foregroundStyle(Color.accentColor)
+                    }
+                    LabeledContent("Priority") { Text(position, format: .number) }
+                    if let host = config.serverHost {
+                        LabeledContent("Server host") { Text(verbatim: host).textSelection(.enabled) }
+                    }
+                    LabeledContent("Playback") {
+                        if !config.enabled { Text("Off") }
+                        else if !config.isComplete || skippedByQuality { statusLine }
+                        else if onToggle == nil { Text("Always on") }
+                        else { Text("Enabled") }
+                    }
+                    if config.kind == "ADDON" {
+                        LabeledContent("Automatic renewal") {
+                            if config.refreshUrlUnavailable == true { Text(renewalDescription) }
+                            else if config.refreshEnabled == true { Text("Enabled") }
+                            else { Text("Off") }
+                        }
+                    }
+                }
+                if config.needsServer && config.enabled && config.isComplete {
+                    Section {
+                        if probing {
+                            ProgressView("Checking…")
+                        } else if let health {
+                            if health.name == "ok" {
+                                Label("Reachable", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            } else {
+                                Label("Check failed", systemImage: "exclamationmark.triangle")
+                            }
+                            LabeledContent("Last check") {
+                                Text(health.checkedAt, format: .dateTime.month().day().hour().minute().second())
+                            }
+                            if let duration = health.duration {
+                                LabeledContent("Check duration") {
+                                    Text(duration.formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated)))
+                                }
+                            }
+                        } else {
+                            Text("Not checked yet")
+                        }
+                        if let onCheck {
+                            Button("Check again", action: onCheck).disabled(probing || changing)
+                        }
+                    }
+                }
+                Section {
+                    if config.canServeLossless {
+                        Text("This source type can provide lossless audio. Quality varies by track.")
+                    } else {
+                        Text("This source type uses lossy audio.")
+                    }
+                    Text("Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Sound & Quality") }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Source details")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingDetails = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 480)
+        #endif
     }
 
     private var description: some View {
