@@ -16,6 +16,10 @@ import Foundation
             let payload = try document(configs)
             precondition(state.finishLoad(payload, revision: revision))
         }
+        precondition(source("test", url: "https://example.invalid:8443/private/manifest.json?key=test#fragment").serverHost == "example.invalid")
+        precondition(source("test", url: "https://user:pass@example.invalid/a").serverHost == "example.invalid")
+        precondition(source("test", url: "file:///private").serverHost == nil)
+        precondition(source("test", url: "bad address").serverHost == nil)
         let a = source("a"), b = source("b"), c = source("c")
         try load([a, b, c])
         for bad in [nil, "broken", "{}", try document([a, a])] {
