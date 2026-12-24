@@ -25,61 +25,131 @@ struct MusicHapticsView: View {
         return haptics.grid == nil ? "Unavailable" : "Ready to play"
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var appleColor: Color { .indigo }
+    private var beatColor: Color { .teal }
+
     var body: some View {
-        Form {
-            Section {
-                VStack(spacing: 10) {
-                    Image(systemName: "waveform.path")
-                        .font(.title.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: size, height: size)
-                        .background(Color.accentColor.gradient, in: RoundedRectangle(cornerRadius: size * 0.29))
-                        .accessibilityHidden(true)
-                    if let track = controller.current, track.id == haptics.trackID {
-                        Text(verbatim: track.title).font(.headline)
-                        Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
-                    } else {
-                        Text(LocalizedStringKey(haptics.supported ? "Idle" : "Unavailable")).font(.headline)
+        ScrollView {
+            VStack(spacing: 18) {
+                trackCard
+                control(
+                    "Music Haptics", icon: "waveform", color: appleColor,
+                    enabled: $haptics.appleEnabled, status: appleStatus, playing: haptics.applePlaying,
+                    help: "On a supported iPhone, turn on Music Haptics in Settings → Accessibility. Apple checks known ISRCs online."
+                ) {
+                    LabeledContent("System") {
+                        Text(LocalizedStringKey(haptics.supported ? (haptics.active ? "On" : "Off") : "Unavailable"))
                     }
                 }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .accessibilityElement(children: .combine)
-                .listRowBackground(Color.accentColor.opacity(0.08))
-            }
-            Section {
-                Toggle("Music Haptics", isOn: $haptics.appleEnabled)
-                LabeledContent("System") {
-                    Text(LocalizedStringKey(haptics.supported ? (haptics.active ? "On" : "Off") : "Unavailable"))
+                control(
+                    "Beat pulses", icon: "metronome.fill", color: beatColor,
+                    enabled: $haptics.beatsEnabled, status: beatStatus, playing: haptics.running,
+                    help: "When Music Haptics is off or unavailable, feel beats measured by AutoMix while BitChord is open."
+                ) {
+                    if let grid = haptics.grid, haptics.running {
+                        LabeledContent {
+                            Text(grid.bpm, format: .number).monospacedDigit()
+                        } label: { Text(verbatim: "BPM") }
+                    }
                 }
-                LabeledContent("Now Playing") { status(appleStatus, active: haptics.applePlaying) }
-            } footer: {
-                Text("On a supported iPhone, turn on Music Haptics in Settings → Accessibility. Apple checks known ISRCs online.")
             }
-            Section {
-                Toggle("Beat pulses", isOn: $haptics.beatsEnabled)
-                LabeledContent("Now Playing") { status(beatStatus, active: haptics.running) }
-                if let grid = haptics.grid, haptics.running {
-                    LabeledContent { Text(grid.bpm, format: .number).monospacedDigit() } label: { Text(verbatim: "BPM") }
-                }
-            } footer: {
-                Text("When Music Haptics is off or unavailable, feel beats measured by AutoMix while BitChord is open.")
-            }
+            .padding(18)
+            .frame(maxWidth: 600)
+            .frame(maxWidth: .infinity)
         }
-        .disabled(!haptics.supported)
+        .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Music Haptics")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func status(_ text: LocalizedStringKey, active: Bool) -> some View {
-        Label {
-            Text(text)
-        } icon: {
-            Image(systemName: active ? "waveform" : "circle.dotted")
+    private var trackCard: some View {
+        let live = haptics.applePlaying || haptics.running
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return layout {
+            if let track = controller.current, track.id == haptics.trackID {
+                ArtworkView(entry: track, side: min(size * 1.3, 108))
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: .black.opacity(0.22), radius: 6, y: 3)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                if let track = controller.current, track.id == haptics.trackID {
+                    Text(verbatim: track.title).font(.title3.bold()).lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                    Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.white.opacity(0.86))
+                }
+                Label {
+                    if !haptics.supported { Text("Unavailable") }
+                    else if haptics.applePlaying { Text("Music Haptics") }
+                    else if haptics.running { Text("Beat pulses") }
+                    else if haptics.checking { Text("Checking…") }
+                    else if !haptics.appleEnabled && !haptics.beatsEnabled { Text("Off") }
+                    else { Text("Idle") }
+                } icon: {
+                    Image(systemName: live ? "waveform" : "circle.dotted")
+                }
+                .font(.caption.bold())
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(.white.opacity(0.15), in: Capsule())
+                .padding(.top, 3)
+            }
         }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(active ? Color.accentColor : .secondary)
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
+        .foregroundStyle(.white)
+        .background {
+            ZStack(alignment: .trailing) {
+                LinearGradient(colors: [Color(red: 0.09, green: 0.10, blue: 0.23),
+                                        Color(red: 0.24, green: 0.18, blue: 0.49)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Image(systemName: "waveform")
+                    .font(.system(size: 104, weight: .light))
+                    .foregroundStyle(.white.opacity(0.09))
+                    .padding(.trailing, 12)
+                    .accessibilityHidden(true)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func control<Extra: View>(
+        _ title: LocalizedStringKey, icon: String, color: Color,
+        enabled: Binding<Bool>, status: LocalizedStringKey, playing: Bool,
+        help: LocalizedStringKey, @ViewBuilder extra: () -> Extra
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Toggle(isOn: enabled) {
+                HStack(spacing: 12) {
+                    Image(systemName: icon)
+                        .font(.headline).foregroundStyle(color)
+                        .frame(width: 40, height: 40)
+                        .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(title).font(.headline)
+                        Label {
+                            Text(status)
+                        } icon: {
+                            Image(systemName: playing ? "waveform" : "circle.dotted")
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(playing ? Color.primary : Color.secondary)
+                    }
+                }
+            }
+            .disabled(!haptics.supported)
+            .tint(color)
+            Divider()
+            extra().font(.subheadline.weight(.medium))
+            Text(help).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(18)
+        .background(Color(uiColor: .secondarySystemGroupedBackground),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 #endif
