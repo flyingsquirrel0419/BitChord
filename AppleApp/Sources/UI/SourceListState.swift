@@ -17,6 +17,15 @@ struct ConfigDocument: Codable, Identifiable, Hashable {
     var refreshUrl: String? = nil
     var refreshUrlUnavailable: Bool? = nil
 
+    // Provider paths, queries and user info can contain credentials.
+    var serverHost: String? {
+        guard needsServer, let parts = URLComponents(string: baseUrl),
+              ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
+              let host = parts.host, !host.isEmpty,
+              host.allSatisfy({ $0.isLetter || $0.isNumber || ".-:[]".contains($0) }) else { return nil }
+        return host
+    }
+
     /// A blank addon, for the "Add" row.
     static func newAddon() -> ConfigDocument {
         ConfigDocument(
@@ -31,6 +40,7 @@ struct SourceHealthSnapshot {
     var name: String
     var detail: String
     var checkedAt: Date = Date()
+    var duration: Duration? = nil
 }
 
 /// View lifetime is shorter than registry lifetime. Keep the last valid list in

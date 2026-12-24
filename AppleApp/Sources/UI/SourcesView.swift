@@ -56,20 +56,15 @@ struct SourcesView: View {
             }
             Section {
                 rowsView
-            } header: {
-                Text("Sources, tried in this order")
-            }
-            Section {
-                Button { editing = .newAddon() } label: {
-                    Label("Add an addon", systemImage: "plus.circle.fill")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
+                Button {
+                    editing = .newAddon()
+                } label: {
+                    Label("Add an addon", systemImage: "plus.circle")
                 }
                 .disabled(sourceState.changing != nil)
-                .listRowBackground(Color.accentColor.opacity(0.12))
-            }
-            Section {
+            } header: {
+                Text("Sources, tried in this order")
+            } footer: {
                 orderFooter
             }
 
@@ -232,19 +227,8 @@ struct SourcesView: View {
     @ViewBuilder
     private var orderFooter: some View {
         VStack(alignment: .leading, spacing: 8) {
-            DisclosureGroup {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Reachable means the provider answered its checks. Audio quality is verified separately for each track.")
-                    Text("If a source does not have a track or cannot be reached, BitChord tries the next one. Sources above YouTube can replace its recording when they return a better version.")
-                    Label("Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment.", systemImage: "speaker.wave.3")
-                }
-                .font(.footnote)
-                .padding(.vertical, 8)
-            } label: {
-                Label("Sources, tried in this order", systemImage: "info.circle")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
-            }
+            Text("Reachable means the provider answered its checks. Audio quality is verified separately for each track.")
+            Text("If a source does not have a track or cannot be reached, BitChord tries the next one. Sources above YouTube can replace its recording when they return a better version.")
             if !AudioRouteState.shared.carriesLossless {
                 Text("Bluetooth compresses the output. Choosing Lossless still allows lossless sources; addons that require a lossless output need a speaker or wired connection.")
             }
@@ -253,11 +237,10 @@ struct SourcesView: View {
             } else if !anyLosslessSource {
                 Text("No enabled source can provide lossless audio. Add an addon to play lossless files without transcoding.")
             }
-            Divider()
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Track Length Tolerance").font(.headline)
+                        Text("Track Length Tolerance")
                             .foregroundStyle(.primary)
                         Text("Maximum duration difference allowed for a replacement stream")
                             .font(.caption)
@@ -379,9 +362,10 @@ struct SourcesView: View {
 
     @MainActor private func check(_ config: ConfigDocument) async {
         guard let request = sourceState.beginProbe(config) else { return }
+        let start = ContinuousClock.now
         let answer = await withCheckedContinuation { continuation in
             SourceResolverBridge.shared.health(configId: config.id, callback: HealthProbe { _, name, detail in
-                continuation.resume(returning: Health(name: name, detail: detail))
+                continuation.resume(returning: Health(name: name, detail: detail, duration: start.duration(to: .now)))
             })
         }
         sourceState.finishProbe(request, result: Task.isCancelled ? nil : answer)
@@ -487,6 +471,7 @@ private struct SourceRow: View {
     let changing: Bool
     let onCheck: (() -> Void)?
     let handle: (() -> AnyView)?
+    @State private var showingDetails = false
 
     var body: some View {
         // Dimmed for the same reason an off source is: it is not in the walk. The
@@ -495,16 +480,18 @@ private struct SourceRow: View {
         let dimmed = !config.enabled || skippedByQuality
 
         HStack(spacing: 10) {
-            VStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.headline)
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 36, height: 36)
-                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
-                    .accessibilityHidden(true)
-                Text("\(position)").font(.caption.bold().monospacedDigit())
-            }
-            .opacity(dimmed ? 0.45 : 1)
+            Text("\(position)")
+                .font(.body)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .frame(width: 20, alignment: .trailing)
+                .opacity(dimmed ? 0.4 : 1)
+
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(.primary)
+                .frame(width: 26)
+                .opacity(dimmed ? 0.4 : 1)
 
             VStack(alignment: .leading, spacing: 3) {
                 if let onClick {
@@ -534,31 +521,102 @@ private struct SourceRow: View {
                     .foregroundStyle(.secondary)
             }
 
-            if onClick != nil || onCheck != nil {
-                Menu {
-                    if let onClick { Button("Edit source", action: onClick) }
-                    if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .disabled(changing)
-                .accessibilityLabel("Actions for \(config.displayName)")
+            Menu {
+                Button("Source details", systemImage: "info.circle") { showingDetails = true }
+                if let onClick { Button("Edit source", action: onClick) }
+                if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
+            .disabled(changing)
+            .accessibilityLabel("Actions for \(config.displayName)")
             if let handle { handle().disabled(changing) }
         }
         .padding(.vertical, 5)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
+        .sheet(isPresented: $showingDetails) { details }
+    }
+
+    private var details: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label { Text(verbatim: config.displayName).font(.headline) } icon: {
+                        Image(systemName: icon).foregroundStyle(Color.accentColor)
+                    }
+                    LabeledContent("Priority") { Text(position, format: .number) }
+                    if let host = config.serverHost {
+                        LabeledContent("Server host") { Text(verbatim: host).textSelection(.enabled) }
+                    }
+                    LabeledContent("Playback") {
+                        if !config.enabled { Text("Off") }
+                        else if !config.isComplete || skippedByQuality { statusLine }
+                        else if onToggle == nil { Text("Always on") }
+                        else { Text("Enabled") }
+                    }
+                    if config.kind == "ADDON" {
+                        LabeledContent("Automatic renewal") {
+                            if config.refreshUrlUnavailable == true { Text(renewalDescription) }
+                            else if config.refreshEnabled == true { Text("Enabled") }
+                            else { Text("Off") }
+                        }
+                    }
+                }
+                if config.needsServer && config.enabled && config.isComplete {
+                    Section {
+                        if probing {
+                            ProgressView("Checking…")
+                        } else if let health {
+                            if health.name == "ok" {
+                                Label("Reachable", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            } else {
+                                Label("Check failed", systemImage: "exclamationmark.triangle")
+                            }
+                            LabeledContent("Last check") {
+                                Text(health.checkedAt, format: .dateTime.month().day().hour().minute().second())
+                            }
+                            if let duration = health.duration {
+                                LabeledContent("Check duration") {
+                                    Text(duration.formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated)))
+                                }
+                            }
+                        } else {
+                            Text("Not checked yet")
+                        }
+                        if let onCheck {
+                            Button("Check again", action: onCheck).disabled(probing || changing)
+                        }
+                    }
+                }
+                Section {
+                    if config.canServeLossless {
+                        Text("This source type can provide lossless audio. Quality varies by track.")
+                    } else {
+                        Text("This source type uses lossy audio.")
+                    }
+                    Text("Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Sound & Quality") }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Source details")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingDetails = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 480)
+        #endif
     }
 
     private var description: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(config.displayName).font(.headline).lineLimit(2)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Circle().fill(lineColour).frame(width: 7, height: 7).accessibilityHidden(true)
-                statusLine.font(.subheadline).foregroundStyle(lineColour).lineLimit(3)
-            }
+            Text(config.displayName).font(.body).lineLimit(1)
+            statusLine.font(.subheadline).foregroundStyle(lineColour).lineLimit(2)
             if config.kind == "ADDON" {
                 Text(renewalDescription).font(.caption).foregroundStyle(.secondary)
             }
