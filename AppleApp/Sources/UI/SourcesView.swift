@@ -56,15 +56,20 @@ struct SourcesView: View {
             }
             Section {
                 rowsView
-                Button {
-                    editing = .newAddon()
-                } label: {
-                    Label("Add an addon", systemImage: "plus.circle")
-                }
-                .disabled(sourceState.changing != nil)
             } header: {
                 Text("Sources, tried in this order")
-            } footer: {
+            }
+            Section {
+                Button { editing = .newAddon() } label: {
+                    Label("Add an addon", systemImage: "plus.circle.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .disabled(sourceState.changing != nil)
+                .listRowBackground(Color.accentColor.opacity(0.12))
+            }
+            Section {
                 orderFooter
             }
 
@@ -227,8 +232,19 @@ struct SourcesView: View {
     @ViewBuilder
     private var orderFooter: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Reachable means the provider answered its checks. Audio quality is verified separately for each track.")
-            Text("If a source does not have a track or cannot be reached, BitChord tries the next one. Sources above YouTube can replace its recording when they return a better version.")
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Reachable means the provider answered its checks. Audio quality is verified separately for each track.")
+                    Text("If a source does not have a track or cannot be reached, BitChord tries the next one. Sources above YouTube can replace its recording when they return a better version.")
+                    Label("Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment.", systemImage: "speaker.wave.3")
+                }
+                .font(.footnote)
+                .padding(.vertical, 8)
+            } label: {
+                Label("Sources, tried in this order", systemImage: "info.circle")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+            }
             if !AudioRouteState.shared.carriesLossless {
                 Text("Bluetooth compresses the output. Choosing Lossless still allows lossless sources; addons that require a lossless output need a speaker or wired connection.")
             }
@@ -237,10 +253,11 @@ struct SourcesView: View {
             } else if !anyLosslessSource {
                 Text("No enabled source can provide lossless audio. Add an addon to play lossless files without transcoding.")
             }
+            Divider()
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Track Length Tolerance")
+                        Text("Track Length Tolerance").font(.headline)
                             .foregroundStyle(.primary)
                         Text("Maximum duration difference allowed for a replacement stream")
                             .font(.caption)
@@ -478,18 +495,16 @@ private struct SourceRow: View {
         let dimmed = !config.enabled || skippedByQuality
 
         HStack(spacing: 10) {
-            Text("\(position)")
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 20, alignment: .trailing)
-                .opacity(dimmed ? 0.4 : 1)
-
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.primary)
-                .frame(width: 26)
-                .opacity(dimmed ? 0.4 : 1)
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.headline)
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 36, height: 36)
+                    .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                    .accessibilityHidden(true)
+                Text("\(position)").font(.caption.bold().monospacedDigit())
+            }
+            .opacity(dimmed ? 0.45 : 1)
 
             VStack(alignment: .leading, spacing: 3) {
                 if let onClick {
@@ -539,8 +554,11 @@ private struct SourceRow: View {
 
     private var description: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(config.displayName).font(.body).lineLimit(1)
-            statusLine.font(.subheadline).foregroundStyle(lineColour).lineLimit(2)
+            Text(config.displayName).font(.headline).lineLimit(2)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Circle().fill(lineColour).frame(width: 7, height: 7).accessibilityHidden(true)
+                statusLine.font(.subheadline).foregroundStyle(lineColour).lineLimit(3)
+            }
             if config.kind == "ADDON" {
                 Text(renewalDescription).font(.caption).foregroundStyle(.secondary)
             }

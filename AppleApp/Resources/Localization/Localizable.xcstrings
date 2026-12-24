@@ -29718,6 +29718,124 @@
           }
         }
       }
+    },
+    "Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos erfordert einen Atmos-Stream für diesen Titel von der Quelle und kompatible Wiedergabegeräte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos requiere que la fuente ofrezca esta canción en Atmos y que el equipo sea compatible."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos nécessite une source proposant ce titre en Atmos et un équipement compatible."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כדי לשמוע ב-Dolby Atmos יש צורך במקור שמספק את השיר ב-Atmos ובציוד תואם."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos के लिए स्रोत पर यह गाना Atmos में उपलब्ध होना चाहिए और प्लेबैक उपकरण संगत होना चाहिए।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos memerlukan sumber yang menyediakan lagu ini dalam format Atmos dan perangkat pemutaran yang kompatibel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per Dolby Atmos servono una sorgente che offra il brano in Atmos e dispositivi di riproduzione compatibili."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos で聴くには、この曲が配信元で Atmos 形式で提供され、再生機器が対応している必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos로 들으려면 소스에서 해당 곡을 Atmos로 제공해야 하며 재생 기기도 지원해야 합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos wymaga źródła oferującego ten utwór w formacie Atmos i zgodnego sprzętu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Dolby Atmos exige que a fonte ofereça esta faixa em Atmos e que o equipamento seja compatível."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для Dolby Atmos нужны версия этой композиции в формате Atmos у источника и совместимое оборудование."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos ต้องใช้แหล่งที่ให้บริการเพลงนี้ในรูปแบบ Atmos และอุปกรณ์เล่นที่รองรับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos için kaynağın bu parçayı Atmos biçiminde sunması ve çalma ekipmanının uyumlu olması gerekir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dolby Atmos yêu cầu nguồn cung cấp bài này ở định dạng Atmos và thiết bị phát tương thích."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要使用杜比全景声，音源需提供该曲目的全景声版本，播放设备也需支持此格式。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若要使用杜比全景聲，音源須提供此曲目的全景聲版本，播放裝置也須支援此格式。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如要使用杜比全景聲，音源須提供這首歌的全景聲版本，播放裝置亦須支援此格式。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
