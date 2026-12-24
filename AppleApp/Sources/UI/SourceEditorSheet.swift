@@ -23,6 +23,7 @@ struct SourceEditorSheet: View {
     @State private var testing = false
     @State private var result: TestOutcome?
     @State private var saving = false
+    @State private var draftID = UUID().uuidString
     @State private var autoRefresh = false
     @State private var refreshUrl = ""
 
@@ -103,17 +104,19 @@ struct SourceEditorSheet: View {
                     }
 
                     Button(isNew ? "Add" : "Save") { save() }
-                        .disabled(!validConfiguration || saving)
+                        .disabled(!validConfiguration || saving || SourceListState.shared.changing != nil)
                 }
             }
             .formStyle(.grouped)
+            .disabled(saving)
+            .interactiveDismissDisabled(saving)
             .navigationTitle(isNew ? "Add an addon" : "Edit source")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { dismiss() }.disabled(saving)
                 }
             }
         }
@@ -179,7 +182,7 @@ struct SourceEditorSheet: View {
     /// only way to find out whether a pasted URL is any good would be to save it
     /// and then remove it again.
     private func test() {
-        guard validConfiguration else { return }
+        guard !saving, validConfiguration else { return }
         testing = true
         result = nil
         SourceResolverBridge.shared.probeCandidateWithRefresh(
@@ -206,7 +209,7 @@ struct SourceEditorSheet: View {
     }
 
     private func save() {
-        guard validConfiguration else { return }
+        guard !saving, validConfiguration else { return }
         // Refuse a second copy of a source already configured. Same address,
         // different trailing slash, or written as its manifest rather than its
         // root — all the same source, and all of them would otherwise end up as
@@ -217,9 +220,11 @@ struct SourceEditorSheet: View {
             toast.show("That address is already configured", kind: .failure)
             return
         }
+        let id = config.id.nilIfEmpty ?? draftID
+        guard SourceListState.shared.beginChange(id) else { return }
         saving = true
         SourceResolverBridge.shared.saveWithRefresh(
-            id: config.id.nilIfEmpty ?? UUID().uuidString,
+            id: id,
             kind: kindName,
             label: name,
             baseUrl: normalised,
@@ -229,8 +234,9 @@ struct SourceEditorSheet: View {
             preserveUnavailableRefreshUrl: config.refreshUrlUnavailable == true && refreshUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
             callback: Saved { ok, message in
                 Task { @MainActor in
-                    saving = false
+                    defer { SourceListState.shared.finishChange() }
                     guard ok else {
+                        saving = false
                         toast.show(message ?? "Could not save this source", kind: .failure)
                         return
                     }

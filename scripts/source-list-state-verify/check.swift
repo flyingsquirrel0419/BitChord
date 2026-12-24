@@ -3,6 +3,13 @@ import Foundation
 @main struct VerifySourceListState {
     @MainActor static func main() throws {
         let state = SourceListState()
+        // Rapid taps and another editor cannot overlap a registry write or refresh.
+        precondition(state.beginChange("draft"))
+        for _ in 0..<100 { precondition(!state.beginChange("draft")) }
+        precondition(!state.beginChange("second"))
+        state.finishChange()
+        precondition(state.beginChange("draft"))
+        state.finishChange()
         func source(_ id: String, enabled: Bool = true, url: String = "https://example.invalid") -> ConfigDocument {
             ConfigDocument(id: id, kind: "ADDON", label: id, displayName: id, baseUrl: url,
                            enabled: enabled, isComplete: true, needsServer: true, canServeLossless: true, labels: [])
