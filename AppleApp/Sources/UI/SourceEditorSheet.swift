@@ -240,8 +240,8 @@ struct SourceEditorSheet: View {
                         toast.show(message ?? "Could not save this source", kind: .failure)
                         return
                     }
-                    await onSaved()
                     dismiss()
+                    await onSaved()
                 }
             }
         )
