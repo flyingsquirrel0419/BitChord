@@ -35,7 +35,7 @@ mod render;
 mod tests;
 
 pub use api::{
-    align_versions, configure_analyzer, constrain_automix_plan, constrain_automix_plan_for_sources,
+    align_versions, cached_playback_beats, configure_analyzer, constrain_automix_plan, constrain_automix_plan_for_sources,
     core_version, detect_playback_regions, last_automix_analysis_sources, next_energy_dip,
     rank_automix_candidates, read_track_metadata, read_track_metadata_summary,
     seed_automix_analysis, set_analysis_backgrounded, set_beat_accelerator, write_track_tags,

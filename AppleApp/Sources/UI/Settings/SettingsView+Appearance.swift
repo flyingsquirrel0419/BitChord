@@ -258,3 +258,21 @@ extension SettingsView {
 
     // MARK: - Local music
 }
+
+#if os(iOS)
+extension SettingsView {
+    func buildMusicHapticsRow(_ rows: inout SettingsRows) {
+        rows.row("Music Haptics", "ISRC", "BPM", "vibration", "beat") {
+            PushLink {
+                MusicHapticsView(haptics: controller.nowPlaying.haptics)
+            } label: {
+                SettingsLine(glyph: .precision, title: "Music Haptics") {
+                    let model = controller.nowPlaying.haptics
+                    Text(LocalizedStringKey(model.supported ? (model.appleEnabled || model.beatsEnabled ? "On" : "Off") : "Unavailable"))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+#endif

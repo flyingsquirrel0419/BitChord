@@ -10,6 +10,9 @@ import AppKit
 // Playback: crossfade, AutoMix and its models, and the rest of playback.
 extension SettingsView {
     func buildPlaybackRows(_ rows: inout SettingsRows) {
+        #if os(iOS)
+        buildMusicHapticsRow(&rows)
+        #endif
         #if os(macOS)
         rows.row("Single-Click to Play", "single click", "double click", "mouse", "song", "select") {
             SettingsToggleLine(
