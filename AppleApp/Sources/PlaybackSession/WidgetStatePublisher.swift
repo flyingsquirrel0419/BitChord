@@ -42,6 +42,11 @@ final class WidgetStatePublisher {
                     try FileManager.default.removeItem(at: url)
                 }
                 WidgetCenter.shared.reloadTimelines(ofKind: MediaWidgetSnapshot.kind)
+                WidgetCenter.shared.reloadTimelines(ofKind: MediaWidgetSnapshot.coverKind)
+                WidgetCenter.shared.reloadTimelines(ofKind: MediaWidgetSnapshot.controlsKind)
+                #if os(iOS)
+                WidgetCenter.shared.reloadTimelines(ofKind: MediaWidgetSnapshot.lockKind)
+                #endif
                 PlaybackDebugLog.shared.record("widget snapshot published")
             } catch {
                 PlaybackDebugLog.shared.record("widget snapshot failed errorNumber=\((error as NSError).code)")

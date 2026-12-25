@@ -34,3 +34,7 @@ grep -Fq 'Sources/Shared/MediaWidgetSnapshot.swift' AppleApp/project.yml
 grep -Fq 'reloadTimelines(ofKind: MediaWidgetSnapshot.kind)' AppleApp/Sources/PlaybackSession/WidgetStatePublisher.swift
 grep -Fq 'StaticConfiguration(kind: MediaWidgetSnapshot.kind' AppleApp/Sources/Widget/BitChordWidget.swift
 find AppleApp/Sources -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse
+for variant in coverKind controlsKind lockKind; do
+    grep -Fq "reloadTimelines(ofKind: MediaWidgetSnapshot.$variant)" AppleApp/Sources/PlaybackSession/WidgetStatePublisher.swift
+    grep -Fq "StaticConfiguration(kind: MediaWidgetSnapshot.$variant" AppleApp/Sources/Widget/BitChordWidget.swift
+done
