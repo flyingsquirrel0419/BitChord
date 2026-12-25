@@ -293,8 +293,11 @@ struct SettingsView: View {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             if let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) {
-                BitChordBackup.importText(text)
-                backupNote = "Imported — reopen Settings to see them"
+                backupNote = BitChordBackup.importText(text)
+                    ? String(localized: "Compatible settings imported")
+                    : String(localized: "Unsupported settings file")
+            } else {
+                backupNote = String(localized: "Unsupported settings file")
             }
         }
     }

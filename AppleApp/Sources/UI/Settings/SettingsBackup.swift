@@ -38,26 +38,32 @@ enum BitChordBackup {
         return "{\"app\":\"bitchord\",\"version\":1,\"prefs\":\(prefs),\"listening\":\(listening)}"
     }
 
-    static func importText(_ raw: String) {
+    static func importText(_ raw: String) -> Bool {
         guard let data = raw.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            AppSettings.shared.importPrefsJson(raw: raw)
-            return
+            return false
         }
-        if let listening = obj["listening"],
-           let payload = try? JSONSerialization.data(withJSONObject: listening) {
-            ListeningStore.shared.importJSON(payload)
+        if obj["app"] != nil && (obj["app"] as? String != "bitchord" || obj["version"] as? Int != 1) { return false }
+        let exported = Data(AppSettings.shared.exportPrefsJson().utf8)
+        guard let known = try? JSONSerialization.jsonObject(with: exported) as? [String: Any] else { return false }
+        if obj["settings"] != nil {
+            guard let preferences = PortablePreferences.android(obj, allowed: Set(known.keys)) else { return false }
+            AppSettings.shared.importPrefsJson(raw: preferences)
+            return true
         }
-        if let prefs = obj["prefs"],
-           let payload = try? JSONSerialization.data(withJSONObject: prefs),
-           let text = String(data: payload, encoding: .utf8) {
-            AppSettings.shared.importPrefsJson(raw: text)
-            if let map = prefs as? [String: Any] {
-                let flag = (map["replay_genres"] as? String) ?? (map["replay_genres"] as? Bool).map { $0 ? "true" : "false" }
-                if let flag { PlatformSettings.shared.putBoolean(key: "replay_genres", value: flag == "true") }
-            }
-            return
+        guard let prefs = (obj["prefs"] ?? obj) as? [String: Any] else { return false }
+        let compatible = prefs.filter { key, value in
+            (known[key] != nil || key == "replay_genres") && (value is String || value is NSNumber)
         }
-        AppSettings.shared.importPrefsJson(raw: raw)
+        guard !compatible.isEmpty,
+              let payload = try? JSONSerialization.data(withJSONObject: compatible) else { return false }
+        AppSettings.shared.importPrefsJson(raw: String(decoding: payload, as: UTF8.self))
+        let flag = (compatible["replay_genres"] as? String) ?? (compatible["replay_genres"] as? Bool).map { $0 ? "true" : "false" }
+        if let flag { PlatformSettings.shared.putBoolean(key: "replay_genres", value: flag == "true") }
+        if let listening = obj["listening"], JSONSerialization.isValidJSONObject(listening),
+           let data = try? JSONSerialization.data(withJSONObject: listening) {
+            ListeningStore.shared.importJSON(data)
+        }
+        return true
     }
 }
