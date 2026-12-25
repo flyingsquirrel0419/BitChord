@@ -268,7 +268,7 @@ extension SettingsView {
             } label: {
                 SettingsLine(glyph: .precision, title: "Music Haptics") {
                     let model = controller.nowPlaying.haptics
-                    Text(LocalizedStringKey(model.supported ? (model.appleEnabled || model.beatsEnabled ? "On" : "Off") : "Unavailable"))
+                    Text(LocalizedStringKey(model.supported ? (model.active && (model.appleEnabled || model.beatsEnabled) ? "On" : "Off") : "Unavailable"))
                         .foregroundStyle(.secondary)
                 }
             }

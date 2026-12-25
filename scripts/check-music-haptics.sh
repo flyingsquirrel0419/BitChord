@@ -13,10 +13,10 @@ precondition(MusicHapticsPolicy.recordingCode("GB1A22212345") == "GB1A22212345")
 for invalid in ["", "video123456", "AB12X2Z12345", "123452412345", "USABC2401234X"] {
     precondition(MusicHapticsPolicy.recordingCode(invalid) == nil)
 }
-for mask in 0..<32 {
-    let use = MusicHapticsPolicy.useBeats(enabled: mask & 1 != 0, foreground: mask & 2 != 0,
+for mask in 0..<64 {
+    let use = MusicHapticsPolicy.useBeats(systemActive: mask & 32 != 0, enabled: mask & 1 != 0, foreground: mask & 2 != 0,
         checking: mask & 4 != 0, available: mask & 8 != 0, applePlaying: mask & 16 != 0)
-    precondition(use == (mask == 3))
+    precondition(use == (mask == 35))
 }
 precondition(PlaybackBeatGrid([]) == nil)
 precondition(PlaybackBeatGrid([0, 0.5, 0.5, 1]) == nil)
