@@ -11,6 +11,7 @@ import UniformTypeIdentifiers
 /// banner over the anonymous home feed (FEmusic_home + new releases),
 /// skeleton while loading, retry on error. Local music lives in Library.
 struct HomeView: View {
+    @Environment(\.locale) private var displayLocale
     @AppStorage("home_speed_dial") private var homeSpeedDial = false
     @Bindable var feed: FeedLoader
     @Environment(PlaybackController.self) private var controller
@@ -34,7 +35,7 @@ struct HomeView: View {
                     #endif
                 }
                 .refreshable { await loadFeed(force: true) }
-                .task(id: auth.sessionEpoch) { await loadFeed(force: false) }
+                .task(id: "\(auth.sessionEpoch):\(displayLocale.identifier)") { await loadFeed(force: false) }
                 .onAppear {
                     // Upstream's onHomeShown refetches only when a play has
                     // been registered since the feed was fetched

@@ -190,7 +190,7 @@ object HomeBridge {
      */
     private suspend fun categoryShelves(browseId: String, params: String?): List<HomeShelf> {
         val generation = Innertube.sessionGeneration
-        val key = "$generation:$browseId:${params.orEmpty()}"
+        val key = "$generation:${Innertube.catalogLanguage}:$browseId:${params.orEmpty()}"
         val flight = moodLock.withLock {
             Innertube.checkSession(generation)
             // A finished category stays here for the session: the tile's cover

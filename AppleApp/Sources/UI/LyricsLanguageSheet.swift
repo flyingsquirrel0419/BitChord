@@ -262,7 +262,7 @@ struct LyricsTranslationNote: View {
 
     /// The endpoint's own name for a language, where we have one.
     private func name(of code: String) -> String {
-        Locale.current.localizedString(forIdentifier: code) ?? code
+        AppLanguage.selected.localizedString(forIdentifier: code) ?? code
     }
 }
 
