@@ -123,7 +123,7 @@ struct MediaWidgetView: View {
     }
 
     @ViewBuilder
-    private var artwork: some View {
+    fileprivate var artwork: some View {
         if let data = entry.artwork, let image = platformImage(data) {
             Image(platform: image)
                 .resizable()
@@ -166,10 +166,138 @@ struct BitChordMediaWidget: Widget {
     }
 }
 
+private struct WidgetTrack: View {
+    let entry: MediaWidgetEntry
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: entry.title).font(.headline).lineLimit(1)
+            Group {
+                if entry.hasSession { Text(verbatim: entry.artist) }
+                else { Text(LocalizedStringKey(entry.artist)) }
+            }
+            .font(.caption).lineLimit(1).opacity(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct CoverWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: MediaWidgetSnapshot.coverKind, provider: MediaWidgetProvider()) { entry in
+            VStack {
+                Spacer(minLength: 0)
+                WidgetTrack(entry: entry).padding(14)
+                    .foregroundStyle(.white)
+                    .background(LinearGradient(colors: [.clear, .black.opacity(0.92)], startPoint: .top, endPoint: .bottom))
+            }
+            .background {
+                GeometryReader { geo in
+                    MediaWidgetView(entry: entry).artwork
+                        .frame(width: geo.size.width, height: geo.size.height).clipped()
+                }
+            }
+            .containerBackground(.black, for: .widget)
+            .widgetURL(URL(string: "bitchord://open-player"))
+        }
+        .configurationDisplayName("Album cover")
+        .description("Tap the cover to open the player.")
+        .contentMarginsDisabled()
+        .supportedFamilies([.systemSmall, .systemLarge])
+    }
+}
+
+private struct TransportPanel: View {
+    let entry: MediaWidgetEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                if family == .systemMedium {
+                    MediaWidgetView(entry: entry).artwork.frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 10))
+                }
+                WidgetTrack(entry: entry)
+            }
+            HStack(spacing: 0) {
+                control("previous", icon: "backward.fill", label: "Previous").disabled(!entry.canPrevious)
+                control("toggle", icon: entry.hasSession ? (entry.playing ? "pause.fill" : "play.fill") : "playpause.fill",
+                        label: "Play or pause")
+                    .disabled(!entry.hasSession && !entry.canNext)
+                control("next", icon: "forward.fill", label: "Next").disabled(!entry.canNext)
+            }
+            .buttonStyle(.plain)
+        }
+        .foregroundStyle(.white)
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [Color(red: 0.11, green: 0.11, blue: 0.25), Color(red: 0.21, green: 0.25, blue: 0.44)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+        .widgetURL(URL(string: "bitchord://open-player"))
+    }
+
+    private func control(_ command: String, icon: String, label: LocalizedStringKey) -> some View {
+        Button(intent: WidgetTransportIntent(command: command)) {
+            Image(systemName: icon).font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .background(.white.opacity(command == "toggle" ? 0.24 : 0), in: Capsule())
+                .contentShape(Rectangle())
+        }.accessibilityLabel(Text(label))
+    }
+}
+
+private struct ControlsWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: MediaWidgetSnapshot.controlsKind, provider: MediaWidgetProvider()) { entry in
+            TransportPanel(entry: entry)
+        }
+        .configurationDisplayName("Playback controls")
+        .description("Play, pause or skip tracks.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}
+
+#if os(iOS)
+private struct LockTrackView: View {
+    let entry: MediaWidgetEntry
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        Group {
+            if family == .accessoryInline {
+                Label { Text(verbatim: entry.title) } icon: { Image(systemName: "music.note") }
+            } else {
+                HStack {
+                    Image(systemName: entry.playing ? "waveform" : "music.note")
+                    WidgetTrack(entry: entry)
+                }
+            }
+        }
+        .privacySensitive()
+        .containerBackground(.clear, for: .widget)
+        .widgetURL(URL(string: "bitchord://open-player"))
+    }
+}
+
+private struct LockTrackWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: MediaWidgetSnapshot.lockKind, provider: MediaWidgetProvider()) { entry in
+            LockTrackView(entry: entry)
+        }
+        .configurationDisplayName("Current track")
+        .description("Show the current track on the Lock Screen.")
+        .supportedFamilies([.accessoryInline, .accessoryRectangular])
+    }
+}
+#endif
+
 @main
 struct BitChordWidgetBundle: WidgetBundle {
     var body: some Widget {
         BitChordMediaWidget()
+        CoverWidget()
+        ControlsWidget()
+        #if os(iOS)
+        LockTrackWidget()
+        #endif
         LiveLyricsWidget()
     }
 }
