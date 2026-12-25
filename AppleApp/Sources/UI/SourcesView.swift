@@ -361,14 +361,7 @@ struct SourcesView: View {
     }
 
     @MainActor private func check(_ config: ConfigDocument) async {
-        guard let request = sourceState.beginProbe(config) else { return }
-        let start = ContinuousClock.now
-        let answer = await withCheckedContinuation { continuation in
-            SourceResolverBridge.shared.health(configId: config.id, callback: HealthProbe { _, name, detail in
-                continuation.resume(returning: Health(name: name, detail: detail, duration: start.duration(to: .now)))
-            })
-        }
-        sourceState.finishProbe(request, result: Task.isCancelled ? nil : answer)
+        await checkSourceFormats(config)
     }
 
     @MainActor private func change(_ id: String, operation: @escaping (SourceResolverBridgeActionCallback) -> Void,
@@ -591,6 +584,7 @@ private struct SourceRow: View {
                     }
                 }
                 Section {
+                    SourceFormatDetails(config: config)
                     if config.canServeLossless {
                         Text("This source type can provide lossless audio. Quality varies by track.")
                     } else {
@@ -711,10 +705,10 @@ private final class ListingReader: SourceResolverBridgeConfigsCallback {
 }
 
 private final class HealthProbe: SourceResolverBridgeHealthCallback {
-    private let handler: (String, String, String) -> Void
-    init(_ handler: @escaping (String, String, String) -> Void) { self.handler = handler }
-    func onResult(configId: String, health: String, detail: String) {
-        handler(configId, health, detail)
+    private let handler: (String, String, String, String) -> Void
+    init(_ handler: @escaping (String, String, String, String) -> Void) { self.handler = handler }
+    func onResult(configId: String, health: String, detail: String, formats: String) {
+        handler(configId, health, detail, formats)
     }
 }
 
@@ -734,4 +728,39 @@ private final class NoReply: SourceResolverBridgeActionCallback {
 /// *which* connection, and a ceiling on its own cannot say that.
 private var isMetered: Bool {
     SourceResolverBridge.shared.activeConnectionIsMetered()
+}
+
+@MainActor func checkSourceFormats(_ config: ConfigDocument) async {
+    let sourceState = SourceListState.shared
+    guard let request = sourceState.beginProbe(config) else { return }
+    let start = ContinuousClock.now
+    let answer = await withCheckedContinuation { continuation in
+        SourceResolverBridge.shared.health(configId: config.id, callback: HealthProbe { _, name, detail, formats in
+            continuation.resume(returning: SourceHealthSnapshot(name: name, detail: detail, duration: start.duration(to: .now), formats: formats))
+        })
+    }
+    sourceState.finishProbe(request, result: Task.isCancelled ? nil : answer)
+}
+
+struct SourceFormatDetails: View {
+    let config: ConfigDocument
+
+    var body: some View {
+        let state = SourceListState.shared
+        if config.kind == "YOUTUBE" || config.kind == "JIOSAAVN" {
+            LabeledContent("Audio formats") { Text(verbatim: config.kind == "YOUTUBE" ? "Opus · AAC" : "AAC") }
+        } else if config.kind == "ADDON" {
+            LabeledContent("Formats in search results") {
+                if let result = state.health[config.id] {
+                    if result.formats.isEmpty { Text("Unavailable") }
+                    else { Text(verbatim: result.formats) }
+                } else { Text("Not checked yet") }
+            }
+        } else if state.lastFormats[config.id] == nil {
+            LabeledContent("Audio formats") { Text("Unavailable") }
+        }
+        if let last = state.lastFormats[config.id] {
+            LabeledContent("Last decoded audio") { Text(verbatim: last) }
+        }
+    }
 }

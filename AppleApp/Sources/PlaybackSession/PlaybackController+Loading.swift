@@ -252,6 +252,9 @@ extension PlaybackController {
                         let hold = self.holdAfterLoad
                         if !hold { try engine.play() }
                         self.currentLoudnessDb = resolved.loudnessDb
+                        if let id = resolved.sourceConfigId {
+                            SourceListState.shared.recordFormat(id: id, codec: info.codec, rate: info.sampleRate, depth: info.bitDepth)
+                        }
                         self.loadDidSucceed(
                             entry: entry, index: index, info: info,
                             startAt: resume, headers: resolved.headers
@@ -299,6 +302,9 @@ extension PlaybackController {
             prepareNowPlayingForPlayback(entry: entry, duration: info.durationSeconds, position: start)
             let hold = holdAfterLoad
             if !hold { renderer.play() }
+            if let id = source.sourceConfigId {
+                SourceListState.shared.recordFormat(id: id, codec: info.codec, rate: info.sampleRate, depth: info.bitDepth)
+            }
             loadDidSucceed(entry: entry, index: index, info: info, startAt: start, headers: [:])
             if hold { settleHeldLoad() }
         } catch {

@@ -67,6 +67,16 @@ struct SourceEditorSheet: View {
                     } else { Text(urlHelp) }
                 }
 
+                if !isNew && url == config.baseUrl {
+                    Section {
+                        SourceFormatDetails(config: config)
+                        if config.kind == "ADDON" && config.enabled && config.isComplete {
+                            Button("Check again") { Task { await checkSourceFormats(config) } }
+                                .disabled(SourceListState.shared.probing.contains(config.id))
+                        }
+                    } header: { Text("Sound & Quality") }
+                }
+
                 if config.kind == "ADDON" {
                     Section {
                         Toggle("Automatically renew temporary URLs", isOn: $autoRefresh)
