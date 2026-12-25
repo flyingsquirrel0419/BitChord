@@ -24,15 +24,9 @@ extension SettingsView {
             }
             .buttonStyle(.plain)
         }
-        rows.row("Work Out Genres", "genres", "last.fm", "lastfm", "replay", "chart", "artist") {
-            SettingsToggleLine(
-                glyph: .genres,
-                title: "Work Out Genres",
-                subtitle: replayGenres
-                    ? "Asks Last.fm what an artist plays — their name is sent, nothing else"
-                    : "Replay's genre chart is hidden while this is off",
-                isOn: $replayGenres
-            )
+        rows.row("Work Out Genres", "genres", "musicbrainz", "last.fm", "lastfm", "replay",
+                 "chart", "artist", "privacy", "local", AppLanguage.text("Genre sources", bundle: rows.languageBundle)) {
+            ReplayGenrePreferences(enabled: $replayGenres, loginPresented: $loginPresented)
         }
         rows.row("Export Data", "export", "backup", "json", "data", "history", "reset", "erase", "privacy") {
             Button {
@@ -260,5 +254,83 @@ extension SettingsView {
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 640)
         #endif
+    }
+}
+
+private struct ReplayGenrePreferences: View {
+    @Binding var enabled: Bool
+    @Binding var loginPresented: Bool
+    @AppStorage(ReplayGenres.Provider.musicBrainz.consentKey) private var musicBrainz = false
+    @AppStorage(ReplayGenres.Provider.lastFM.consentKey) private var lastFM = false
+    @State private var hasKey = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsToggleLine(glyph: .genres, title: "Work Out Genres", isOn: $enabled)
+            if enabled {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Genre sources", systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Replay reads local tags first. For missing genres, it sends artist names to the services you enable, in order.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Divider()
+                    source("MusicBrainz", symbol: "music.note.list", color: .indigo,
+                           detail: "No API key needed", selection: $musicBrainz)
+                    Divider()
+                    source("Last.fm", symbol: "waveform", color: .red,
+                           detail: hasKey ? nil : "Requires a Last.fm API key", selection: $lastFM)
+                        .disabled(!hasKey && !lastFM)
+                    if !hasKey {
+                        PushLink {
+                            AccountIntegrationsView(loginPresented: $loginPresented)
+                        } label: {
+                            Label("Account & Integrations", systemImage: "key.fill")
+                                .font(.subheadline.weight(.medium))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+                .padding(14)
+                .background(Color.accentColor.opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+                .padding(.bottom, 6)
+                .onAppear { hasKey = ArtistFacts.hasLastFMKey }
+            }
+        }
+        .onChange(of: enabled) { _, on in
+            if !on {
+                musicBrainz = false
+                lastFM = false
+                ListeningStore.shared.knownGenres = [:]
+            }
+        }
+        .onChange(of: musicBrainz) { _, _ in ListeningStore.shared.knownGenres = [:] }
+        .onChange(of: lastFM) { _, _ in ListeningStore.shared.knownGenres = [:] }
+    }
+
+    private func source(_ name: String, symbol: String, color: Color,
+                        detail: LocalizedStringKey?, selection: Binding<Bool>) -> some View {
+        Toggle(isOn: selection) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 34, height: 34)
+                    .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: name).font(.body.weight(.medium))
+                    if let detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .toggleStyle(.switch)
+        .frame(minHeight: 44)
     }
 }
