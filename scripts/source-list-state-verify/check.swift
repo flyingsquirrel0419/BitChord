@@ -43,8 +43,12 @@ import Foundation
         state.finishProbe(probe, result: SourceHealthSnapshot(name: "ok", detail: "Ready"))
         precondition(state.health["a"] != nil && state.probing.isEmpty)
         let staleProbe = state.beginProbe(a)!
+        state.recordFormat(id: "a", codec: "FLAC", rate: 96000, depth: 24)
+        state.recordFormat(id: "a", codec: "https://example.invalid", rate: 0, depth: 0)
+        precondition(state.lastFormats["a"] == "FLAC · 96000 Hz · 24 bit")
         let edited = source("a", url: "https://changed.invalid")
         try load([edited,b,c])
+        precondition(state.lastFormats["a"] == nil)
         state.finishProbe(staleProbe, result: SourceHealthSnapshot(name: "ok", detail: "Old"))
         precondition(state.health["a"] == nil && !state.probing.contains("a"))
         let newProbe = state.beginProbe(edited)!
