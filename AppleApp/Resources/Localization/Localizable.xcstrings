@@ -30426,6 +30426,124 @@
           }
         }
       }
+    },
+    "Paste an addon URL, share code or JSON. Check the host before saving.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste an addon URL, share code or JSON. Check the host before saving."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Addon-URL, Freigabecode oder JSON einfügen. Vor dem Speichern den Host prüfen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pega la URL del complemento, el código compartido o JSON. Comprueba el servidor antes de guardar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collez une URL d’extension, un code de partage ou du JSON. Vérifiez l’hôte avant d’enregistrer."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "יש להדביק כתובת תוסף, קוד שיתוף או JSON ולבדוק את השרת לפני השמירה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऐडऑन URL, शेयर कोड या JSON पेस्ट करें। सहेजने से पहले होस्ट जाँचें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempel URL pengaya, kode berbagi, atau JSON. Periksa host sebelum menyimpan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incolla URL del componente, codice di condivisione o JSON. Controlla il server prima di salvare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アドオンのURL、共有コード、JSONを貼り付け、保存前にホストを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "애드온 URL, 공유 코드 또는 JSON을 붙여넣으세요. 저장 전에 호스트를 확인하세요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wklej adres dodatku, kod udostępniania lub JSON. Sprawdź host przed zapisaniem."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cole a URL do complemento, o código de compartilhamento ou JSON. Confira o host antes de salvar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставьте URL дополнения, код или JSON. Проверьте сервер перед сохранением."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "วาง URL ส่วนเสริม รหัสแชร์ หรือ JSON ตรวจสอบโฮสต์ก่อนบันทึก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eklenti URL’si, paylaşım kodu veya JSON yapıştırın. Kaydetmeden önce sunucuyu kontrol edin."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dán URL tiện ích, mã chia sẻ hoặc JSON. Kiểm tra máy chủ trước khi lưu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴插件网址、分享码或 JSON。保存前请检查主机。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上附加元件網址、分享碼或 JSON。儲存前請檢查主機。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貼上附加元件網址、分享碼或 JSON。儲存前請檢查主機。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
