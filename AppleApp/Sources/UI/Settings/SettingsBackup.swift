@@ -38,26 +38,36 @@ enum BitChordBackup {
         return "{\"app\":\"bitchord\",\"version\":1,\"prefs\":\(prefs),\"listening\":\(listening)}"
     }
 
-    static func importText(_ raw: String) {
+    static func importText(_ raw: String) -> Bool {
         guard let data = raw.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            AppSettings.shared.importPrefsJson(raw: raw)
-            return
+            return false
         }
-        if let listening = obj["listening"],
+        if obj["settings"] != nil {
+            let exported = Data(AppSettings.shared.exportPrefsJson().utf8)
+            guard let known = try? JSONSerialization.jsonObject(with: exported) as? [String: Any],
+                  let preferences = PortablePreferences.android(obj, allowed: Set(known.keys)) else { return false }
+            AppSettings.shared.importPrefsJson(raw: preferences)
+            return true
+        }
+        if obj["app"] != nil && (obj["app"] as? String != "bitchord" || obj["version"] as? Int != 1) { return false }
+        if let listening = obj["listening"], JSONSerialization.isValidJSONObject(listening),
            let payload = try? JSONSerialization.data(withJSONObject: listening) {
             ListeningStore.shared.importJSON(payload)
         }
-        if let prefs = obj["prefs"],
+        if let prefs = obj["prefs"] as? [String: Any],
            let payload = try? JSONSerialization.data(withJSONObject: prefs),
            let text = String(data: payload, encoding: .utf8) {
             AppSettings.shared.importPrefsJson(raw: text)
-            if let map = prefs as? [String: Any] {
+            do {
+                let map = prefs
                 let flag = (map["replay_genres"] as? String) ?? (map["replay_genres"] as? Bool).map { $0 ? "true" : "false" }
                 if let flag { PlatformSettings.shared.putBoolean(key: "replay_genres", value: flag == "true") }
             }
-            return
+            return true
         }
+        guard obj["prefs"] == nil else { return false }
         AppSettings.shared.importPrefsJson(raw: raw)
+        return true
     }
 }
