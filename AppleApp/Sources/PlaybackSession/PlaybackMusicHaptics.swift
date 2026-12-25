@@ -30,6 +30,7 @@ final class PlaybackMusicHaptics: NSObject {
     private(set) var grid: PlaybackBeatGrid?
     private(set) var running = false
     private(set) var failed = false
+    var localCode: ((String) -> String?)?
     var videoID: ((String) -> String?)?
     var publish: ((String, String?) -> Void)?
     @ObservationIgnored private var revision = 0
@@ -79,7 +80,9 @@ final class PlaybackMusicHaptics: NSObject {
     }
 
     private func knownCode() -> String? {
-        guard supported, appleEnabled, active, let trackID, let video = videoID?(trackID) else { return nil }
+        guard supported, appleEnabled, active, let trackID else { return nil }
+        if let local = MusicHapticsPolicy.recordingCode(localCode?(trackID)) { return local }
+        guard let video = videoID?(trackID) else { return nil }
         return MusicHapticsPolicy.recordingCode(LyricsBridge.shared.knownRecordingCode(videoId: video))
     }
 

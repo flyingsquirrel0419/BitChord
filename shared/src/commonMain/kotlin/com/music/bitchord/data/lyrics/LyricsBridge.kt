@@ -5,6 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -22,6 +24,10 @@ object LyricsBridge {
     fun knownRecordingCode(videoId: String): String? = LyricsRepository.rememberedIsrc(videoId)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    fun interface RecordingCallback {
+        fun onRecording()
+    }
 
     fun interface LyricsCallback {
         fun onResult(lines: List<LyricLineDto>)
@@ -67,6 +73,7 @@ object LyricsBridge {
         refresh: Boolean,
         callback: AttributedLyricsCallback,
         onSourceState: SourceStateCallback,
+        onCachedRecording: RecordingCallback?,
     ) {
         scope.launch {
             // The repository fires started and result from the provider job
@@ -81,10 +88,13 @@ object LyricsBridge {
                     AppSettings.lyricsSourceOrderList(), AppSettings.prioritizeSyllableSync.value).joinToString("|")
             else null
             if (!refresh && key != null) {
-                val cached = TranslationCache.document(key)?.let {
+                val original = TranslationCache.document(key)
+                val cached = original?.let {
                     runCatching { Json.decodeFromString(CachedLyric.serializer(), it) }.getOrNull()
                 }
                 if (cached != null && cached.providers[cached.winner]?.isNotEmpty() == true) {
+                    val video = videoId.orEmpty()
+                    if (knownRecordingCode(video) == null) LyricsRepository.remember(video, cached.isrc)
                     for ((name, rows) in cached.providers) {
                         val provider = LyricsSource.entries.firstOrNull { it.name == name } ?: continue
                         onSourceState.onSourceState(name, provider.label, LyricsProviderState.FOUND, rows)
@@ -92,6 +102,22 @@ object LyricsBridge {
                     val winner = LyricsSource.entries.firstOrNull { it.name == cached.winner }
                     if (winner != null) {
                         callback.onResult(winner.name, winner.label, cached.providers.getValue(winner.name))
+                        // Deliver cached lines first. Older documents omitted recording identity.
+                        if (onCachedRecording != null && knownRecordingCode(video) == null &&
+                            title.isNotBlank() && artist.isNotBlank() && AppSettings.syncedLyrics.value) {
+                            val code = recoverRecording(title, artist, durationMs, album)
+                            if (code != null && AppSettings.syncedLyrics.value && knownRecordingCode(video) == null) {
+                                LyricsRepository.remember(video, code)
+                                knownRecordingCode(video)?.let { valid ->
+                                    onCachedRecording.onRecording()
+                                    runCatching {
+                                        if (TranslationCache.document(key) == original) {
+                                            TranslationCache.store(key, Json.encodeToString(CachedLyric.serializer(), cached.copy(isrc = valid)))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         return@launch
                     }
                 }
@@ -120,7 +146,7 @@ object LyricsBridge {
             if (key != null && source != null && lines.isNotEmpty()) {
                 val snapshot = lock.withLock { found.toMap() + (source.name to lines) }
                 runCatching {
-                    TranslationCache.store(key, Json.encodeToString(CachedLyric.serializer(), CachedLyric(source.name, snapshot)))
+                    TranslationCache.store(key, Json.encodeToString(CachedLyric.serializer(), CachedLyric(source.name, snapshot, knownRecordingCode(videoId.orEmpty()))))
                 }
             }
         }
@@ -360,8 +386,35 @@ object LyricsBridge {
         return """{"translate":$translate,"romanize":$romanize}"""
     }
 
+    private suspend fun recoverRecording(title: String, artist: String, durationMs: Long, album: String?): String? =
+        withTimeoutOrNull(2500L) {
+            val name = title.forLyricsSearch(artist)
+            val performer = artist.artistForLyricsSearch()
+            if (!name.isUsableLyricsQuery() || performer.isBlank()) return@withTimeoutOrNull null
+            for (source in AppSettings.lyricsSourceOrderList()) {
+                if (!AppSettings.syncedLyrics.value || source !in AppSettings.lyricsSourcesSet()) continue
+                val code = try {
+                    when (source) {
+                        LyricsSource.BINI_LYRICS -> BiniLyrics.identify(name, performer, durationMs, album)?.isrc
+                        LyricsSource.LRC_RED -> LrcRed.search(name, performer, durationMs)?.takeIf { it.duration != null }?.isrc
+                        else -> null
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                if (!code.isNullOrBlank()) return@withTimeoutOrNull code
+            }
+            null
+        }
+
     @Serializable
-    private data class CachedLyric(val winner: String, val providers: Map<String, List<LyricLineDto>>)
+    internal data class CachedLyric(
+        val winner: String,
+        val providers: Map<String, List<LyricLineDto>>,
+        val isrc: String? = null,
+    )
 
     fun cachedDeviceLyrics(key: String): String? = TranslationCache.document("device-v1|$key")
     fun storeDeviceLyrics(key: String, document: String) = TranslationCache.store("device-v1|$key", document)
