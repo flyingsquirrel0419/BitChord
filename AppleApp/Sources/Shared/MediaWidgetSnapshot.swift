@@ -12,6 +12,7 @@ struct MediaWidgetSnapshot: Codable, Equatable {
     let canNext: Bool
     let canPrevious: Bool
     var artwork: Data?
+    var upcoming: [String]? = nil
 
     // SideInstaller signs the host as <original>.<team> and keeps the
     // extension suffix. Both processes must derive the group from the host.
