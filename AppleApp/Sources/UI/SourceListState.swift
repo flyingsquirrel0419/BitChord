@@ -41,6 +41,9 @@ struct SourceHealthSnapshot {
     var detail: String
     var checkedAt: Date = Date()
     var duration: Duration? = nil
+    func checkDuration(locale: Locale) -> String? {
+        duration?.formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated).locale(locale))
+    }
     var formats = ""
 }
 
