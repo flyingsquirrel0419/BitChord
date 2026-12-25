@@ -148,7 +148,7 @@ struct SourcesView: View {
                 skippedByQuality: config.enabled && !ceilingPermits(config.kind),
                 onMetered: isMetered,
                 ceiling: ceilingLabel,
-                onClick: config.needsServer ? { editing = config } : nil,
+                onEdit: config.needsServer ? { editing = config } : nil,
                 // YouTube gets no switch at all. It needs no configuration, so a
                 // switch off it would be a switch hiding itself — and
                 // `SourceRegistry.setEnabled` refuses it there for the same reason.
@@ -458,13 +458,14 @@ private struct SourceRow: View {
     let skippedByQuality: Bool
     let onMetered: Bool
     let ceiling: String
-    let onClick: (() -> Void)?
+    let onEdit: (() -> Void)?
     /// Nil for a source that cannot be switched off, which gets a label instead.
     let onToggle: ((Bool) -> Void)?
     let changing: Bool
     let onCheck: (() -> Void)?
     let handle: (() -> AnyView)?
     @State private var showingDetails = false
+    @State private var editAfterDismiss = false
 
     var body: some View {
         // Dimmed for the same reason an off source is: it is not in the walk. The
@@ -473,35 +474,39 @@ private struct SourceRow: View {
         let dimmed = !config.enabled || skippedByQuality
 
         HStack(spacing: 10) {
-            Text("\(position)")
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 20, alignment: .trailing)
-                .opacity(dimmed ? 0.4 : 1)
-
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.primary)
-                .frame(width: 26)
-                .opacity(dimmed ? 0.4 : 1)
-
             VStack(alignment: .leading, spacing: 3) {
-                if let onClick {
-                    Button(action: onClick) { description }
-                        .buttonStyle(.plain)
-                        .disabled(changing)
-                        .accessibilityHint("Edit this source")
-                } else {
-                    description
+                Button { showingDetails = true } label: {
+                    HStack(spacing: 10) {
+                        Text("\(position)")
+                            .font(.body)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, alignment: .trailing)
+                            .opacity(dimmed ? 0.4 : 1)
+
+                        Image(systemName: icon)
+                            .font(.title3)
+                            .foregroundStyle(.primary)
+                            .frame(width: 26)
+                            .opacity(dimmed ? 0.4 : 1)
+
+                        description
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(changing)
+                .accessibilityHint("Source details")
+
                 if let onCheck, config.enabled, health?.name == "unreachable" || health?.name == "rejected" {
                     Button("Try again", action: onCheck)
+                        .buttonStyle(.borderless)
                         .font(.caption).disabled(probing || changing)
+                        .padding(.leading, 66)
                 }
             }
-
-            Spacer(minLength: 8)
 
             if let onToggle {
                 Toggle("", isOn: Binding(get: { config.enabled }, set: onToggle))
@@ -516,7 +521,7 @@ private struct SourceRow: View {
 
             Menu {
                 Button("Source details", systemImage: "info.circle") { showingDetails = true }
-                if let onClick { Button("Edit source", action: onClick) }
+                if let onEdit { Button("Edit source", action: onEdit) }
                 if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
             } label: {
                 Image(systemName: "ellipsis.circle")
@@ -529,7 +534,11 @@ private struct SourceRow: View {
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
-        .sheet(isPresented: $showingDetails) { details }
+        .sheet(isPresented: $showingDetails, onDismiss: {
+            guard editAfterDismiss else { return }
+            editAfterDismiss = false
+            onEdit?()
+        }) { details }
     }
 
     private var details: some View {
@@ -539,13 +548,21 @@ private struct SourceRow: View {
                     Label { Text(verbatim: config.displayName).font(.headline) } icon: {
                         Image(systemName: icon).foregroundStyle(Color.accentColor)
                     }
+                    if onEdit != nil {
+                        Button("Edit source") {
+                            editAfterDismiss = true
+                            showingDetails = false
+                        }
+                        .disabled(changing)
+                    }
                     LabeledContent("Priority") { Text(position, format: .number) }
                     if let host = config.serverHost {
                         LabeledContent("Server host") { Text(verbatim: host).textSelection(.enabled) }
                     }
                     LabeledContent("Playback") {
                         if !config.enabled { Text("Off") }
-                        else if !config.isComplete || skippedByQuality { statusLine }
+                        else if !config.isComplete { Text("Unavailable") }
+                        else if skippedByQuality { statusLine }
                         else if onToggle == nil { Text("Always on") }
                         else { Text("Enabled") }
                     }
