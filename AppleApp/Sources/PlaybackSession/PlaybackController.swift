@@ -39,7 +39,8 @@ extension QueueEntry {
             durationText: track.durationSeconds > 0 ? formatDuration(track.durationSeconds) : nil,
             albumName: track.album.isEmpty ? nil : track.album,
             artworkData: track.artwork,
-            isLocal: true
+            isLocal: true,
+            recordingCode: track.recordingCode
         )
     }
 
@@ -631,6 +632,11 @@ final class PlaybackController {
     init() {
         NativeStreamVerifier.install()
 #if os(iOS)
+        nowPlaying.haptics.localCode = { [weak self] id in
+            guard let self, !self.followsRoom, let entry = self.current, entry.id == id,
+                  entry.isLocal, !entry.isVideo, entry.source.hasPrefix("/") else { return nil }
+            return entry.recordingCode
+        }
         nowPlaying.haptics.videoID = { [weak self] id in
             guard let self, let entry = self.current, entry.id == id, !entry.isVideo,
                   self.resolvedOrigin[id] != .substitute else { return nil }
