@@ -52,11 +52,19 @@ struct SourceEditorSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         #endif
+                    if config.kind == "ADDON", let address = AddonShare.address(url),
+                       address != url.trimmingCharacters(in: .whitespacesAndNewlines),
+                       let host = URLComponents(string: address)?.host {
+                        Label { Text(verbatim: host) } icon: { Image(systemName: "link") }
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     TextField("Name (optional)", text: $name)
                 } header: {
                     Text("Address")
                 } footer: {
-                    Text(urlHelp)
+                    if config.kind == "ADDON" {
+                        Text("Paste an addon URL, share code or JSON. Check the host before saving.")
+                    } else { Text(urlHelp) }
                 }
 
                 if config.kind == "ADDON" {
@@ -137,7 +145,8 @@ struct SourceEditorSheet: View {
     /// look like one, and the duplicate check that stops a source being added
     /// twice would not see them as the same.
     private var normalised: String {
-        url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = config.kind == "ADDON" ? (AddonShare.address(url) ?? "") : url
+        return address.trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
 
