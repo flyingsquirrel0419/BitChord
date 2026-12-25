@@ -9,9 +9,9 @@ enum MusicHapticsPolicy {
         return value.replacingOccurrences(of: "-", with: "").uppercased()
     }
 
-    static func useBeats(enabled: Bool, foreground: Bool, checking: Bool,
+    static func useBeats(systemActive: Bool, enabled: Bool, foreground: Bool, checking: Bool,
                          available: Bool?, applePlaying: Bool) -> Bool {
-        enabled && foreground && !checking && available != true && !applePlaying
+        systemActive && enabled && foreground && !checking && available != true && !applePlaying
     }
 }
 

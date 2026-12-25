@@ -34523,6 +34523,124 @@
           }
         }
       }
+    },
+    "AutoMix beat pulses require Music Haptics in iPhone Settings and work while BitChord is open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix beat pulses require Music Haptics in iPhone Settings and work while BitChord is open."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix-Beatimpulse erfordern Musikhaptik in den iPhone-Einstellungen und funktionieren bei geöffneter BitChord-App."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los pulsos de AutoMix requieren activar la vibración con la música en los ajustes del iPhone y funcionan con BitChord abierto."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les pulsations AutoMix nécessitent l’activation du retour haptique musical dans les réglages de l’iPhone et fonctionnent quand BitChord est ouvert."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "פעימות AutoMix פועלות כש־BitChord פתוח ורטט למוזיקה מופעל בהגדרות ה־iPhone."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix की ताल महसूस करने के लिए iPhone सेटिंग्ज़ में संगीत हैप्टिक्स चालू करें और BitChord खुला रखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denyut AutoMix berfungsi saat BitChord terbuka dan Haptik Musik aktif di Pengaturan iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli impulsi di AutoMix richiedono il feedback aptico musicale nelle impostazioni di iPhone e funzionano con BitChord aperto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMixのビート振動は、iPhoneの設定で「ミュージックの触覚」をオンにし、BitChordを開いている間に動作します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 설정에서 음악 햅틱을 켜고 BitChord를 열어 둔 동안에만 AutoMix 비트 진동이 작동합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsacje AutoMix działają przy otwartej aplikacji BitChord i włączonej haptyce muzyki w ustawieniach iPhone’a."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os pulsos do AutoMix funcionam com o BitChord aberto e a Resposta Tátil da Música ativada nos Ajustes do iPhone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Импульсы AutoMix работают, когда BitChord открыт и в настройках iPhone включены тактильные сигналы музыки."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "จังหวะสั่น AutoMix ทำงานเมื่อเปิด BitChord อยู่และเปิดการสั่นตามเพลงในการตั้งค่า iPhone"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix ritim titreşimleri, iPhone ayarlarında Müzik Dokunuşları açıkken ve BitChord açıkken çalışır."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rung theo nhịp AutoMix hoạt động khi BitChord đang mở và Cảm ứng nhạc được bật trong Cài đặt iPhone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅当在 iPhone 设置中开启音乐触感反馈并打开 BitChord 时，AutoMix 节拍振动才会生效。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "須在 iPhone 設定中開啟「音樂觸覺回饋」並保持 BitChord 開啟，AutoMix 節拍震動才會生效。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "須在 iPhone 設定開啟「音樂觸覺回饋」並保持 BitChord 開啟，AutoMix 節拍震動才會生效。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
