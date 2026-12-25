@@ -86,7 +86,7 @@ struct MusicHapticsView: View {
                     else if haptics.applePlaying { Text("Music Haptics") }
                     else if haptics.running { Text("Beat pulses") }
                     else if haptics.checking { Text("Checking…") }
-                    else if !haptics.appleEnabled && !haptics.beatsEnabled { Text("Off") }
+                    else if !haptics.active || (!haptics.appleEnabled && !haptics.beatsEnabled) { Text("Off") }
                     else { Text("Idle") }
                 } icon: {
                     Image(systemName: live ? "waveform" : "circle.dotted")
