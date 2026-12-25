@@ -17,13 +17,14 @@ let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().
 defer { try? FileManager.default.removeItem(at: file) }
 precondition(Snapshot.read(file) == nil)
 let song = Snapshot(title: "Song", artist: "Artist", playing: true, canNext: true,
-                    canPrevious: false, artwork: Data([1,2,3]))
+                    canPrevious: false, artwork: Data([1,2,3]), upcoming: ["Song", "Song", "Next"])
 let next = Snapshot(title: "Next", artist: "Artist", playing: false, canNext: false,
                     canPrevious: true, artwork: nil)
 for snapshot in [song, next] {
     try snapshot.write(file)
     precondition(Snapshot.read(file) == snapshot)
 }
+precondition(Snapshot.read(file)?.upcoming == nil)
 try Data("invalid".utf8).write(to: file)
 precondition(Snapshot.read(file) == nil)
 print("PASS signed group resolution, metadata, controls, cover replacement and invalid snapshots")
