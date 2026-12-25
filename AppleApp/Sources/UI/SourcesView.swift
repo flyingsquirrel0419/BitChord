@@ -451,6 +451,7 @@ struct SourcesView: View {
 /// One source: where it sits, what it is, whether it answers, and whether it is
 /// wanted.
 private struct SourceRow: View {
+    @Environment(\.locale) private var locale
     let position: Int
     let config: ConfigDocument
     let health: SourcesView.Health?
@@ -570,9 +571,9 @@ private struct SourceRow: View {
                             LabeledContent("Last check") {
                                 Text(health.checkedAt, format: .dateTime.month().day().hour().minute().second())
                             }
-                            if let duration = health.duration {
+                            if let duration = health.checkDuration(locale: locale) {
                                 LabeledContent("Check duration") {
-                                    Text(duration.formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated)))
+                                    Text(verbatim: duration)
                                 }
                             }
                         } else {
