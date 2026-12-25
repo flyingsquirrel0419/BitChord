@@ -3,6 +3,9 @@ import Foundation
 /// One atomic record keeps the cover and controls on the same track.
 struct MediaWidgetSnapshot: Codable, Equatable {
     static let kind = "BitChordMediaWidget"
+    static let coverKind = "BitChordCoverWidget"
+    static let controlsKind = "BitChordControlsWidget"
+    static let lockKind = "BitChordLockTrackWidget"
     let title: String
     let artist: String
     let playing: Bool
