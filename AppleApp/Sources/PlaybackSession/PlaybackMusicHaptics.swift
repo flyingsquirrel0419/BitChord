@@ -66,6 +66,7 @@ final class PlaybackMusicHaptics: NSObject {
         let enabled = MAMusicHapticsManager.shared.isActive
         if enabled != active || available == false {
             active = enabled
+            if !enabled { resetBeats() }
             refresh()
         }
     }
@@ -145,7 +146,7 @@ final class PlaybackMusicHaptics: NSObject {
     func tick(id: String?, source: String?, position: Double, rate: Double) {
         guard beatsEnabled, supported else { return }
         guard let id, id == trackID, let source, source.hasPrefix("/") || source.hasPrefix("file://"),
-              MusicHapticsPolicy.useBeats(enabled: beatsEnabled, foreground: UIApplication.shared.applicationState == .active,
+              MusicHapticsPolicy.useBeats(systemActive: active && MAMusicHapticsManager.shared.isActive, enabled: beatsEnabled, foreground: UIApplication.shared.applicationState == .active,
                                            checking: checking, available: available, applePlaying: applePlaying) else {
             if engine != nil || probe != nil { suspend() }
             return

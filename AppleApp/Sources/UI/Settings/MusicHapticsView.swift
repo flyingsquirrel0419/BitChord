@@ -18,7 +18,7 @@ struct MusicHapticsView: View {
 
     private var beatStatus: LocalizedStringKey {
         if !haptics.supported || haptics.failed { return "Unavailable" }
-        if !haptics.beatsEnabled { return "Off" }
+        if !haptics.active || !haptics.beatsEnabled { return "Off" }
         if haptics.running { return "Playing" }
         if haptics.checking || haptics.applePlaying || haptics.available == true ||
             !controller.isPlaying || haptics.trackID == nil { return "Idle" }
@@ -46,7 +46,7 @@ struct MusicHapticsView: View {
                 control(
                     "Beat pulses", icon: "metronome.fill", color: beatColor,
                     enabled: $haptics.beatsEnabled, status: beatStatus, playing: haptics.running,
-                    help: "When Music Haptics is off or unavailable, feel beats measured by AutoMix while BitChord is open."
+                    help: "AutoMix beat pulses require Music Haptics in iPhone Settings and work while BitChord is open."
                 ) {
                     if let grid = haptics.grid, haptics.running {
                         LabeledContent {
@@ -122,7 +122,7 @@ struct MusicHapticsView: View {
         help: LocalizedStringKey, @ViewBuilder extra: () -> Extra
     ) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Toggle(isOn: enabled) {
+            Toggle(isOn: Binding(get: { haptics.active && enabled.wrappedValue }, set: { enabled.wrappedValue = $0 })) {
                 HStack(spacing: 12) {
                     Image(systemName: icon)
                         .font(.headline).foregroundStyle(color)
@@ -141,7 +141,7 @@ struct MusicHapticsView: View {
                     }
                 }
             }
-            .disabled(!haptics.supported)
+            .disabled(!haptics.supported || !haptics.active)
             .tint(color)
             Divider()
             extra().font(.subheadline.weight(.medium))
