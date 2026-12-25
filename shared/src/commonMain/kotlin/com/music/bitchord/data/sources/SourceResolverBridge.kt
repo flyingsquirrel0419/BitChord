@@ -258,7 +258,7 @@ object SourceResolverBridge {
     }
 
     fun interface HealthCallback {
-        fun onResult(configId: String, health: String, detail: String)
+        fun onResult(configId: String, health: String, detail: String, formats: String)
     }
 
     fun interface ActionCallback {
@@ -284,7 +284,7 @@ object SourceResolverBridge {
             catch (_: Exception) {
                 com.music.bitchord.data.sources.SourceHealth.Unreachable("The source could not be checked. Try again.")
             }
-            callback.onResult(configId, healthName(health), healthDetail(health))
+            callback.onResult(configId, healthName(health), healthDetail(health), (health as? com.music.bitchord.data.sources.SourceHealth.Ok)?.formats.orEmpty())
         }
     }
 
