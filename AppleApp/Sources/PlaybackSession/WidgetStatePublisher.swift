@@ -11,6 +11,18 @@ final class WidgetStatePublisher {
     private var previous: MediaWidgetSnapshot?
     private var initialized = false
 
+    private func upcoming(_ player: PlaybackController) -> [String] {
+        guard player.repeatMode != .one else { return player.current.map { [$0.title] } ?? [] }
+        var index = player.playingIndex
+        var titles: [String] = []
+        while titles.count < 3, let next = player.nextPlayableIndex(after: index) {
+            titles.append(player.queue[next].title)
+            index = next
+        }
+        if titles.isEmpty, let next = player.upNextEntry { titles.append(next.title) }
+        return titles
+    }
+
     // Follow the actual player, including manual pause/resume, handoffs, queue
     // edits and late cover changes. Position updates do not trigger a write.
     func observe(_ player: PlaybackController) {
@@ -18,7 +30,7 @@ final class WidgetStatePublisher {
             player.current.map {
                 MediaWidgetSnapshot(title: $0.title, artist: $0.artist, playing: player.isPlaying,
                                     canNext: player.canPlayNext, canPrevious: player.canPlayPrevious,
-                                    artwork: $0.artworkData)
+                                    artwork: $0.artworkData, upcoming: self.upcoming(player))
             }
         } onChange: { [weak self, weak player] in
             Task { @MainActor in

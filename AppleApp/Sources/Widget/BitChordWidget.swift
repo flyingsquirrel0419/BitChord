@@ -12,6 +12,7 @@ struct MediaWidgetEntry: TimelineEntry {
     let canPrevious: Bool
     let artwork: Data?
     let hasSession: Bool
+    var upcoming: [String]? = nil
 
     /// A new install or an empty queue still offers a link to the player.
     static let empty = MediaWidgetEntry(
@@ -43,7 +44,7 @@ struct MediaWidgetProvider: TimelineProvider {
         guard let value = MediaWidgetSnapshot.read(file) else { return .empty }
         return MediaWidgetEntry(date: .now, title: value.title, artist: value.artist,
                                 playing: value.playing, canNext: value.canNext,
-                                canPrevious: value.canPrevious, artwork: value.artwork, hasSession: true)
+                                canPrevious: value.canPrevious, artwork: value.artwork, hasSession: true, upcoming: value.upcoming)
     }
 }
 
@@ -52,74 +53,55 @@ struct MediaWidgetView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        content
-            .widgetURL(URL(string: "bitchord://open-player"))
-            .containerBackground(.fill.tertiary, for: .widget)
-    }
-
-    @ViewBuilder
-    private var content: some View {
-        if entry.hasSession {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            if family == .systemSmall {
+                HStack {
+                    Spacer()
+                    TransportKey(entry: entry, command: "toggle")
+                    if entry.canNext { TransportKey(entry: entry, command: "next") }
+                }
+                Spacer(minLength: 0)
+                WidgetTrack(entry: entry)
+            } else {
+                HStack(spacing: 14) {
                     artwork
-                        .frame(width: 56, height: 56)
-                        .clipShape(.rect(cornerRadius: 9, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(entry.title)
-                            .font(.callout.weight(.semibold))
-                            .lineLimit(1)
-                        Text(entry.artist)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        HStack(spacing: 6) {
-                            Image(systemName: entry.playing ? "pause.fill" : "play.fill")
-                                .font(.system(size: 10, weight: .bold))
-                            Text(entry.playing ? LocalizedStringKey("Playing") : LocalizedStringKey("Ready to play"))
-                                .font(.caption2.weight(.medium))
+                        .frame(width: family == .systemLarge ? 124 : 98, height: family == .systemLarge ? 124 : 98)
+                        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 10) {
+                        WidgetTrack(entry: entry)
+                        TransportBar(entry: entry)
+                    }
+                }
+                if family == .systemLarge, let titles = entry.upcoming, !titles.isEmpty {
+                    Divider().overlay(.white.opacity(0.24)).padding(.vertical, 5)
+                    Label("Up next", systemImage: "text.line.first.and.arrowtriangle.forward")
+                        .font(.subheadline.bold())
+                    ForEach(titles.prefix(3).indices, id: \.self) { index in
+                        HStack(spacing: 12) {
+                            Text(verbatim: String(index + 1)).font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary).frame(width: 22)
+                            Text(verbatim: titles[index]).font(.subheadline.weight(.medium)).lineLimit(1)
                         }
-                        .foregroundStyle(entry.playing ? Color.accentColor : .secondary)
+                        .frame(maxHeight: 36)
                     }
                     Spacer(minLength: 0)
                 }
-                if family != .systemSmall {
-                    HStack(spacing: 16) {
-                        Button(intent: WidgetTransportIntent(command: "previous")) {
-                            Image(systemName: "backward.fill").accessibilityLabel(Text("Previous"))
-                        }
-                        .disabled(!entry.canPrevious)
-                        Button(intent: WidgetTransportIntent(command: "toggle")) {
-                            Image(systemName: entry.playing ? "pause.fill" : "play.fill")
-                                .accessibilityLabel(entry.playing ? Text("Pause") : Text("Play"))
-                        }
-                        Button(intent: WidgetTransportIntent(command: "next")) {
-                            Image(systemName: "forward.fill").accessibilityLabel(Text("Next"))
-                        }
-                        .disabled(!entry.canNext)
-                        Spacer(minLength: 0)
-                    }
-                    .font(.title3)
-                    .tint(.primary)
-                }
-            }
-            .padding(4)
-        } else {
-            VStack(spacing: 6) {
-                Image(systemName: "music.note")
-                    .foregroundStyle(.secondary)
-                Text(entry.title).font(.callout.weight(.semibold))
-                Text(LocalizedStringKey(entry.artist)).font(.caption).foregroundStyle(.secondary)
-                if entry.canNext {
-                    HStack {
-                        Button(intent: WidgetTransportIntent(command: "previous")) { Image(systemName: "backward.fill").accessibilityLabel(Text("Previous")) }
-                        Button(intent: WidgetTransportIntent(command: "toggle")) { Image(systemName: "playpause.fill").accessibilityLabel(Text("Play or pause")) }
-                        Button(intent: WidgetTransportIntent(command: "next")) { Image(systemName: "forward.fill").accessibilityLabel(Text("Next")) }
-                    }
-                    .buttonStyle(.plain)
-                }
             }
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .privacySensitive()
+        .containerBackground(for: .widget) {
+            GeometryReader { geo in
+                artwork.frame(width: geo.size.width, height: geo.size.height).clipped()
+                    .blur(radius: family == .systemSmall ? 0 : 14, opaque: true)
+                    .overlay(LinearGradient(
+                        colors: [.black.opacity(family == .systemSmall ? 0.1 : 0.62), .black.opacity(0.93)],
+                        startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .widgetURL(URL(string: "bitchord://open-player"))
     }
 
     @ViewBuilder
@@ -161,8 +143,7 @@ struct BitChordMediaWidget: Widget {
         }
         .configurationDisplayName("BitChord")
         .description("Now-playing state, transport controls, and a tap back into the player.")
-        // systemSmall ~= upstream square, systemMedium ~= upstream wide (spec §9).
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -186,7 +167,7 @@ private struct CoverWidget: Widget {
         StaticConfiguration(kind: MediaWidgetSnapshot.coverKind, provider: MediaWidgetProvider()) { entry in
             VStack {
                 Spacer(minLength: 0)
-                WidgetTrack(entry: entry).padding(14)
+                WidgetTrack(entry: entry).padding(.top, 26).padding(14)
                     .foregroundStyle(.white)
                     .background(LinearGradient(colors: [.clear, .black.opacity(0.92)], startPoint: .top, endPoint: .bottom))
             }
@@ -196,6 +177,7 @@ private struct CoverWidget: Widget {
                         .frame(width: geo.size.width, height: geo.size.height).clipped()
                 }
             }
+            .privacySensitive()
             .containerBackground(.black, for: .widget)
             .widgetURL(URL(string: "bitchord://open-player"))
         }
@@ -206,42 +188,85 @@ private struct CoverWidget: Widget {
     }
 }
 
+private struct TransportKey: View {
+    let entry: MediaWidgetEntry
+    let command: String
+
+    private var symbol: String {
+        switch command {
+        case "next": return "forward.fill"
+        case "previous": return "backward.fill"
+        default: return entry.hasSession ? (entry.playing ? "pause.fill" : "play.fill") : "playpause.fill"
+        }
+    }
+
+    private var label: Text {
+        switch command {
+        case "next": return Text("Next")
+        case "previous": return Text("Previous")
+        default: return entry.hasSession ? (entry.playing ? Text("Pause") : Text("Play")) : Text("Play or pause")
+        }
+    }
+
+    private var enabled: Bool {
+        switch command {
+        case "next": return entry.canNext
+        case "previous": return entry.canPrevious
+        default: return entry.hasSession || entry.canNext
+        }
+    }
+
+    var body: some View {
+        Button(intent: WidgetTransportIntent(command: command)) {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .bold))
+                .frame(minWidth: 40, maxWidth: 60, minHeight: 44)
+                .foregroundStyle(command == "toggle" ? Color.black : Color.white)
+                .background(command == "toggle" ? Color.white : Color.black.opacity(0.48), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .accessibilityLabel(label)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.38)
+    }
+}
+
+private struct TransportBar: View {
+    let entry: MediaWidgetEntry
+
+    var body: some View {
+        HStack(spacing: 3) {
+            TransportKey(entry: entry, command: "previous")
+            TransportKey(entry: entry, command: "toggle")
+            TransportKey(entry: entry, command: "next")
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct TransportPanel: View {
     let entry: MediaWidgetEntry
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                if family == .systemMedium {
-                    MediaWidgetView(entry: entry).artwork.frame(width: 48, height: 48).clipShape(.rect(cornerRadius: 10))
-                }
+        HStack(spacing: 12) {
+            if family == .systemMedium {
+                MediaWidgetView(entry: entry).artwork.frame(width: 86, height: 86)
+                    .clipShape(Circle()).overlay(Circle().stroke(.white.opacity(0.22)))
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: 12) {
                 WidgetTrack(entry: entry)
+                TransportBar(entry: entry)
             }
-            HStack(spacing: 0) {
-                control("previous", icon: "backward.fill", label: "Previous").disabled(!entry.canPrevious)
-                control("toggle", icon: entry.hasSession ? (entry.playing ? "pause.fill" : "play.fill") : "playpause.fill",
-                        label: "Play or pause")
-                    .disabled(!entry.hasSession && !entry.canNext)
-                control("next", icon: "forward.fill", label: "Next").disabled(!entry.canNext)
-            }
-            .buttonStyle(.plain)
         }
         .foregroundStyle(.white)
+        .privacySensitive()
         .containerBackground(for: .widget) {
-            LinearGradient(colors: [Color(red: 0.11, green: 0.11, blue: 0.25), Color(red: 0.21, green: 0.25, blue: 0.44)],
+            LinearGradient(colors: [Color(red: 0.36, green: 0.08, blue: 0.17), .black],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
         }
         .widgetURL(URL(string: "bitchord://open-player"))
-    }
-
-    private func control(_ command: String, icon: String, label: LocalizedStringKey) -> some View {
-        Button(intent: WidgetTransportIntent(command: command)) {
-            Image(systemName: icon).font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 42)
-                .background(.white.opacity(command == "toggle" ? 0.24 : 0), in: Capsule())
-                .contentShape(Rectangle())
-        }.accessibilityLabel(Text(label))
     }
 }
 
