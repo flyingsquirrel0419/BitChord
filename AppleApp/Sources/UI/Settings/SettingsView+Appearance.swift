@@ -181,7 +181,7 @@ extension SettingsView {
                     TranslationPreferenceView(selection: $translationLanguage, translator: controller.lyricsTranslator)
                 } label: {
                     SettingsLine(glyph: .lyricsSources, title: "Translation Language",
-                                 subtitle: translationLanguage.isEmpty ? "Follow the app language" : (Locale.current.localizedString(forIdentifier: translationLanguage) ?? translationLanguage)) { EmptyView() }
+                                 subtitle: translationLanguage.isEmpty ? "Follow the app language" : (AppLanguage.selected.localizedString(forIdentifier: translationLanguage) ?? translationLanguage)) { EmptyView() }
                 }
             }
             rows.row("Prefer Word-Synced Lyrics", "syllable", "word", "synced", "lyrics", "timing") {

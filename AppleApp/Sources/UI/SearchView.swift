@@ -329,6 +329,7 @@ struct SearchView: View {
     #endif
     @State private var query = ""
     private let initialQuery: String?
+    @Environment(\.locale) private var categoryLocale
     @State private var categories = MoodGenreLoader()
     @State private var historyRevision = 0
     /// Starts on the mixed page, which is what YouTube Music opens on and the only
@@ -1614,7 +1615,7 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .refreshable { await categories.load(force: true) }
-        .task { await categories.load(force: false) }
+        .task(id: categoryLocale.identifier) { await categories.load(force: false) }
     }
 
     /// Recent items stay in a short, horizontal strip so they are easy to revisit

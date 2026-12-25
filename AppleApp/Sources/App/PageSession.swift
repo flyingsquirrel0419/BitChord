@@ -7,7 +7,8 @@ enum PageSession {
     static func reset() { cached = nil }
     static func capture() -> PageContext {
         let generation = generation()
-        if let cached, cached.generation == generation { return cached }
+        let language = Innertube.shared.catalogLanguage
+        if let cached, cached.generation == generation, cached.locale == language { return cached }
         let selection = AccountStore.shared.activeSelection()
         let currentCookie = Innertube.shared.cookie
         let identity: String
@@ -19,7 +20,7 @@ enum PageSession {
         } else {
             identity = AuthStore.isLocked ? "locked" : "guest"
         }
-        let context = PageContext(identity: identity, generation: generation, locale: "en", region: "US")
+        let context = PageContext(identity: identity, generation: generation, locale: language, region: "US")
         cached = context
         return context
     }

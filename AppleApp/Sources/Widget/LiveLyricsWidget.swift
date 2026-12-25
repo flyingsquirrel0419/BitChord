@@ -101,10 +101,10 @@ private struct LiveLines: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if stale {
-                Text("Open BitChord to refresh lyrics").font(.subheadline)
+                Text("Open BitChord to refresh lyrics").widgetLanguage().font(.subheadline)
             } else {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(state.line ?? (state.playing ? "♪" : "Paused"))
+                    (state.line.map { Text(verbatim: $0) } ?? (state.playing ? Text(verbatim: "♪") : Text("Paused"))).widgetLanguage()
                         .font(.headline).lineLimit(2).minimumScaleFactor(0.8)
                     if let translation = state.translation {
                         Text(translation).font(.subheadline).lineLimit(1).foregroundStyle(.mint)

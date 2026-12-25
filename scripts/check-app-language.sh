@@ -12,6 +12,11 @@ precondition(AppLanguage.isRightToLeft("he") && !AppLanguage.isRightToLeft("en")
 for choice in AppLanguage.choices {
     precondition(!AppLanguage.name(choice).isEmpty && AppLanguage.name(choice) != choice)
 }
+for (saved, system, expected) in [("ko","en","ko"), ("","de-DE","de"), ("pt","ko","pt-BR"),
+                                  ("zh-Hant","en","zh-TW"), ("zh-HK","fr","zh-HK"), ("zh-Hans","ko","zh-CN"),
+                                  ("","xx","en")] {
+    precondition(AppLanguage.catalogLanguage(saved, system: system) == expected)
+}
 let fixture = Bundle(path: CommandLine.arguments[1])!
 precondition(AppLanguage.locale("") == .autoupdatingCurrent)
 precondition(AppLanguage.identifier("pt") == "pt-BR")

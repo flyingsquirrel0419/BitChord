@@ -151,6 +151,7 @@ targets:
       - path: Resources/Localization
         buildPhase: resources
       - Sources/Widget
+      - Sources/App/AppLanguage.swift
       - Sources/Shared/LiveLyricsAttributes.swift
       - Sources/Shared/MediaWidgetSnapshot.swift
     info:

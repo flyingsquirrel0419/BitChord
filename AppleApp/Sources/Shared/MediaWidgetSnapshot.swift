@@ -28,6 +28,16 @@ struct MediaWidgetSnapshot: Codable, Equatable {
     }
 
     #if os(iOS)
+    static var languageStore: UserDefaults? {
+        let bundle = Bundle.main
+        for group in groups(bundleID: bundle.bundleIdentifier, extensionTarget: bundle.bundleURL.pathExtension == "appex") {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+                return UserDefaults(suiteName: group)
+            }
+        }
+        return nil
+    }
+
     static func file() -> URL? {
         let bundle = Bundle.main
         for group in groups(bundleID: bundle.bundleIdentifier, extensionTarget: bundle.bundleURL.pathExtension == "appex") {

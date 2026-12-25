@@ -3,6 +3,14 @@ import SwiftUI
 import WidgetKit
 import AppIntents
 
+extension View {
+    func widgetLanguage() -> some View {
+        let saved = MediaWidgetSnapshot.languageStore?.string(forKey: "app_language") ?? ""
+        return environment(\.locale, AppLanguage.locale(saved))
+            .environment(\.layoutDirection, AppLanguage.isRightToLeft(saved) ? .rightToLeft : .leftToRight)
+    }
+}
+
 struct MediaWidgetEntry: TimelineEntry {
     let date: Date
     let title: String
@@ -139,7 +147,7 @@ private extension Image {
 struct BitChordMediaWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: MediaWidgetSnapshot.kind, provider: MediaWidgetProvider()) { entry in
-            MediaWidgetView(entry: entry)
+            MediaWidgetView(entry: entry).widgetLanguage()
         }
         .configurationDisplayName("BitChord")
         .description("Now-playing state, transport controls, and a tap back into the player.")
@@ -180,6 +188,7 @@ private struct CoverWidget: Widget {
             .privacySensitive()
             .containerBackground(.black, for: .widget)
             .widgetURL(URL(string: "bitchord://open-player"))
+            .widgetLanguage()
         }
         .configurationDisplayName("Album cover")
         .description("Tap the cover to open the player.")
@@ -273,7 +282,7 @@ private struct TransportPanel: View {
 private struct ControlsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: MediaWidgetSnapshot.controlsKind, provider: MediaWidgetProvider()) { entry in
-            TransportPanel(entry: entry)
+            TransportPanel(entry: entry).widgetLanguage()
         }
         .configurationDisplayName("Playback controls")
         .description("Play, pause or skip tracks.")
@@ -305,7 +314,7 @@ private struct LockTrackView: View {
 private struct LockTrackWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: MediaWidgetSnapshot.lockKind, provider: MediaWidgetProvider()) { entry in
-            LockTrackView(entry: entry)
+            LockTrackView(entry: entry).widgetLanguage()
         }
         .configurationDisplayName("Current track")
         .description("Show the current track on the Lock Screen.")

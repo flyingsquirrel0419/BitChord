@@ -56,6 +56,11 @@ import kotlinx.io.IOException
  */
 @OptIn(ExperimentalAtomicApi::class)
 object Innertube {
+    private val displayLanguage = AtomicReference("en")
+    var catalogLanguage: String
+        get() = displayLanguage.load()
+        set(value) { displayLanguage.store(value.ifBlank { "en" }) }
+
 
     private const val MUSIC_BASE = "https://music.youtube.com/youtubei/v1"
     private const val YT_BASE = "https://www.youtube.com/youtubei/v1"
@@ -1091,7 +1096,7 @@ object Innertube {
                 putJsonObject("client") {
                     put("clientName", clientOverride?.name ?: "WEB_REMIX")
                     put("clientVersion", clientVersion)
-                    put("hl", "en")
+                    put("hl", if (endpoint == "browse" || endpoint == "search" || endpoint == "music/get_search_suggestions") catalogLanguage else "en")
                     put("gl", "US")
                     session.visitor?.let { put("visitorData", it) }
                 }
