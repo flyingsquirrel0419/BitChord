@@ -300,6 +300,7 @@ pub struct TrackMetadata {
     pub title: String,
     pub artist: String,
     pub album: String,
+    pub genre: String,
     pub duration_seconds: f64,
     /// Encoded artwork bytes (JPEG/PNG as embedded), empty when none.
     pub artwork: Vec<u8>,
