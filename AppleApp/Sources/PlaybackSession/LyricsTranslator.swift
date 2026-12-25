@@ -195,7 +195,7 @@ final class LyricsTranslator {
                 code: language.code,
                 // The platform's display name is localised into whatever the app is
                 // set to, and the shared list's is not — so the platform's wins.
-                name: Locale.current.localizedString(forIdentifier: language.code)
+                name: AppLanguage.selected.localizedString(forIdentifier: language.code)
                     ?? language.name,
                 romanizable: language.romanizable
             )
