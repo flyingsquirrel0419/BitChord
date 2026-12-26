@@ -60,6 +60,7 @@ mod bitrate_tests {
 }
 
 pub(super) struct Voice {
+    pub(super) karaoke: super::karaoke::Karaoke,
     pub(super) _source_lease: crate::playback_regions::SourceLease,
     pub(super) head_trim_allowed: bool,
     pub(super) region_fade_in: usize,
@@ -237,6 +238,7 @@ impl Voice {
         let effective = (playback_speed as f64).clamp(0.5, 2.0) as f32;
         let pitch = pitch_semitones.clamp(-12.0, 12.0);
         Ok(Voice {
+            karaoke: Default::default(),
             _source_lease: source_lease,
             head_trim_allowed: request.start_seconds <= 0.0 || cue,
             region_fade_in: 0,
@@ -633,6 +635,7 @@ impl Voice {
 
     pub(super) fn reset_processing(&mut self) {
         self.region_fade_in = 0;
+        self.karaoke.flush();
         self.resampler.reset();
         if let Some(shifter) = &mut self.pitch_shift {
             shifter.reset();
@@ -937,6 +940,10 @@ impl Voice {
                     Vec::new()
                 })
             };
+            // Source time, before region ramps, resampling, pitch, WSOLA and spatial DSP.
+            if self.karaoke.active() {
+                self.karaoke.process_at(&mut src, self.info.sample_rate, at);
+            }
             // Five-millisecond ramps around a policy cut avoid introducing a
             // discontinuity while leaving the source timeline untouched.
             let ramp_frames = (self.info.sample_rate as usize / 200).max(1);

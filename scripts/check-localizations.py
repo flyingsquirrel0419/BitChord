@@ -11,6 +11,16 @@ regions = set(re.search(r"knownRegions: \[(.+?)\]", project)[1].split(", "))
 assert catalog["sourceLanguage"] == "en" and "developmentLanguage: en" in project
 strings = catalog["strings"]
 required = {
+    "Karaoke", "Pitch", "Speed", "Reset", "Get the Open-Unmix vocal model",
+    "Vocals",
+    "Four parts",
+    "Drums",
+    "Bass",
+    "Instruments",
+    "Original mix",
+    "Preparing mix…",
+    "Four-part mixing paused to protect playback.",
+    "AutoMix pauses while you sing. On-device separation may warm your device.",
     "Work Out Genres", "Genre sources", "Top genres", "No API key needed", "Requires a Last.fm API key",
     "Replay reads local tags first. For missing genres, it sends artist names to the services you enable, in order.",
     "Songs added to the queue.",

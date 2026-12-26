@@ -144,7 +144,13 @@ final class PlaybackController {
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
         }
     }
-    var current: QueueEntry?
+    var current: QueueEntry? {
+        didSet {
+            if karaokeEnabled && oldValue?.id != current?.id {
+                setKaraokeEnabled(false, requeue: false)
+            }
+        }
+    }
     /// Shelf or collection that started this queue, for the player caption.
     var playbackContext: String?
     /// Stable identity for the collection behind the queue, used by its hero control.
@@ -475,6 +481,21 @@ final class PlaybackController {
     /// at unity and the readout says so.
     var soundMode = PlatformSettings.shared.getString(key: "sound_mode", default: "TRANSPARENT")
     var clarityPreset = PlatformSettings.shared.getString(key: "clarity_preset", default: "REFERENCE")
+    var karaokeJob: KaraokeJob?
+    @ObservationIgnored var karaokeRetryAfter = Date.distantPast
+    @ObservationIgnored var karaokeRanges: [(Int, Double)] = []
+    @ObservationIgnored var karaokeBusy = false
+    @ObservationIgnored var karaokeRetries = 0
+    var karaokeEnabled = false
+    var karaokeReady = false
+    var fourParts = false
+    var karaokeLimited = false
+    var backingLevels = ["drums", "bass", "other"].map { key -> Double in
+        let v = PlatformSettings.shared.getFloat(key: "karaoke_" + key, default: 1)
+        return v.isFinite ? min(1, max(0, Double(v))) : 1
+    }
+    var karaokeFailed = false
+    var vocalReduction = storedVocalReduction()
     var clarityWet = Double(PlatformSettings.shared.getFloat(key: "clarity_wet", default: 1))
     var loudnessMode = PlatformSettings.shared.getString(key: "loudness_mode", default: PlatformSettings.shared.getBoolean(key: "loudness_normalization", default: true) ? "TRACK" : "OFF")
     var loudnessNormalization = PlaybackController.storedLoudnessMode() != .off
@@ -569,6 +590,7 @@ final class PlaybackController {
     var loudnessMeasurementTask: Task<Void, Never>?
     var loadedSourcePath: String? {
         didSet { if oldValue != loadedSourcePath {
+            if oldValue != nil { clearKaraoke() }
             refreshCachedAverageBitrate()
             scheduleLoudnessMeasurement()
             if let source = loadedSourcePath {
@@ -843,6 +865,7 @@ final class PlaybackController {
                 try eng.setSkipSilence(enabled: skip)
                 try eng.setPlaybackSpeed(speed: speed)
                 try eng.setPitchSemitones(semitones: pitch)
+                await MainActor.run { [weak self] in self?.applyVocalReduction() }
                 try eng.setEqTuning(
                     enabled: eq.enabled,
                     gainsDb: eq.gains,
@@ -880,6 +903,7 @@ final class PlaybackController {
                     self.debugLog.record("audio output rebuilds=\(health.outputRebuilds)")
                 }
                 self.pollStreamRecovery()
+                if self.karaokeEnabled { self.refreshKaraoke() }
                 guard self.state == .playing else { return }
                 // Load/handoff snapshots precede the first rendered chunk. Refresh
                 // engine evidence as playback changes; do not display that stale snapshot.

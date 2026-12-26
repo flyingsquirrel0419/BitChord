@@ -239,7 +239,7 @@ extension PlaybackController {
             loadedID: engineLoadedId, nextID: next?.id,
             currentSource: loadedSourcePath, nextSource: next?.source,
             nextTitle: next?.title, nextArtist: next?.artist, nextAlbum: next?.albumName,
-            repeatMode: repeatMode.rawValue, automix: automixEnabled,
+            repeatMode: repeatMode.rawValue, automix: automixEnabled && !karaokeEnabled,
             performanceMode: automixPerformanceMode, shuffle: shuffleEnabled,
             crossfadeSeconds: Int(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
         )
@@ -285,7 +285,7 @@ extension PlaybackController {
         // Upstream still measures the following track while a non-Automix
         // repeat-one loop runs, so leaving the loop is not a cold start.
         warmUpcoming(around: playingIndex, generation: generation)
-        if repeatMode == .one && !automixEnabled {
+        if repeatMode == .one && (!automixEnabled || karaokeEnabled) {
             // Queue the same local recording before EOS so background audio
             // continues across the boundary without a new source lookup.
             if let repeated = repeatableCurrentSource(), let entry = current {
@@ -319,7 +319,8 @@ extension PlaybackController {
         // re-plans the same pair up to twelve times as the files grow.
         let transitionPair = TransitionPair(outgoing: outgoingId ?? "", incoming: nextId)
         let engine = self.engine
-        let automix = automixEnabled
+        let singing = karaokeEnabled
+        let automix = automixEnabled && !singing
         let allowMusicUnderstanding = automixPerformanceMode != "EFFICIENT"
         // The *file* the engine opened, not `current.source` — which for a
         // YouTube track is `yt:<videoId>` and not something the planner can
@@ -457,7 +458,7 @@ extension PlaybackController {
                     )
                 }
                 guard automix, !currentSource.isEmpty else { return }
-                let fade = Double(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
+                let fade = singing ? 0 : Double(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
                 // ResolveSource returns when the progressive intro is on disk.
                 // Analyze it now against the queued safety overlap, then refresh
                 // the plan as more of either file arrives while the mixer is arming.
@@ -489,7 +490,7 @@ extension PlaybackController {
                             return PlaybackPreparationPolicy.analysis(
                                 current: self.playGeneration == generation && self.queueNextRevision == revision
                                     && self.current?.id == outgoingId && self.nextEntry?.id == nextId,
-                                enabled: self.automixEnabled, playing: self.isPlaying, paused: self.state == .paused
+                                enabled: self.automixEnabled && !self.karaokeEnabled, playing: self.isPlaying, paused: self.state == .paused
                             )
                         }
                         if decision == .stop { return }

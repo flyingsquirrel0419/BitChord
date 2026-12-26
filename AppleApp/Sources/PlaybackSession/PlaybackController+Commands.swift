@@ -176,7 +176,7 @@ extension PlaybackController {
     }
 
     func syncSkipMixEnabled() {
-        let enabled = automixEnabled
+        let enabled = automixEnabled && !karaokeEnabled
             && automixOnSkipEnabled
             && !PartyStore.shared.inParty
             && repeatMode != .one
