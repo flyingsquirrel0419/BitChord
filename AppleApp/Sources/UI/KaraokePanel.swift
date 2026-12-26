@@ -7,7 +7,11 @@ struct KaraokePanel: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var bypass: Bool { player.karaokeBypassed || player.karaokeTooHot }
+    private var bypass: Bool { player.karaokeBypassed }
+    private var phase: KaraokePolicy.State {
+        KaraokePolicy.state(enabled: enabled, available: available && !bypass && player.current != nil,
+                            hot: player.karaokeCooling)
+    }
     private var enabled: Bool { player.karaokeEnabled }
     private var reduction: Double { player.vocalReduction }
 
@@ -77,7 +81,7 @@ struct KaraokePanel: View {
             }
             .toggleStyle(.switch)
             .accessibilityLabel(Text("Karaoke"))
-            .disabled(!enabled && (bypass || !available || player.current == nil))
+            .disabled(!enabled && phase == .unavailable)
 
             Picker("Karaoke", selection: Binding(get: { player.fourParts }, set: { player.selectStemMode($0) })) {
                 Text("Vocals").tag(false)
@@ -151,7 +155,11 @@ struct KaraokePanel: View {
     }
 
     @ViewBuilder private var status: some View {
-        if bypass || player.current == nil { Text("Unavailable") }
+        if phase == .unavailable { Text("Unavailable") }
+        else if phase == .cooling {
+            Label("Karaoke will start when your device cools down.", systemImage: "thermometer.sun")
+                .fixedSize(horizontal: false, vertical: true)
+        }
         else if !enabled { Label("Off", systemImage: "mic.slash") }
         else if player.karaokeFailed {
             Button("Retry") {

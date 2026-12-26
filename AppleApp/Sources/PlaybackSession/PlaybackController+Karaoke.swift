@@ -66,10 +66,11 @@ extension PlaybackController {
     func setKaraokeEnabled(_ enabled: Bool, requeue: Bool = true) {
         guard enabled != karaokeEnabled else { return }
         karaokeEnabled = enabled
+        karaokeCooling = false
         clearKaraoke()
         if enabled {
             try? engine.cancelAutomixProcessing()
-            if vocalReduction == 0 && !fourParts { updateVocalReduction(0.8) }
+            updateVocalReduction(KaraokePolicy.initialReduction(vocalReduction, four: fourParts, backing: backingLevels))
         }
         updateCrossfade(seconds: Int(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0)))
         syncSkipMixEnabled()
@@ -102,6 +103,7 @@ extension PlaybackController {
         karaokeRanges.removeAll()
         karaokeBusy = false
         karaokeFailed = false
+        if fourParts { karaokeLimited = false }
         karaokeReady = false
         karaokeRetries = 0
         karaokeRetryAfter = .distantPast
@@ -117,9 +119,16 @@ extension PlaybackController {
 
     func refreshKaraoke() {
         guard karaokeEnabled else { return }
-        if karaokeBypassed || state == .stopped || karaokeTooHot {
+        let phase = KaraokePolicy.state(enabled: karaokeEnabled,
+                                        available: !karaokeBypassed && state != .stopped,
+                                        hot: karaokeTooHot)
+        let cooling = phase == .cooling
+        if cooling != karaokeCooling {
+            karaokeCooling = cooling
+            debugLog.record(cooling ? "Karaoke thermal hold" : "Karaoke thermal hold ended")
+        }
+        guard phase == .prepare else {
             if karaokeJob != nil { clearKaraoke() }
-            if fourParts && karaokeTooHot { selectStemMode(false, limited: true) }
             return
         }
         guard let source = loadedSourcePath, source.hasPrefix("/"),
@@ -154,8 +163,14 @@ extension PlaybackController {
             let elapsed = ProcessInfo.processInfo.systemUptime - began
             let firstNeeded = Int(max(0, self.position) / 7.3)
             if four && (result == nil || elapsed * self.playbackRate > 6.5) {
-                self.debugLog.record("Karaoke falling back to vocals")
-                self.selectStemMode(false, limited: true)
+                if AutomixModelStore.shared.installedPath(.vocals) != nil {
+                    self.debugLog.record("Karaoke falling back to vocals")
+                    self.selectStemMode(false, limited: true)
+                } else {
+                    self.karaokeFailed = true
+                    self.karaokeLimited = true
+                    self.debugLog.record("Karaoke stopped preparing because vocal fallback is unavailable")
+                }
                 return
             }
             guard (firstNeeded...(firstNeeded+2)).contains(index) else { return }

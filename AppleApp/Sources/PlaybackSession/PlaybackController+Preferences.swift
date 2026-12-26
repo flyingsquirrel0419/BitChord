@@ -201,8 +201,8 @@ extension PlaybackController {
             let amount = karaokeEnabled && !karaokeBypassed ? Float(vocalReduction) : 0
             let levels = karaokeEnabled && fourParts && !karaokeBypassed ? backingLevels : [1, 1, 1]
             try engine.setVocalReduction(amount: amount, drums: Float(1-levels[0]), bass: Float(1-levels[1]), other: Float(1-levels[2]))
-            if logChange {
-                PlaybackDebugLog.shared.record("Karaoke preference queued enabled=\(amount > 0)")
+            if logChange && debugLog.developerEnabled {
+                debugLog.record("Karaoke preference queued enabled=\(karaokeEnabled) four=\(fourParts)")
             }
         } catch {
             PlaybackDebugLog.shared.record("Karaoke preference deferred until engine restart")

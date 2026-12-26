@@ -37533,6 +37533,124 @@
           }
         }
       }
+    },
+    "Karaoke will start when your device cools down.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke will start when your device cools down."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke startet, sobald dein Gerät abgekühlt ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El karaoke empezará cuando se enfríe tu dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le karaoké démarrera quand votre appareil aura refroidi."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הקריוקי יתחיל כשהמכשיר יתקרר."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डिवाइस ठंडा होने पर कराओके शुरू होगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke akan dimulai saat perangkat mendingin."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il karaoke si avvierà quando il dispositivo si sarà raffreddato."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスの温度が下がるとカラオケが始まります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 온도가 내려가면 노래방이 자동으로 시작됩니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke rozpocznie się, gdy urządzenie ostygnie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O karaokê começará quando o dispositivo esfriar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Караоке запустится, когда устройство остынет."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คาราโอเกะจะเริ่มเมื่ออุปกรณ์เย็นลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihazınız soğuduğunda karaoke başlayacak."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke sẽ bắt đầu khi thiết bị nguội đi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备降温后将自动开始卡拉 OK。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裝置降溫後將自動開始卡拉 OK。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裝置冷卻後會自動開始卡拉 OK。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

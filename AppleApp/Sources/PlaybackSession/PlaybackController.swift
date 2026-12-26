@@ -486,6 +486,7 @@ final class PlaybackController {
     @ObservationIgnored var karaokeRanges: [(Int, Double)] = []
     @ObservationIgnored var karaokeBusy = false
     @ObservationIgnored var karaokeRetries = 0
+    var karaokeCooling = false
     var karaokeEnabled = false
     var karaokeReady = false
     var fourParts = false

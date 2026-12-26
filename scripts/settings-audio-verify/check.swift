@@ -9,6 +9,13 @@ import Foundation
   precondition(AudioSettingsItem.ytmCodec.keywords.contains("opus") && AudioSettingsItem.ytmCodec.keywords.contains("aac"))
   precondition(AudioSettingsItem.karaoke.page == .processing)
   precondition(AudioSettingsItem.karaoke.keywords.contains("vocals"))
+  precondition(KaraokePolicy.state(enabled: false, available: true, hot: true) == .off)
+  precondition(KaraokePolicy.state(enabled: true, available: true, hot: true) == .cooling)
+  precondition(KaraokePolicy.state(enabled: true, available: true, hot: false) == .prepare)
+  precondition(KaraokePolicy.state(enabled: true, available: false, hot: true) == .unavailable)
+  precondition(KaraokePolicy.initialReduction(0, four: true, backing: [1, 1, 1]) == 0.8)
+  precondition(KaraokePolicy.initialReduction(0, four: true, backing: [1, 0.5, 1]) == 0)
+  precondition(KaraokePolicy.initialReduction(0.4, four: false, backing: [1, 1, 1]) == 0.4)
   var output = AudioSettingsReadout()
   precondition(!output.bitPerfectStatus(requested: true).contains("Active ·"))
   output.loaded = true; output.outputStarted = true; output.sourceRate = 44100; output.outputRate = 48000
