@@ -1,133 +1,218 @@
 import SwiftUI
 import BitChordShared
 
+extension PlaybackController {
+    var karaokeIndicator: KaraokePolicy.Indicator {
+        KaraokePolicy.indicator(enabled: karaokeEnabled, bypass: karaokeBypassed, cooling: karaokeCooling,
+                                failed: karaokeFailed, ready: karaokeReady, limited: karaokeLimited)
+    }
+}
+
+extension KaraokePolicy.Indicator {
+    var symbol: String {
+        switch self {
+        case .off: "mic"
+        case .unavailable: "mic.slash"
+        case .cooling: "thermometer.sun"
+        case .preparing: "hourglass"
+        case .failed: "exclamationmark.circle"
+        case .limited: "gauge.with.dots.needle.33percent"
+        case .ready: "mic.fill"
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .off: "Off"
+        case .unavailable, .failed: "Unavailable"
+        case .cooling: "Karaoke will start when your device cools down."
+        case .preparing: "Preparing mix…"
+        case .limited: "Four-part mixing paused to protect playback."
+        case .ready: "On"
+        }
+    }
+
+    var warning: Bool { self == .limited || self == .cooling || self == .failed }
+}
+
 struct KaraokePanel: View {
     @Environment(PlaybackController.self) private var player
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var confirmingRemoval = false
 
-    private var bypass: Bool { player.karaokeBypassed }
-    private var phase: KaraokePolicy.State {
-        KaraokePolicy.state(enabled: enabled, available: available && !bypass && player.current != nil,
-                            hot: player.karaokeCooling)
-    }
+    private var stems: StemDownload { StemDownload.shared }
+    private var models: AutomixModelStore { AutomixModelStore.shared }
+    private var available: Bool { player.fourParts ? stems.installed : models.status(of: .vocals).isInstalled }
     private var enabled: Bool { player.karaokeEnabled }
-    private var reduction: Double { player.vocalReduction }
+    private var bypass: Bool { player.karaokeBypassed || player.current == nil }
+    private var indicator: KaraokePolicy.Indicator { player.karaokeIndicator }
+    private var original: Bool {
+        player.vocalReduction == 0 && (!player.fourParts || player.backingLevels.allSatisfy { $0 == 1 })
+    }
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    mix
-                    tuning
+            List {
+                trackHeader
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowSeparator(.hidden)
+                Section {
+                    mode
+                    if available {
+                        mix
+                    } else {
+                        download
+                    }
+                } footer: {
                     Text("AutoMix pauses while you sing. On-device separation may warm your device.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    if stems.installed {
+                }
+                tuning
+                if stems.installed {
+                    Button(role: .destructive) { confirmingRemoval = true } label: {
+                        Label { removeTitle } icon: { Image(systemName: "trash") }
+                    }
+                    .confirmationDialog(Text("Remove") + Text(verbatim: " SCNet"),
+                                        isPresented: $confirmingRemoval, titleVisibility: .visible) {
                         Button(role: .destructive) {
                             if player.fourParts { player.selectStemMode(false) }
                             stems.remove()
-                        } label: {
-                            Label { Text("Remove") + Text(verbatim: " SCNet") } icon: { Image(systemName: "trash") }
-                        }.font(.footnote)
+                        } label: { Text("Remove") }
                     }
                 }
-                .frame(maxWidth: 560)
-                .padding(20)
-                .frame(maxWidth: .infinity)
             }
-            .navigationTitle("Karaoke")
             #if os(iOS)
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, 12, for: .scrollContent)
+            .listSectionSpacing(16)
             .navigationBarTitleDisplayMode(.inline)
+            #else
+            .listStyle(.inset)
             #endif
+            .navigationTitle("Karaoke")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button { dismiss() } label: {
+                        Label("Done", systemImage: "checkmark").labelStyle(.iconOnly)
+                    }
                 }
             }
         }
         #if os(iOS)
-        .presentationDetents([.fraction(0.83), .large])
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         #else
-        .frame(minWidth: 380, minHeight: 620)
+        .frame(minWidth: 400, minHeight: 640)
         #endif
     }
 
-    private var stems: StemDownload { StemDownload.shared }
-    private var models: AutomixModelStore { AutomixModelStore.shared }
-    private var hasVocals: Bool { models.status(of: .vocals).isInstalled }
-    private var available: Bool { player.fourParts ? stems.installed : hasVocals }
-    private var mint: Color { Color(red: 0.42, green: 0.98, blue: 0.81) }
+    private var removeTitle: Text { Text("Remove") + Text(verbatim: " SCNet") }
 
-    private var mix: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Toggle(isOn: Binding(get: { enabled }, set: { player.setKaraokeEnabled($0) })) {
-                HStack(spacing: 12) {
-                    if !typeSize.isAccessibilitySize {
-                        ArtworkView(entry: player.current, side: 56)
-                            .frame(width: 56, height: 56)
-                            .clipShape(.rect(cornerRadius: 13))
-                            .overlay(RoundedRectangle(cornerRadius: 13).stroke(.white.opacity(0.2)))
-                            .accessibilityHidden(true)
-                    }
-                    VStack(alignment: .leading, spacing: 3) {
-                        if let track = player.current {
-                            Text(verbatim: track.title).font(.headline).lineLimit(2)
-                            Text(verbatim: track.artist).font(.subheadline).opacity(0.75).lineLimit(1)
-                        } else { Text("Karaoke").font(.headline) }
-                    }
+    private var trackHeader: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 14))
+        return layout {
+            if let track = player.current {
+                if !typeSize.isAccessibilitySize {
+                    ArtworkView(entry: track, side: 68)
+                        .frame(width: 68, height: 68)
+                        .clipShape(.rect(cornerRadius: 12))
+                        .shadow(color: .black.opacity(0.15), radius: 5, y: 3)
+                        .accessibilityHidden(true)
                 }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: track.title).font(.headline)
+                    Text(verbatim: track.artist).font(.subheadline).foregroundStyle(.secondary)
+                }
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            } else {
+                Label("Unavailable", systemImage: "music.note").foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .toggleStyle(.switch)
-            .accessibilityLabel(Text("Karaoke"))
-            .disabled(!enabled && phase == .unavailable)
+            Toggle("Karaoke", isOn: Binding(get: { enabled }, set: { player.setKaraokeEnabled($0) }))
+                .labelsHidden().toggleStyle(.switch)
+                .disabled(!enabled && (bypass || !available))
+                .accessibilityLabel(Text("Karaoke"))
+        }
+        .padding(.horizontal, 4)
+    }
 
+    private var mode: some View {
+        VStack(alignment: .leading, spacing: 12) {
             Picker("Karaoke", selection: Binding(get: { player.fourParts }, set: { player.selectStemMode($0) })) {
                 Text("Vocals").tag(false)
                 Text("Four parts").tag(true)
-            }.pickerStyle(.segmented)
-            if !available { download }
-            else {
-                status.font(.subheadline.weight(.medium)).foregroundStyle(mint)
-                level("Vocals", icon: "mic.fill", value: 1 - reduction, color: mint) {
-                    player.updateVocalReduction(1 - $0)
-                }
-                if player.fourParts {
-                    part(0, "Drums", "drum.fill", .orange)
-                    part(1, "Bass", "waveform", .cyan)
-                    part(2, "Instruments", "pianokeys", Color(red: 0.85, green: 0.72, blue: 1))
-                }
-                if enabled {
-                    Button {
-                        player.updateVocalReduction(0)
-                        for i in 0..<3 { player.updateBacking(i, level: 1) }
-                    } label: { Label("Original mix", systemImage: "arrow.counterclockwise") }
-                    .font(.subheadline.weight(.medium))
-                }
             }
-            if player.karaokeLimited {
-                Label("Four-part mixing paused to protect playback.", systemImage: "gauge.with.dots.needle.33percent")
-                    .font(.footnote)
+            .labelsHidden()
+            .accessibilityLabel(Text("Karaoke"))
+            .modifier(MixPickerStyle(expanded: typeSize.isAccessibilitySize))
+            if available || bypass { status }
+        }
+        .padding(.vertical, 6)
+    }
+
+    private struct MixPickerStyle: ViewModifier {
+        let expanded: Bool
+        @ViewBuilder func body(content: Content) -> some View {
+            if expanded { content.pickerStyle(.menu) }
+            else { content.pickerStyle(.segmented) }
+        }
+    }
+
+    private var status: some View {
+        HStack(spacing: 8) {
+            if indicator == .preparing && !bypass {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: bypass ? "mic.slash" : indicator.symbol)
+                    .foregroundStyle(indicator.warning ? Color.orange : Color.secondary)
+                    .accessibilityHidden(true)
+            }
+            if bypass { Text("Unavailable") }
+            else if indicator == .ready {
+                Text(verbatim: player.fourParts ? "SCNet" : "Open-Unmix")
+                if original { Text("Original mix") }
+            } else {
+                Text(indicator.title)
+                if indicator == .failed {
+                    Button("Retry") {
+                        player.clearKaraoke()
+                        player.refreshKaraoke()
+                    }.buttonStyle(.bordered)
+                }
             }
         }
-        .padding(20)
-        .foregroundStyle(.white)
-        .tint(mint)
-        .environment(\.colorScheme, .dark)
-        .background {
-            ZStack {
-                Color(red: 0.08, green: 0.09, blue: 0.14)
-                if let track = player.current {
-                    ArtworkView(entry: track, side: 140)
-                        .scaleEffect(4).blur(radius: 42).opacity(0.46)
-                }
-                LinearGradient(colors: [.black.opacity(0.23), .black.opacity(0.76)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var mix: some View {
+        VStack(spacing: 8) {
+            level("Vocals", icon: "mic.fill", value: 1 - player.vocalReduction) {
+                player.updateVocalReduction(1 - $0)
             }
-            .clipShape(.rect(cornerRadius: 28))
+            if player.fourParts {
+                part(0, "Drums", "drum.fill")
+                part(1, "Bass", "waveform")
+                part(2, "Instruments", "pianokeys")
+            }
         }
-        .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.13)))
+        .padding(.vertical, 6)
+        .disabled(!enabled || bypass)
+        if enabled {
+            Button {
+                player.updateVocalReduction(0)
+                for i in 0..<3 { player.updateBacking(i, level: 1) }
+            } label: { Label("Original mix", systemImage: "arrow.counterclockwise") }
+            .disabled(original || bypass)
+        }
     }
 
     @ViewBuilder private var download: some View {
@@ -154,77 +239,65 @@ struct KaraokePanel: View {
         }
     }
 
-    @ViewBuilder private var status: some View {
-        if phase == .unavailable { Text("Unavailable") }
-        else if phase == .cooling {
-            Label("Karaoke will start when your device cools down.", systemImage: "thermometer.sun")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        else if !enabled { Label("Off", systemImage: "mic.slash") }
-        else if player.karaokeFailed {
-            Button("Retry") {
-                player.clearKaraoke()
-                player.refreshKaraoke()
-            }
-        } else if player.karaokeReady {
-            Label { Text(verbatim: player.fourParts ? "SCNet" : "Open-Unmix") } icon: { Image(systemName: "waveform") }
-        } else {
-            HStack { ProgressView().controlSize(.small); Text("Preparing mix…") }
-        }
-    }
-
-    private func part(_ index: Int, _ title: LocalizedStringKey, _ icon: String, _ color: Color) -> some View {
-        level(title, icon: icon, value: player.backingLevels[index], color: color) {
+    private func part(_ index: Int, _ title: LocalizedStringKey, _ icon: String) -> some View {
+        level(title, icon: icon, value: player.backingLevels[index]) {
             player.updateBacking(index, level: $0)
         }
     }
 
-    private func level(_ title: LocalizedStringKey, icon: String, value: Double, color: Color,
+    private func level(_ title: LocalizedStringKey, icon: String, value: Double,
                        change: @escaping (Double) -> Void) -> some View {
         control(title, icon: icon,
                 value: value.formatted(.percent.precision(.fractionLength(0)).locale(locale)),
                 binding: Binding(get: { value }, set: change), range: 0...1, step: 0.01)
-            .tint(color).disabled(!enabled || bypass)
     }
 
     private var tuning: some View {
-        VStack(spacing: 12) {
+        Section {
             control("Pitch", icon: "music.note",
                     value: Int(player.pitchSemitones).formatted(.number.sign(strategy: .always(includingZero: false)).locale(locale)),
                     binding: Binding(get: { Double(player.pitchSemitones) }, set: { setPitch($0) }),
                     range: -12...12, step: 1)
-            Divider()
             control("Speed", icon: "speedometer",
                     value: player.playbackRate.formatted(.number.precision(.fractionLength(2)).locale(locale)) + "×",
                     binding: Binding(get: { player.playbackRate }, set: { setSpeed($0) }),
                     range: 0.5...2, step: 0.05)
             if player.pitchSemitones != 0 || player.playbackRate != 1 {
                 Button("Reset") { setPitch(0); setSpeed(1) }
-                    .buttonStyle(.bordered)
             }
         }
-        .padding(18)
-        .background(.regularMaterial, in: .rect(cornerRadius: 24))
-        .disabled(bypass)
+        .disabled(player.karaokeBypassed)
     }
 
     private func control(_ title: LocalizedStringKey, icon: String, value: String,
                          binding: Binding<Double>, range: ClosedRange<Double>, step: Double) -> some View {
-        VStack(spacing: 6) {
-            HStack {
-                Label(title, systemImage: icon)
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text(verbatim: value)
-                    .font(.system(.title3, design: .rounded, weight: .semibold))
-                    .monospacedDigit().fixedSize()
-                    .contentTransition(.numericText())
+        VStack(spacing: 0) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    Label(title, systemImage: icon).fixedSize()
+                    Spacer()
+                    readout(value)
+                }
+                VStack(alignment: .leading) {
+                    Label(title, systemImage: icon)
+                    readout(value)
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
+            .font(.subheadline.weight(.medium))
             .accessibilityHidden(true)
             Slider(value: binding, in: range, step: step)
+                .tint(Theme.accent)
+                .frame(minHeight: 44)
                 .accessibilityLabel(Text(title))
                 .accessibilityValue(Text(verbatim: value))
         }
+    }
+
+    private func readout(_ value: String) -> some View {
+        Text(verbatim: value)
+            .font(.system(.body, design: .rounded, weight: .semibold))
+            .monospacedDigit().fixedSize()
+            .contentTransition(reduceMotion ? .identity : .numericText())
     }
 
     private func setSpeed(_ value: Double) {

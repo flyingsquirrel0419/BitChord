@@ -123,8 +123,13 @@ struct AudioSettingsPageView: View {
                 HStack {
                     Label("Karaoke", systemImage: "mic.fill")
                     Spacer()
-                    Text(LocalizedStringKey(controller.karaokeEnabled ? "On" : "Off"))
-                        .foregroundStyle(.secondary)
+                    if controller.karaokeIndicator.warning {
+                        Image(systemName: controller.karaokeIndicator.symbol)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel(Text(controller.karaokeIndicator.title))
+                    } else {
+                        Text(controller.karaokeIndicator.title).foregroundStyle(.secondary)
+                    }
                     Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
                 }
                 .contentShape(Rectangle())

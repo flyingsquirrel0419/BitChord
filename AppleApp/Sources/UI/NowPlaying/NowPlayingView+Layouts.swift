@@ -433,9 +433,9 @@ extension NowPlayingView {
                 Haptics.play(.tap)
                 showKaraoke = true
             } label: {
-                Image(systemName: controller.karaokeEnabled ? "mic.fill" : "mic")
+                Image(systemName: controller.karaokeIndicator.symbol)
                     .scaledFont(size: 17, weight: .semibold)
-                    .foregroundStyle(controller.karaokeEnabled ? Color.mint : Color.white)
+                    .foregroundStyle(controller.karaokeIndicator.warning ? Color.orange : (controller.karaokeEnabled ? Color.mint : Color.white))
                     .frame(width: 42, height: 42)
                     .chromeGlass(in: Circle())
                     .frame(width: 44, height: 44)
@@ -443,7 +443,7 @@ extension NowPlayingView {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Karaoke"))
-            .accessibilityValue(Text(LocalizedStringKey(controller.karaokeEnabled ? "On" : "Off")))
+            .accessibilityValue(Text(controller.karaokeIndicator.title))
             .help("Karaoke")
         }
     }
