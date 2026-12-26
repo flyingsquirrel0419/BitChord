@@ -22,3 +22,17 @@ An add-on can offer a higher-quality copy after playback has started. BitChord s
 ## Check system controls on the device
 
 For a Lock Screen, Control Center, or headphone-button report, start a track, lock the device, and try pause and resume from the affected control. Note the output route and whether **Mix with Other Audio** was enabled, if that setting is available. Working in-app controls do not verify system controls.
+
+## Sing along
+
+Open Lyrics and tap the microphone, or go to Sound Processing → Karaoke.
+Choose Vocals and download Open-Unmix, or choose Four parts and download SCNet
+over Wi-Fi. Enable the switch for the current track. The sliders set the amount
+you hear. Original mix restores all four levels. Reset in the tuning panel
+restores the original key and speed separately.
+
+The original audio continues during preparation. Separation works on local or
+cached stereo audio and uses no microphone. AutoMix pauses during karaoke.
+A different track turns karaoke off. Mono, bit-perfect output and Dolby
+playback bypass separation. If four-part processing falls behind, BitChord
+returns to vocal mode. Install the vocal model first for automatic fallback.

@@ -363,7 +363,7 @@ extension PlaybackController {
                 guard self.playGeneration == generation, self.nextEntry?.id == mediaId,
                       self.loadedSourcePath == outgoing, self.current?.id == outgoingId else { return false }
                 if !AnalysisPressure.current.allowsPlanning || !PlaybackPreparationPolicy.canReplanUpgrade(
-                    enabled: self.automixEnabled, playing: self.isPlaying,
+                    enabled: self.automixEnabled && !self.karaokeEnabled, playing: self.isPlaying,
                     background: MusicUnderstandingAnalyzer.isBackgrounded,
                     duration: self.duration > 0 ? self.duration : outgoingDuration,
                     end: self.pendingAutomixPlan?.transitionEndSeconds ?? 0,
@@ -399,7 +399,7 @@ extension PlaybackController {
                 retry(generation)
                 return nil
             }
-            guard self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+            guard self.automixEnabled && !self.karaokeEnabled, self.isPlaying, self.current?.id == outgoingId,
                   self.playGeneration == generation, self.nextEntry?.id == mediaId,
                   self.loadedSourcePath == outgoing else { return nil }
             self.queueNextRevision &+= 1
@@ -432,7 +432,7 @@ extension PlaybackController {
         }
         await StreamFileCache.shared.markRecordingVerified(mediaID: mediaId, cacheKey: "\(mediaId)#\(QualityUpgrade.upgraded)", sourcePath: path)
         await MainActor.run { [weak self] in
-            guard let self, self.automixEnabled, self.isPlaying, self.current?.id == outgoingId,
+            guard let self, self.automixEnabled && !self.karaokeEnabled, self.isPlaying, self.current?.id == outgoingId,
                   self.playGeneration == generation, self.nextEntry?.id == mediaId,
                   self.queueNextRevision == revision, self.loadedSourcePath == outgoing else { return }
             self.adoptAutomixPlan(plan)

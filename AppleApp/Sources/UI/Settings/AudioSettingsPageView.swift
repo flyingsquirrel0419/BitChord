@@ -21,7 +21,9 @@ struct AudioSettingsPageView: View {
     let page: AudioSettingsPage
     var preferences: AudioSettingsPreferences
     var focus: AudioSettingsItem? = nil
+    @Environment(AppModel.self) private var appModel
     @Environment(PlaybackController.self) private var controller
+    @State private var showingKaraoke = false
     @State private var showingPipeline = false
 
     var body: some View {
@@ -47,6 +49,7 @@ struct AudioSettingsPageView: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingKaraoke) { KaraokePanel() }
             .sheet(isPresented: $showingPipeline) { AudioPipelineSheet() }
         }
     }
@@ -115,6 +118,23 @@ struct AudioSettingsPageView: View {
                     .accessibilityLabel("Clarity Mix")
                 note(clarityUnavailable ?? (controller.clarityWet == 0 ? "Inactive · mix is set to zero." : readout.stageStatus("Enhanced clarity (4× exciter)")))
             }
+        case .karaoke:
+            Button { showingKaraoke = true } label: {
+                HStack {
+                    Label("Karaoke", systemImage: "mic.fill")
+                    Spacer()
+                    if controller.karaokeIndicator.warning {
+                        Image(systemName: controller.karaokeIndicator.symbol)
+                            .foregroundStyle(.orange)
+                            .accessibilityLabel(Text(controller.karaokeIndicator.title))
+                    } else {
+                        Text(controller.karaokeIndicator.title).foregroundStyle(.secondary)
+                    }
+                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         case .normalization:
             VStack(alignment: .leading, spacing: 6) {
                 SettingsToggleLine(glyph: .loudness, title: item.title, subtitle: "Levels tracks to a consistent loudness", isOn: preferences.$loudness)
@@ -233,7 +253,7 @@ struct AudioSettingsPageView: View {
     private var processingStatus: String {
         if let bypass = readout.processingBypass { return bypass }
         guard loaded else { return "Play a track to inspect processing." }
-        return readout.activeStages.isEmpty ? "No processing stages reported." : readout.activeStages.joined(separator: " · ")
+        return readout.activeStages.isEmpty ? "No processing stages reported." : readout.activeStages.map { AppLanguage.stageName($0, language: appModel.appLanguage) }.joined(separator: " · ")
     }
     private var outputPrecisionIsFixed: Bool {
         #if os(iOS)

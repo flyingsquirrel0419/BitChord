@@ -867,6 +867,17 @@ impl PlayerEngine {
         }))
     }
 
+    pub fn clear_karaoke_windows(&self)->Result<(),EngineError>{self.send(Command::ClearKaraokeWindows)}
+
+    pub fn attach_karaoke(&self, stem: Arc<crate::mixer::KaraokeStem>) -> Result<(), EngineError> {
+        self.send(Command::AttachKaraoke(stem))
+    }
+
+    /// Vocal attenuation from bypass to full reduction.
+    pub fn set_vocal_reduction(&self, amount: f32, drums:f32,bass:f32,other:f32) -> Result<(), EngineError> {
+        self.send(Command::SetVocalReduction([drums,bass,other,amount].map(|v| if v.is_finite(){v.clamp(0.,1.)}else{0.})))
+    }
+
     pub fn set_skip_silence(&self, enabled: bool) -> Result<(), EngineError> {
         self.send(Command::SetSkipSilence(enabled))
     }

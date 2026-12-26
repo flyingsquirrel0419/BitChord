@@ -571,6 +571,18 @@ pub(super) fn handle_command(state: &mut MixerState, cmd: Command, ring: &mut Pr
                 }
             });
         }
+        Command::ClearKaraokeWindows => {
+            for v in state.current.iter_mut().chain(state.incoming.iter_mut()) { v.karaoke=Default::default(); }
+        }
+        Command::SetVocalReduction(amount) => state.karaoke = amount,
+        Command::AttachKaraoke(stem) => {
+            // Recheck the actual deck after any queued handoff or quality upgrade.
+            for voice in state.current.iter_mut().chain(state.incoming.iter_mut()) {
+                if voice.info.source == stem.source && voice.info.sample_rate == stem.source_rate {
+                    voice.karaoke.attach(stem.clone());
+                }
+            }
+        }
         Command::SetSoundMode(mode) => {
             state.sound_mode = mode;
             state.clarity.set(mode, state.clarity_tuning.clone());

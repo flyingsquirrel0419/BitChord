@@ -58,6 +58,8 @@ rtrb = "0.3"
 # onnxruntime xcframework. The app downloads both graphs at runtime from the
 # project's GitHub releases; rten is the engine.
 rten = "0.26"
+onnx-protobuf = "=0.2.3"
+protobuf = "=3.4.0"
 rten-tensor = "0.26"
 sha2 = "0.10"
 serde = { version = "1", features = ["derive"] }
