@@ -612,6 +612,14 @@ final class ListeningStore {
         return try? JSONEncoder().encode(ExportEnvelope(months: months))
     }
 
+    func acceptsBackup(_ data: Data) -> Bool {
+        guard let envelope = try? JSONDecoder().decode(ExportEnvelope.self, from: data),
+              envelope.version == 2 else { return false }
+        return envelope.months.allSatisfy {
+            $0.month.range(of: #"^\d{4}-(0[1-9]|1[0-2])$"#, options: .regularExpression) != nil
+        }
+    }
+
     func importJSON(_ data: Data) {
         if let envelope = try? JSONDecoder().decode(ExportEnvelope.self, from: data),
            envelope.version >= 2 {

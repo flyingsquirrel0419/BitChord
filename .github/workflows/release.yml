@@ -67,6 +67,8 @@ jobs:
           test -n "$xcode"
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
+      - name: Check backup encryption and settings round trip
+        run: bash scripts/check-backup-archive.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
