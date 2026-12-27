@@ -30,17 +30,20 @@ extension SettingsView {
         }
         rows.row("Export Data", "export", "backup", "json", "data", "history", "reset", "erase", "privacy") {
             Button {
-                exportPresented = true
+                pendingBackup = nil
+                backupPassword = ""
+                backupPrompt = true
             } label: {
                 SettingsLine(
                     glyph: .export,
                     title: "Export Data",
-                    subtitle: backupNote ?? "Settings and listening history, as one JSON file"
+                    subtitle: backupNote ?? "Encrypted settings, addons and listening history"
                 ) {
-                    EmptyView()
+                    if backupBusy { ProgressView() }
                 }
             }
             .buttonStyle(.plain)
+            .disabled(backupBusy)
         }
         rows.row("Import Data", "import", "backup", "restore", "data", "reset", "erase") {
             Button {
@@ -49,12 +52,13 @@ extension SettingsView {
                 SettingsLine(
                     glyph: .importData,
                     title: "Import Data",
-                    subtitle: "Restores non-secret preferences"
+                    subtitle: backupNote ?? "Encrypted settings, addons and listening history"
                 ) {
-                    EmptyView()
+                    if backupBusy { ProgressView() }
                 }
             }
             .buttonStyle(.plain)
+            .disabled(backupBusy)
         }
     }
 

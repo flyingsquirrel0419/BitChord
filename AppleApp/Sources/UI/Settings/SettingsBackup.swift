@@ -27,15 +27,29 @@ enum BitChordBackup {
         return "bitchord-backup-\(formatter.string(from: Date()))"
     }
 
-    static func exportText() -> String {
-        var prefs = AppSettings.shared.exportPrefsJson()
-        let genres = PlatformSettings.shared.getBoolean(key: "replay_genres", default: true)
-        if prefs.hasSuffix("}") {
-            let insert = "\"replay_genres\":\"\(genres)\""
-            prefs = prefs == "{}" ? "{\(insert)}" : String(prefs.dropLast()) + ",\(insert)}"
+    private static func keys() throws -> Set<String> {
+        let raw = Data(AppSettings.shared.exportPrefsJson().utf8)
+        let shared = try JSONDecoder().decode([String: String].self, from: raw)
+        return BackupArchive.additionalKeys.union(shared.keys)
+    }
+
+    static func snapshot() throws -> BackupArchive {
+        guard let sources = SourceRegistry.shared.backupSources(),
+              let history = ListeningStore.shared.exportJSON() else { throw CocoaError(.fileWriteUnknown) }
+        return BackupArchive(settings: try BackupArchive.snapshot(defaults: .standard, keys: keys()),
+                             sources: sources, listening: history)
+    }
+
+    static func restore(_ archive: BackupArchive) throws {
+        let allowed = try keys()
+        let values = try archive.preferences(keys: allowed)
+        guard ListeningStore.shared.acceptsBackup(archive.listening),
+              SourceRegistry.shared.restoreBackupSources(raw: archive.sources) else {
+            throw CocoaError(.fileReadCorruptFile)
         }
-        let listening = ListeningStore.shared.exportJSON().flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
-        return "{\"app\":\"bitchord\",\"version\":1,\"prefs\":\(prefs),\"listening\":\(listening)}"
+        // Absence in a full snapshot restores the app default on the destination.
+        for key in allowed { UserDefaults.standard.set(values[key], forKey: key) }
+        ListeningStore.shared.importJSON(archive.listening)
     }
 
     static func importText(_ raw: String) -> Bool {
