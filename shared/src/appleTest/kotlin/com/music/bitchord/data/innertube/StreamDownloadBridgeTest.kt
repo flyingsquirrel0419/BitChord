@@ -9,6 +9,18 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class StreamDownloadBridgeTest {
+    @Test fun rangesGrowFromTheOpeningAndShrinkOnFailure() {
+        val opening = 128L * 1024
+        val full = 1024L * 1024
+        val grown = generateSequence(opening) { StreamDownloadBridge.nextSpan(it, full, arrived = true) }
+        assertEquals(listOf(opening, opening * 2, opening * 4, full, full), grown.take(5).toList())
+        assertEquals(full / 2, StreamDownloadBridge.nextSpan(full, full, arrived = false))
+        assertEquals(opening, StreamDownloadBridge.nextSpan(opening, full, arrived = false))
+        // A client that serves less than the opening range is never asked for more.
+        assertEquals(1024L, StreamDownloadBridge.nextSpan(1024L, 1024L, arrived = true))
+        assertEquals(1024L, StreamDownloadBridge.nextSpan(1024L, 1024L, arrived = false))
+    }
+
     private suspend fun fixture(body: suspend () -> Unit) {
         val extract = StreamResolver.extraction
         val rebuild = StreamResolver.rebuild
