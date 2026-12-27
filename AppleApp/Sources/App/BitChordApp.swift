@@ -472,6 +472,7 @@ final class AppModel {
     }
     /// Presented by the account control in each iPhone tab's own toolbar.
     var settingsPresented = false
+    var accountPresented = false
     /// Cross-tab navigation request — RootView observes and consumes it.
     var requestedTab: Tab?
     /// Bumped when the already-selected Search tab is tapped again, so the field
