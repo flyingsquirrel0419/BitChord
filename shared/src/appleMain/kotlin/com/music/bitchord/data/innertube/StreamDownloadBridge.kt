@@ -211,10 +211,10 @@ object StreamDownloadBridge {
     }
 
     /** One bounded opening request; its response is the validation and audio read. */
-    private suspend fun fetchFirstRange(url: String, headers: Map<String, String>): RawHttpBytes? {
+    private suspend fun fetchFirstRange(url: String, headers: Map<String, String>, timeoutMs: Long): RawHttpBytes? {
         val startGeneration = networkGeneration.value
         return coroutineScope {
-            val fetch = async { Http.getBytesRaw(url, headers, FIRST_RANGE_BYTES.toInt(), CHUNK_TIMEOUT_MS) }
+            val fetch = async { Http.getBytesRaw(url, headers, FIRST_RANGE_BYTES.toInt(), timeoutMs) }
             val watcher = launch {
                 networkGeneration.first { it != startGeneration }
                 fetch.cancel(CancellationException("network changed"))
@@ -295,22 +295,26 @@ object StreamDownloadBridge {
                 var readyFired = false
                 var failures = 0
                 var remints = 0
+                var span = minOf(FIRST_RANGE_BYTES, chunkSize)
 
                 while (true) {
                     networkAvailable.first { it }
                     currentCoroutineContext().ensureActive()
                     // The first range is small so the decoder has its header and
                     // first frames in a fraction of the time a full range takes;
-                    // first sound waits on this one request and nothing else.
-                    val want = minOf(if (offset == 0L) minOf(FIRST_RANGE_BYTES, chunkSize) else chunkSize,
-                        declaredLength?.let { it - offset } ?: chunkSize)
+                    // first sound waits on this one request and nothing else. Later
+                    // ranges grow from there: nothing in a range can play until all
+                    // of it has landed, so a full one straight after the opening
+                    // left a slow connection silent, or timing out for good.
+                    val want = minOf(span, declaredLength?.let { it - offset } ?: span)
                     check(want > 0) { "Invalid audio range offset" }
                     val rangeEnd = offset + want - 1
                     val rangeHeaders = currentHeaders + ("Range" to "bytes=$offset-$rangeEnd")
 
                     val data = try {
                         if (offset == 0L) {
-                            val response = fetchFirstRange(currentUrl, rangeHeaders) ?: throw NetworkChanged()
+                            val response = fetchFirstRange(currentUrl, rangeHeaders,
+                                if (failures == 0) OPENING_TIMEOUT_MS else CHUNK_TIMEOUT_MS) ?: throw NetworkChanged()
                             if (response.status in REFUSAL_CODES) throw HttpStatusException(response.status)
                             if (response.status !in 200..299) throw HttpStatusException(response.status)
                             val bytes = validateFirstMediaRange(response, expectedMimeType)
@@ -357,6 +361,7 @@ object StreamDownloadBridge {
                         // Transport trouble (and 5xx/429): the URL is still good,
                         // so ask again for the same bytes rather than ending here.
                         failures++
+                        span = nextSpan(span, chunkSize, arrived = false)
                         if (failures > MAX_TRANSPORT_RETRIES) {
                             DebugLog.w("stream chunk failed at offset $offset after $failures tries: ${e.message}")
                             throw e
@@ -394,6 +399,7 @@ object StreamDownloadBridge {
                     }
                     fflush(file)
                     offset += data.size
+                    span = nextSpan(span, chunkSize, arrived = true)
                     progress?.onProgress(offset, declaredLength ?: 0)
 
                     if (!readyFired) {
@@ -488,6 +494,10 @@ object StreamDownloadBridge {
         return fresh.takeIf { withinBudget }
     }
 
+    /** The next range's size: double after one that arrived, half after one that did not. */
+    internal fun nextSpan(span: Long, chunkSize: Long, arrived: Boolean): Long =
+        if (arrived) minOf(span * 2, chunkSize) else maxOf(span / 2, minOf(FIRST_RANGE_BYTES, chunkSize))
+
     /** Same itag and same byte length: a byte offset in one is valid in the other. */
     private fun sameRendition(old: String, new: String): Boolean {
         val oldLen = PlayerClient.lengthFromUrl(old) ?: return false
@@ -534,6 +544,13 @@ object StreamDownloadBridge {
 
     /** Per range. A full range is a megabyte; one that takes this long is stuck. */
     private const val CHUNK_TIMEOUT_MS = 15_000L
+
+    /**
+     * The opening's first attempt only. A server fetching a rarely played track
+     * can leave that request hanging while the next one is answered; retries keep
+     * the full [CHUNK_TIMEOUT_MS], so a slow link still gets through.
+     */
+    private const val OPENING_TIMEOUT_MS = 4_000L
 
     /** Roughly 45 s of trying, inside the reader's two-minute patience. */
     private const val MAX_TRANSPORT_RETRIES = 8
