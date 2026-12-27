@@ -84,6 +84,16 @@ struct RootView: View {
             }
         }
         #if os(iOS)
+        // Keep the presenter alive when a feed refresh changes toolbar items.
+        .sheet(isPresented: Binding(
+            get: { appModel.accountPresented },
+            set: { appModel.accountPresented = $0 }
+        )) {
+            AccountProfileSheet(scopedAccountId: auth.listeningAs?.id)
+                .environment(controller)
+                .environment(appModel)
+                .environment(auth)
+        }
         .fullScreenCover(isPresented: $onboardingPresented) { OnboardingView() }
         #else
         .sheet(isPresented: $onboardingPresented) { OnboardingView() }

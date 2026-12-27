@@ -304,12 +304,20 @@ struct TopBarAccountButton: View {
     @Environment(AppModel.self) private var appModel
     #if os(macOS)
     @Environment(\.openSettings) private var openSettings
-    #endif
     @State private var showingProfiles = false
+    #endif
+
+    private func presentAccount() {
+        #if os(iOS)
+        appModel.accountPresented = true
+        #else
+        showingProfiles = true
+        #endif
+    }
 
     var body: some View {
         Button {
-            showingProfiles = true
+            presentAccount()
         } label: {
             profileCircle
         }
@@ -318,7 +326,7 @@ struct TopBarAccountButton: View {
         .contextMenu {
             if auth.signedIn {
                 Button {
-                    showingProfiles = true
+                    presentAccount()
                 } label: {
                     Label("Account & Settings", systemImage: "person.crop.circle")
                 }
@@ -372,7 +380,7 @@ struct TopBarAccountButton: View {
                 }
             }
         }
-        .gesture(
+        .simultaneousGesture(
             DragGesture(minimumDistance: 24)
                 .onEnded { value in
                     guard auth.signedIn,
@@ -381,12 +389,14 @@ struct TopBarAccountButton: View {
                     auth.stepProfile(forward: value.translation.height > 0)
                 }
         )
+        #if os(macOS)
         .sheet(isPresented: $showingProfiles) {
             AccountProfileSheet(scopedAccountId: auth.listeningAs?.id)
                 .environment(controller)
                 .environment(appModel)
                 .environment(auth)
         }
+        #endif
     }
 
     @ViewBuilder
