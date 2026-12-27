@@ -321,8 +321,17 @@ struct SettingsView: View {
                     pendingBackup = file
                     backupPassword = ""
                     backupPrompt = true
-                } else if let data, BitChordBackup.importText(String(decoding: data, as: UTF8.self)) {
-                    backupNote = "Imported. Restart BitChord to apply all settings."
+                } else if let data {
+                    do {
+                        backupNote = try BitChordBackup.importText(String(decoding: data, as: UTF8.self))
+                            ? "Imported. Restart BitChord to apply all settings." : "Unsupported settings file"
+                    } catch ListeningStore.RestoreFailure.storage {
+                        backupNote = "Could not save listening history. Check free space and try again."
+                    } catch is ListeningStore.RestoreFailure {
+                        backupNote = "Backup failed"
+                    } catch {
+                        backupNote = "Unsupported settings file"
+                    }
                 } else {
                     backupNote = "Unsupported settings file"
                 }
@@ -354,6 +363,10 @@ struct SettingsView: View {
                     backupDocument = SettingsBackupFile(text: text)
                     exportPresented = true
                 }
+            } catch ListeningStore.RestoreFailure.storage {
+                backupNote = "Could not save listening history. Check free space and try again."
+            } catch is ListeningStore.RestoreFailure {
+                backupNote = "Backup failed"
             } catch {
                 backupNote = input == nil ? "Backup failed" : "Wrong password or invalid backup"
             }
