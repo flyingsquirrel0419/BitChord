@@ -114,10 +114,12 @@ struct TopResultSection: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(hit.title)
-                .font(.headline.weight(.semibold))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
+            ScrollingTitle {
+                Text(hit.title)
+                    .font(.headline.weight(.semibold))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
             if let subtitle = hit.subtitle, !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.subheadline)
