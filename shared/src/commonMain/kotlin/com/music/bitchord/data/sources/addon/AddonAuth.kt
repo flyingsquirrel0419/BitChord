@@ -97,7 +97,10 @@ object AddonAuth {
 
     /** Lowercase, no port, no brackets, no trailing dot: what the addon-side verifiers compare. */
     internal fun normalizeHost(host: String): String =
-        host.trim().lowercase().removePrefix("[").removeSuffix("]").trimEnd('.')
+        host.trim().lowercase().replace(PORT, "$1").removePrefix("[").removeSuffix("]").trimEnd('.')
+
+    /** A trailing port, on a name or a bracketed address; a bare IPv6 address has none to strip. */
+    private val PORT = Regex("^(\\[[^\\]]*]|[^:]*):\\d+$")
 
     /** The exact bytes a proof signature covers. Protocol-fixed; addons verify in other languages. */
     internal fun proofMessage(host: String, timestampMs: Long, tokenHash: String) =
