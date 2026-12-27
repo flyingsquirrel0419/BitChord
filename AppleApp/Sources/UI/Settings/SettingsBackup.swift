@@ -43,16 +43,14 @@ enum BitChordBackup {
     static func restore(_ archive: BackupArchive) throws {
         let allowed = try keys()
         let values = try archive.preferences(keys: allowed)
-        guard ListeningStore.shared.acceptsBackup(archive.listening),
-              SourceRegistry.shared.restoreBackupSources(raw: archive.sources) else {
-            throw CocoaError(.fileReadCorruptFile)
+        try ListeningStore.shared.importJSON(archive.listening, allowLegacy: false) {
+            SourceRegistry.shared.restoreBackupSources(raw: archive.sources)
         }
         // Absence in a full snapshot restores the app default on the destination.
         for key in allowed { UserDefaults.standard.set(values[key], forKey: key) }
-        ListeningStore.shared.importJSON(archive.listening)
     }
 
-    static func importText(_ raw: String) -> Bool {
+    static func importText(_ raw: String) throws -> Bool {
         guard let data = raw.data(using: .utf8),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return false
@@ -71,13 +69,13 @@ enum BitChordBackup {
         }
         guard !compatible.isEmpty,
               let payload = try? JSONSerialization.data(withJSONObject: compatible) else { return false }
+        if let listening = obj["listening"] {
+            guard JSONSerialization.isValidJSONObject(listening) else { return false }
+            try ListeningStore.shared.importJSON(JSONSerialization.data(withJSONObject: listening))
+        }
         AppSettings.shared.importPrefsJson(raw: String(decoding: payload, as: UTF8.self))
         let flag = (compatible["replay_genres"] as? String) ?? (compatible["replay_genres"] as? Bool).map { $0 ? "true" : "false" }
         if let flag { PlatformSettings.shared.putBoolean(key: "replay_genres", value: flag == "true") }
-        if let listening = obj["listening"], JSONSerialization.isValidJSONObject(listening),
-           let data = try? JSONSerialization.data(withJSONObject: listening) {
-            ListeningStore.shared.importJSON(data)
-        }
         return true
     }
 }
