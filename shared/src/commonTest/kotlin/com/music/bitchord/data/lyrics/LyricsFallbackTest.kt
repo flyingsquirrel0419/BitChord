@@ -14,17 +14,20 @@ class LyricsFallbackTest {
         LyricsSource.LRCLIB, listOf(LyricLineDto(timeMs = 1000, text = "Words")),
     )
 
+    /** Named so `null` is the answer; `CompletableDeferred(null)` can mean "no parent job", which never completes. */
+    private fun missed() = CompletableDeferred<LyricsRepository.Result?>(value = null)
+
     @Test fun keepsSearchingAfterPlainLyrics() = runTest {
         val result = LyricsRepository.firstTimedOrPlain(listOf(
-            CompletableDeferred(plain), CompletableDeferred(null), CompletableDeferred(timed),
+            CompletableDeferred(plain), missed(), CompletableDeferred(timed),
         ))
         assertEquals(timed, result)
     }
 
     @Test fun keepsPlainLyricsWhenAllTimedSourcesMiss() = runTest {
         assertEquals(plain, LyricsRepository.firstTimedOrPlain(listOf(
-            CompletableDeferred(plain), CompletableDeferred(null),
+            CompletableDeferred(plain), missed(),
         )))
-        assertNull(LyricsRepository.firstTimedOrPlain(listOf(CompletableDeferred(null))))
+        assertNull(LyricsRepository.firstTimedOrPlain(listOf(missed())))
     }
 }
