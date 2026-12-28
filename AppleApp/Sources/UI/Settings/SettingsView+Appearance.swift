@@ -181,7 +181,7 @@ extension SettingsView {
                     TranslationPreferenceView(selection: $translationLanguage, translator: controller.lyricsTranslator)
                 } label: {
                     SettingsLine(glyph: .lyricsSources, title: "Translation Language",
-                                 subtitle: translationLanguage.isEmpty ? "Follow the app language" : (Locale.current.localizedString(forIdentifier: translationLanguage) ?? translationLanguage)) { EmptyView() }
+                                 subtitle: translationLanguage.isEmpty ? "Follow the app language" : (AppLanguage.selected.localizedString(forIdentifier: translationLanguage) ?? translationLanguage)) { EmptyView() }
                 }
             }
             rows.row("Prefer Word-Synced Lyrics", "syllable", "word", "synced", "lyrics", "timing") {
@@ -258,3 +258,21 @@ extension SettingsView {
 
     // MARK: - Local music
 }
+
+#if os(iOS)
+extension SettingsView {
+    func buildMusicHapticsRow(_ rows: inout SettingsRows) {
+        rows.row("Music Haptics", "ISRC", "BPM", "vibration", "beat") {
+            PushLink {
+                MusicHapticsView(haptics: controller.nowPlaying.haptics)
+            } label: {
+                SettingsLine(glyph: .precision, title: "Music Haptics") {
+                    let model = controller.nowPlaying.haptics
+                    Text(LocalizedStringKey(model.supported ? (model.active && (model.appleEnabled || model.beatsEnabled) ? "On" : "Off") : "Unavailable"))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+#endif

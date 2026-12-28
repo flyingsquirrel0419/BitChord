@@ -17,6 +17,15 @@ struct ConfigDocument: Codable, Identifiable, Hashable {
     var refreshUrl: String? = nil
     var refreshUrlUnavailable: Bool? = nil
 
+    // Provider paths, queries and user info can contain credentials.
+    var serverHost: String? {
+        guard needsServer, let parts = URLComponents(string: baseUrl),
+              ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
+              let host = parts.host, !host.isEmpty,
+              host.allSatisfy({ $0.isLetter || $0.isNumber || ".-:[]".contains($0) }) else { return nil }
+        return host
+    }
+
     /// A blank addon, for the "Add" row.
     static func newAddon() -> ConfigDocument {
         ConfigDocument(
@@ -31,6 +40,11 @@ struct SourceHealthSnapshot {
     var name: String
     var detail: String
     var checkedAt: Date = Date()
+    var duration: Duration? = nil
+    func checkDuration(locale: Locale) -> String? {
+        duration?.formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated).locale(locale))
+    }
+    var formats = ""
 }
 
 /// View lifetime is shorter than registry lifetime. Keep the last valid list in
@@ -51,6 +65,17 @@ struct SourceHealthSnapshot {
     struct Probe {
         let revision: UInt64
         let config: ConfigDocument
+    }
+
+    private(set) var lastFormats: [String: String] = [:]
+
+    func recordFormat(id: String, codec: String, rate: UInt32, depth: UInt32) {
+        guard !id.isEmpty, !codec.isEmpty, codec.count <= 32,
+              codec.allSatisfy({ $0.isLetter || $0.isNumber || " ._-+".contains($0) }) else { return }
+        var fields = [codec]
+        if rate > 0 { fields.append("\(rate) Hz") }
+        if depth > 0 { fields.append("\(depth) bit") }
+        lastFormats[id] = fields.joined(separator: " · ")
     }
 
     func beginLoad() -> UInt64 {
@@ -76,6 +101,9 @@ struct SourceHealthSnapshot {
             return false
         }
         let previous = Dictionary(uniqueKeysWithValues: configs.map { ($0.id, $0) })
+        lastFormats = lastFormats.filter { id, _ in
+            listing.sources.contains { $0.id == id && (previous[id] == nil || previous[id]?.baseUrl == $0.baseUrl) }
+        }
         configs = listing.sources
         hasLoaded = true
         for (id, probe) in Array(probes) where !configs.contains(probe.config) {
@@ -122,6 +150,7 @@ struct SourceHealthSnapshot {
     }
 
     func acceptRemoved(_ id: String) {
+        lastFormats[id] = nil
         configs.removeAll { $0.id == id }
         health[id] = nil
         probes[id] = nil

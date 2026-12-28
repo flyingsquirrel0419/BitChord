@@ -125,13 +125,13 @@ class AddonClient(rawBaseUrl: String, refreshSource: String? = null) {
      * under a name nothing guessed, is still a working addon, and refusing it
      * because a document was missing is refusing it for the wrong reason.
      *
-     * Returns the number of tracks in the answer. Zero is a success — an addon
+     * Returns the tracks in the answer. An empty list is a success — an addon
      * that holds nothing for one query is answering correctly — so callers must
      * read the [Result] rather than the count.
      */
-    suspend fun probeSearch(): Result<Int> =
+    suspend fun probeSearch(): Result<List<AddonTrack>> =
         fetch<AddonSearchResponse>(endpoint(listOf("search"), mapOf("q" to PROBE_QUERY)))
-            .map { it.tracks.size }
+            .map { it.tracks }
 
     // ── Search ────────────────────────────────────────────────────────────
 

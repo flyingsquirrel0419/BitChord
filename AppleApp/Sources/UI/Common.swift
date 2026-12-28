@@ -909,6 +909,8 @@ struct SongRow: View {
     var addToQueue: (() -> Void)?
     var playlistBrowseId: String? = nil
     var playlistOwned: Bool = false
+    /// Search opts in: long titles there are the ones people read to tell results apart.
+    var scrollsTitle: Bool = false
 
     @Environment(PlaybackController.self) private var controller
     @Environment(AuthController.self) private var auth
@@ -1022,6 +1024,16 @@ struct SongRow: View {
         #endif
     }
 
+    private var titleLine: some View {
+        HStack(spacing: 6) {
+            Text(entry.title)
+                .font(.body.weight(active ? .semibold : .regular))
+                .foregroundStyle(active ? Color.accentColor : .primary)
+                .lineLimit(titleLines)
+            if active { PlayingBars() }
+        }
+    }
+
     /// The lane itself, shared by both platforms' interaction wrappers.
     private var rowContent: some View {
         HStack(spacing: 12) {
@@ -1033,12 +1045,10 @@ struct SongRow: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(entry.title)
-                        .font(.body.weight(active ? .semibold : .regular))
-                        .foregroundStyle(active ? Color.accentColor : .primary)
-                        .lineLimit(titleLines)
-                    if active { PlayingBars() }
+                if scrollsTitle {
+                    ScrollingTitle { titleLine }
+                } else {
+                    titleLine
                 }
                 if !entry.artist.isEmpty {
                     Text(entry.artist)
@@ -1098,6 +1108,24 @@ struct SongRow: View {
     }
 }
 
+/// A row title that crawls when it is too long, as the mini player's does. Larger
+/// text sizes keep the title still and let it wrap instead.
+struct ScrollingTitle<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("reduce_animation") private var reduceAnimation = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if reduceMotion || reduceAnimation || dynamicTypeSize.isAccessibilitySize {
+            content
+        } else {
+            Marquee(startDelay: 1.5) { content }
+        }
+    }
+}
+
 /// Repeat glyph with a centred "1" when only the current track is looping —
 /// the same differentiator Music uses on `repeat.1`.
 struct RepeatGlyph: View {
@@ -1117,6 +1145,33 @@ struct RepeatGlyph: View {
             }
         }
         .accessibilityLabel(mode == .one ? "Repeat one" : mode == .all ? "Repeat all" : "Repeat off")
+    }
+}
+
+/// Glides between the playhead's quarter-second updates and eases a jump.
+struct PlayheadGlide<Content: View>: View {
+    let position: Double
+    let duration: Double
+    /// Follow at once, for a bar under the finger.
+    var immediate = false
+    @ViewBuilder var content: (Double) -> Content
+
+    @State private var shown: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var fraction: Double {
+        duration > 0 ? min(max(position / duration, 0), 1) : 0
+    }
+
+    var body: some View {
+        content(immediate ? fraction : shown ?? fraction)
+            .onChange(of: fraction) { old, new in
+                let jump = abs(new - old) * duration > 2
+                let glide: Animation? = jump
+                    ? Motion.once(reduceMotion, curve: .easeInOut(duration: 0.4))
+                    : (reduceMotion ? nil : .linear(duration: 0.3))
+                withAnimation(immediate ? nil : glide) { shown = new }
+            }
     }
 }
 
@@ -1141,11 +1196,6 @@ struct ThinSlider: View {
 
     private var current: Double { dragging ? (dragValue ?? value) : value }
 
-    private var fraction: Double {
-        guard maximum > 0 else { return 0 }
-        return min(max(current / maximum, 0), 1)
-    }
-
     var body: some View {
         GeometryReader { geo in
             let height: CGFloat = dragging ? 12 : 7
@@ -1159,14 +1209,14 @@ struct ThinSlider: View {
                         .frame(width: max(0, to - from))
                         .offset(x: from)
                 }
-                if fraction > 0 {
+                PlayheadGlide(position: current, duration: maximum, immediate: dragging) { fraction in
                     Capsule()
                         .fill(Color.white.opacity(0.92))
                         .overlay {
                             if mixing && !dragging { MixSheenBar().opacity(0.35) }
                         }
                         .clipShape(Capsule())
-                        .frame(width: max(height, geo.size.width * fraction))
+                        .frame(width: fraction > 0 ? max(height, geo.size.width * fraction) : 0)
                 }
             }
             .frame(height: height)

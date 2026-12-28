@@ -329,6 +329,7 @@ struct SearchView: View {
     #endif
     @State private var query = ""
     private let initialQuery: String?
+    @Environment(\.locale) private var categoryLocale
     @State private var categories = MoodGenreLoader()
     @State private var historyRevision = 0
     /// Starts on the mixed page, which is what YouTube Music opens on and the only
@@ -1116,7 +1117,8 @@ struct SearchView: View {
             isCurrent: controller.current?.id == entry.id,
             play: play,
             playNext: { controller.playNext(entry) },
-            addToQueue: { controller.addToQueue(entry) }
+            addToQueue: { controller.addToQueue(entry) },
+            scrollsTitle: true
         )
         .listRowInsets(EdgeInsets(top: 2, leading: 24, bottom: 2, trailing: 24))
         .searchRowChrome()
@@ -1244,9 +1246,11 @@ struct SearchView: View {
             ArtworkView(url: hit.thumbnailUrl, data: nil, side: 44)
                 .clipShape(.rect(cornerRadius: 6, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(hit.title)
-                    .font(.body)
-                    .lineLimit(1)
+                ScrollingTitle {
+                    Text(hit.title)
+                        .font(.body)
+                        .lineLimit(1)
+                }
                 HStack(spacing: 6) {
                     if let badge = qualityBadge(hit.sourceQuality) {
                         Text(badge)
@@ -1367,7 +1371,8 @@ struct SearchView: View {
                         controller.playRadio(hit.asEntry())
                     },
                     playNext: { controller.playNext(hit.asEntry()) },
-                    addToQueue: { controller.addToQueue(hit.asEntry()) }
+                    addToQueue: { controller.addToQueue(hit.asEntry()) },
+                    scrollsTitle: true
                 )
             }
         }
@@ -1411,7 +1416,8 @@ struct SearchView: View {
                         controller.playRadio(hit.asEntry())
                     },
                     playNext: { controller.playNext(hit.asEntry()) },
-                    addToQueue: { controller.addToQueue(hit.asEntry()) }
+                    addToQueue: { controller.addToQueue(hit.asEntry()) },
+                    scrollsTitle: true
                 )
             }
         }
@@ -1542,9 +1548,11 @@ struct SearchView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(hit.title)
-                    .font(.body.weight(.medium))
-                    .lineLimit(1)
+                ScrollingTitle {
+                    Text(hit.title)
+                        .font(.body.weight(.medium))
+                        .lineLimit(1)
+                }
                 Text(hit.subtitle ?? hit.browseType ?? "")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -1614,7 +1622,7 @@ struct SearchView: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .refreshable { await categories.load(force: true) }
-        .task { await categories.load(force: false) }
+        .task(id: categoryLocale.identifier) { await categories.load(force: false) }
     }
 
     /// Recent items stay in a short, horizontal strip so they are easy to revisit
@@ -1672,9 +1680,11 @@ struct SearchView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(entity.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
+                        ScrollingTitle {
+                            Text(entity.title)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                        }
                         Text(isQuery ? "Search" : (entity.subtitle.isEmpty ? entity.typeLabel : "\(entity.subtitle) · \(entity.typeLabel)"))
                             .font(.caption)
                             .foregroundStyle(.secondary)

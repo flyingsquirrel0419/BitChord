@@ -79,6 +79,18 @@ class UploadRetryTest {
     }
 
     @Test
+    fun knownUploadSkipsTheOrdinaryPassUnlessItMisses() {
+        assertEquals("upload", uploadFirst(true, { "upload" }, { error("ordinary pass ran") }))
+        assertEquals("ordinary", uploadFirst(false, { error("upload pass ran") }, { "ordinary" }))
+        assertEquals("ordinary", uploadFirst(true, { null }, { "ordinary" }))
+        assertEquals("ordinary", uploadFirst(true, { throw unavailable(true) }, { "ordinary" }))
+        val offline = StreamResolveException(StreamResolveException.Reason.NETWORK, "offline")
+        assertSame(offline, assertFailsWith<StreamResolveException> {
+            uploadFirst<String>(true, { throw offline }, { error("ordinary pass ran") })
+        })
+    }
+
+    @Test
     fun languageRetryKeepsRegionAndRunsAtMostOnce() {
         val own = YouTubeLocale("CA", "en-CA")
         val fallback = uploadLanguageFallback(own)

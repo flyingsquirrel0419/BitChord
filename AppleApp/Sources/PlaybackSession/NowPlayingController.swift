@@ -29,11 +29,23 @@ final class NowPlayingController {
     private var lastRequestedURL: String?
     private var handlers: [Any] = []
 #if os(iOS)
+    let haptics = PlaybackMusicHaptics()
     private var modern: AnyObject?
+
+    private func publishRecording(_ id: String, code: String?) {
+        if #available(iOS 27, *) {
+            guard let model = modern as? ModernNowPlaying, model.contentID == id else { return }
+            model.recordingCode = code
+        } else if metadataKey == id, var info = MPNowPlayingInfoCenter.default().nowPlayingInfo {
+            info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = code
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+        }
+    }
 #endif
 
     init() {
 #if os(iOS)
+        haptics.publish = { [weak self] id, code in self?.publishRecording(id, code: code) }
         NowPlayingActivityController.endLegacyActivities()
         if #available(iOS 27, *) {
             resetModernModel()
@@ -118,6 +130,8 @@ final class NowPlayingController {
                             canNext: Bool, canPrevious: Bool, canSeek: Bool, isExplicit: Bool? = nil) {
 #if os(iOS)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
+            haptics.select(id)
+            model.recordingCode = haptics.code
             model.prepare(id: id, title: title, artist: artist, duration: duration,
                           artworkData: artworkData, thumbnailUrl: thumbnailUrl, position: position,
                           canNext: canNext, canPrevious: canPrevious, canSeek: canSeek, isExplicit: isExplicit)
@@ -132,6 +146,8 @@ final class NowPlayingController {
         // mixing in MPNowPlayingInfoCenter yields undefined behavior).
 #if os(iOS)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
+            haptics.select(id)
+            model.recordingCode = haptics.code
             model.update(id: id, title: title, artist: artist, duration: duration,
                          artworkData: artworkData, thumbnailUrl: thumbnailUrl,
                          isPlaying: isPlaying, position: position, isExplicit: isExplicit)
@@ -155,6 +171,10 @@ final class NowPlayingController {
             MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? Double(PlatformSettings.shared.getFloat(key: "playback_speed", default: 1)) : 0.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
         ]
+#if os(iOS)
+        haptics.select(id)
+        info[MPNowPlayingInfoPropertyInternationalStandardRecordingCode] = haptics.code
+#endif
         if let explicit = self.isExplicit { info[MPMediaItemPropertyIsExplicit] = NSNumber(value: explicit) }
         if let position {
             info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = position
@@ -257,6 +277,7 @@ final class NowPlayingController {
 
     func stop() {
 #if os(iOS)
+        haptics.select(nil)
         if #available(iOS 27, *), let model = modern as? ModernNowPlaying {
             model.stop()
             // A suspended framework call can retain the old representation.
@@ -356,6 +377,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
     var canNext = false
     var canPrevious = false
     var canSeek = false
+    var recordingCode: String?
     var contentID: String?
     @ObservationIgnored private var lastSnapshotState: String?
     @ObservationIgnored private lazy var lifecycle = NowPlayingLifecycle(
@@ -423,6 +445,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
             var music = MusicContent(id: contentID, songTitle: title, artistName: artist,
                 albumName: "", type: .audio, duration: duration > 0 ? .finite(duration) : nil,
                 artwork: artwork, animatedArtwork: animated)
+            music.isrc = recordingCode
             music.isExplicit = isExplicit
             return music
         }
@@ -432,6 +455,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
             duration: duration > 0 ? .finite(duration) : nil,
             artwork: artwork
         )
+        music.isrc = recordingCode
         music.isExplicit = isExplicit
         return music
     }

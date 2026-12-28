@@ -37,6 +37,7 @@ object LrcRed {
         artist: String,
         durationMs: Long,
         isrc: String? = null,
+        onMatch: (String) -> Unit = {},
     ): List<LyricLineDto>? {
         val known = isrc?.let(::documentUrl)
         if (known != null) document(known)?.let { return it }
@@ -44,6 +45,7 @@ object LrcRed {
         // release's code, so a known-but-missing ISRC still gets a search.
         val hit = search(title, artist, durationMs) ?: return null
         val found = hit.isrc?.let(::documentUrl)?.takeIf { it != known } ?: return null
+        if (known == null && hit.duration != null) hit.isrc?.let(onMatch)
         return document(found)
     }
 
@@ -52,7 +54,7 @@ object LrcRed {
             ?.let(TtmlLyrics::parse)
             ?.takeIf { it.isNotEmpty() }
 
-    private suspend fun search(title: String, artist: String, durationMs: Long): Hit? {
+    internal suspend fun search(title: String, artist: String, durationMs: Long): Hit? {
         val body = lyricsGet("${BASE}search.json", query = mapOf("q" to "$title $artist".trim()))
             ?: return null
         val hits = runCatching { lyricsJson.decodeFromString<Response>(body) }.getOrNull()?.hits

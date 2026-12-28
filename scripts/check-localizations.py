@@ -11,6 +11,8 @@ regions = set(re.search(r"knownRegions: \[(.+?)\]", project)[1].split(", "))
 assert catalog["sourceLanguage"] == "en" and "developmentLanguage: en" in project
 strings = catalog["strings"]
 required = {
+    "Work Out Genres", "Genre sources", "Top genres", "No API key needed", "Requires a Last.fm API key",
+    "Replay reads local tags first. For missing genres, it sends artist names to the services you enable, in order.",
     "Songs added to the queue.",
     "Update the shared player to queue collections.",
     "This collection is too large to queue at once.",
@@ -24,6 +26,8 @@ required = {
     "General Logs", "Developer Mode", "Performance Monitoring", "Enable",
     "Enable Developer Mode?", "Delete saved logs?", "Cancel", "Clear", "Done",
 }
+required.update(["Up next", "Speaker", "Headphones", "USB Audio", "Receiver", "Output", "Settings exported",
+                 "Settings and listening history, as one JSON file", "Speed Dial", "Now Playing", "Lyrics", "Edit", "Add"])
 required.update(key for key in strings if key.startswith(("Playback errors,", "Developer reports include", "Records track identifiers")))
 required.update(['Nothing queued', 'Shared storage unavailable', 'Ready to play', 'Paused', 'Open BitChord to refresh lyrics', 'Now-playing state, transport controls, and a tap back into the player.', 'BitChord Transport', 'This control is unavailable.', 'Play or pause', 'Playing'])
 assert project.count("- path: Resources/Localization") == 2

@@ -20,6 +20,7 @@ struct PlaybackPill: View {
     @Environment(PlaybackController.self) private var controller
     @Environment(AppModel.self) private var appModel
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
     @Environment(\.macInspectorSelection) private var inspector
     #endif
@@ -61,7 +62,7 @@ struct PlaybackPill: View {
     }
 
     private var iOSPill: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: inline ? 4 : 12) {
             if isRegularWidth {
                 padLeadingTransport
             }
@@ -69,10 +70,9 @@ struct PlaybackPill: View {
             Button {
                 appModel.nowPlayingPresented = true
             } label: {
-                HStack(spacing: inline ? 8 : 10) {
+                HStack(spacing: inline ? 6 : 10) {
                     artworkOrPlaceholder
                     info
-                    Spacer(minLength: 4)
                 }
                 .contentShape(Rectangle())
             }
@@ -308,7 +308,11 @@ struct PlaybackPill: View {
 
     @ViewBuilder
     private var artworkOrPlaceholder: some View {
-        let side: CGFloat = inline ? 30 : 40
+        #if os(iOS)
+        let side: CGFloat = inline ? 30 : (isRegularWidth ? 40 : 36)
+        #else
+        let side: CGFloat = 40
+        #endif
         if controller.playerTrack != nil {
             VideoSurface(cornerRadius: 8) {
                 ArtworkView(entry: controller.playerTrack, side: side)
@@ -336,11 +340,14 @@ struct PlaybackPill: View {
 
     private var info: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(controller.playerTrack?.title ?? "Not Playing")
-                .font(.callout.weight(.semibold))
-                .foregroundStyle(controller.playerTrack == nil ? .secondary : .primary)
-                .lineLimit(1)
-            // Inline there is room for the title alone, as in Music.
+            #if os(iOS)
+            Marquee(enabled: !reduceMotion) { titleLine }
+                // Resizing the bar mid-slide would leave the old offset behind.
+                .id("\(inline)|\(controller.playerTrack?.id ?? "")")
+            #else
+            titleLine
+            #endif
+            // Inline the artist follows the title on the one sliding line.
             if !inline {
                 Text(controller.playerTrack?.artist ?? "Music you start appears here")
                     .font(.subheadline)
@@ -348,6 +355,19 @@ struct PlaybackPill: View {
                     .lineLimit(1)
             }
         }
+    }
+
+    private var titleLine: some View {
+        HStack(spacing: 5) {
+            Text(controller.playerTrack?.title ?? "Not Playing")
+                .fontWeight(.semibold)
+                .foregroundStyle(controller.playerTrack == nil ? .secondary : .primary)
+            if inline, let artist = controller.playerTrack?.artist, !artist.isEmpty {
+                Text(artist).foregroundStyle(.secondary)
+            }
+        }
+        .font(.callout)
+        .lineLimit(1)
     }
 
     // MARK: - The party
@@ -487,13 +507,12 @@ struct PlaybackPill: View {
     /// Progress hairline hugging the iOS mini-player's bottom edge.
     private var progressHairline: some View {
         GeometryReader { geo in
-            let progress = controller.playerDuration > 0
-                ? controller.playerPosition / controller.playerDuration
-                : 0
-            Capsule()
-                .fill(.tertiary)
-                .frame(width: geo.size.width * progress, height: 2)
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            PlayheadGlide(position: controller.playerPosition, duration: controller.playerDuration) { progress in
+                Capsule()
+                    .fill(.tertiary)
+                    .frame(width: geo.size.width * progress, height: 2)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+            }
         }
         .allowsHitTesting(false)
     }
@@ -626,7 +645,22 @@ struct PlaybackPill: View {
     }
 
     private var buttons: some View {
-        HStack(spacing: inline ? 2 : 8) {
+        HStack(spacing: inline ? 0 : 4) {
+            Button {
+                Haptics.play(.skipPrevious)
+                controller.previous()
+            } label: {
+                Image(systemName: "backward.fill")
+                    .scaledFont(size: inline ? 16 : 19, weight: .semibold)
+            }
+            .buttonStyle(.plain)
+            .frame(width: inline ? 28 : 40, height: inline ? 34 : 40)
+            .foregroundStyle(
+                PartyStore.shared.state.controlsLocked ? Color.primary.opacity(0.3) : Color.primary
+            )
+            .disabled(!controller.playerCanGoBack || PartyStore.shared.state.controlsLocked)
+            .accessibilityLabel("Previous")
+
             Button {
                 Haptics.play(controller.playerPlaying ? .pause : .resume)
                 controller.toggleFromPlayerUI()
@@ -635,11 +669,11 @@ struct PlaybackPill: View {
                     ProgressView().controlSize(.small).frame(width: 22, height: 22)
                 } else {
                     Image(systemName: controller.playerPlaying ? "pause.fill" : "play.fill")
-                        .scaledFont(size: 20, weight: .semibold)
+                        .scaledFont(size: inline ? 18 : 20, weight: .semibold)
                 }
             }
             .buttonStyle(.plain)
-            .frame(width: inline ? 34 : 40, height: inline ? 34 : 40)
+            .frame(width: inline ? 28 : 40, height: inline ? 34 : 40)
             .disabled(controller.playerLocked || (controller.playerTrack == nil && !controller.playerBuffering))
             .accessibilityLabel(controller.playerPlaying ? "Pause" : "Play")
 
@@ -648,10 +682,10 @@ struct PlaybackPill: View {
                 controller.next()
             } label: {
                 Image(systemName: "forward.fill")
-                    .scaledFont(size: 19, weight: .semibold)
+                    .scaledFont(size: inline ? 16 : 19, weight: .semibold)
             }
             .buttonStyle(.plain)
-            .frame(width: inline ? 34 : 40, height: inline ? 34 : 40)
+            .frame(width: inline ? 28 : 40, height: inline ? 34 : 40)
             .foregroundStyle(
                 PartyStore.shared.state.controlsLocked ? Color.primary.opacity(0.3) : Color.primary
             )

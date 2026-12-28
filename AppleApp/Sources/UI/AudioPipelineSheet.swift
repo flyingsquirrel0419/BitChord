@@ -438,6 +438,7 @@ struct AudioOutputRow: View {
 /// live pipeline. Output routes are read-only because Apple's system picker
 /// owns route selection.
 struct OutputDeviceSheet: View {
+    @AppStorage("app_language") private var displayLanguage = ""
     @Environment(PlaybackController.self) private var controller
     @Environment(\.dismiss) private var dismiss
     @State private var showPipeline = false
@@ -605,17 +606,18 @@ struct OutputDeviceSheet: View {
 
     #if os(iOS)
     private func outputLabel(_ type: AVAudioSession.Port) -> String {
-        switch type {
-        case .builtInSpeaker: String(localized: "Speaker")
-        case .headphones, .headsetMic, .lineOut: String(localized: "Headphones")
-        case .bluetoothA2DP, .bluetoothLE, .bluetoothHFP: String(localized: "Bluetooth")
-        case .airPlay: String(localized: "AirPlay")
-        case .usbAudio: String(localized: "USB Audio")
-        case .HDMI: String(localized: "HDMI")
-        case .carAudio: String(localized: "CarPlay")
-        case .builtInReceiver: String(localized: "Receiver")
-        default: String(localized: "Output")
+        let key = switch type {
+        case .builtInSpeaker: "Speaker"
+        case .headphones, .headsetMic, .lineOut: "Headphones"
+        case .bluetoothA2DP, .bluetoothLE, .bluetoothHFP: "Bluetooth"
+        case .airPlay: "AirPlay"
+        case .usbAudio: "USB Audio"
+        case .HDMI: "HDMI"
+        case .carAudio: "CarPlay"
+        case .builtInReceiver: "Receiver"
+        default: "Output"
         }
+        return AppLanguage.text(key, bundle: AppLanguage.bundle(displayLanguage))
     }
 
     private func outputSymbol(_ type: AVAudioSession.Port) -> String {

@@ -3,6 +3,13 @@ import Foundation
 @main struct VerifySourceListState {
     @MainActor static func main() throws {
         let state = SourceListState()
+        // Rapid taps and another editor cannot overlap a registry write or refresh.
+        precondition(state.beginChange("draft"))
+        for _ in 0..<100 { precondition(!state.beginChange("draft")) }
+        precondition(!state.beginChange("second"))
+        state.finishChange()
+        precondition(state.beginChange("draft"))
+        state.finishChange()
         func source(_ id: String, enabled: Bool = true, url: String = "https://example.invalid") -> ConfigDocument {
             ConfigDocument(id: id, kind: "ADDON", label: id, displayName: id, baseUrl: url,
                            enabled: enabled, isComplete: true, needsServer: true, canServeLossless: true, labels: [])
@@ -16,6 +23,10 @@ import Foundation
             let payload = try document(configs)
             precondition(state.finishLoad(payload, revision: revision))
         }
+        precondition(source("test", url: "https://example.invalid:8443/private/manifest.json?key=test#fragment").serverHost == "example.invalid")
+        precondition(source("test", url: "https://user:pass@example.invalid/a").serverHost == "example.invalid")
+        precondition(source("test", url: "file:///private").serverHost == nil)
+        precondition(source("test", url: "bad address").serverHost == nil)
         let a = source("a"), b = source("b"), c = source("c")
         try load([a, b, c])
         for bad in [nil, "broken", "{}", try document([a, a])] {
@@ -32,8 +43,18 @@ import Foundation
         state.finishProbe(probe, result: SourceHealthSnapshot(name: "ok", detail: "Ready"))
         precondition(state.health["a"] != nil && state.probing.isEmpty)
         let staleProbe = state.beginProbe(a)!
+        state.recordFormat(id: "a", codec: "FLAC", rate: 96000, depth: 24)
+        state.recordFormat(id: "a", codec: "https://example.invalid", rate: 0, depth: 0)
+        precondition(state.lastFormats["a"] == "FLAC · 96000 Hz · 24 bit")
+        let sample = SourceHealthSnapshot(name: "ok", detail: "", duration: .milliseconds(1234))
+        let korean = Locale(identifier: "ko")
+        let english = Locale(identifier: "en")
+        precondition(sample.checkDuration(locale: korean) != sample.checkDuration(locale: english))
+        precondition(sample.checkDuration(locale: english) == Duration.milliseconds(1234).formatted(.units(allowed: [.seconds, .milliseconds], width: .abbreviated).locale(english)))
+        precondition(SourceHealthSnapshot(name: "ok", detail: "").checkDuration(locale: korean) == nil)
         let edited = source("a", url: "https://changed.invalid")
         try load([edited,b,c])
+        precondition(state.lastFormats["a"] == nil)
         state.finishProbe(staleProbe, result: SourceHealthSnapshot(name: "ok", detail: "Old"))
         precondition(state.health["a"] == nil && !state.probing.contains("a"))
         let newProbe = state.beginProbe(edited)!

@@ -222,7 +222,7 @@ sealed interface StreamRequest {
  * re-type a password that was never wrong.
  */
 sealed interface SourceHealth {
-    data class Ok(val detail: String? = null) : SourceHealth
+    data class Ok(val detail: String? = null, val formats: String = "") : SourceHealth
     data class Unreachable(val reason: String) : SourceHealth
     data class Rejected(val reason: String) : SourceHealth
 

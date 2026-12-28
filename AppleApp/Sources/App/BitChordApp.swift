@@ -2,6 +2,21 @@ import SwiftUI
 import Observation
 import BitChordShared
 import UserNotifications
+#if os(iOS)
+import WidgetKit
+#endif
+
+private func applyDisplayLanguage(_ saved: String) {
+    Innertube.shared.catalogLanguage = AppLanguage.catalogLanguage(
+        saved, system: Bundle.main.preferredLocalizations.first ?? "en"
+    )
+    #if os(iOS)
+    if let store = MediaWidgetSnapshot.languageStore, store.string(forKey: "app_language") != saved {
+        store.set(saved, forKey: "app_language")
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+    #endif
+}
 
 @main
 struct BitChordApp: App {
@@ -39,6 +54,7 @@ struct BitChordApp: App {
     #endif
 
     init() {
+        applyDisplayLanguage(AppServices.shared.appModel.appLanguage)
         LegacyDiscordCleanup.run()
         // Music videos are a per-session choice: the owner wants every session
         // to start with the artwork, and the pill's toggle to turn the picture
@@ -169,6 +185,7 @@ struct BitChordApp: App {
                     // library does not keep unused inference models resident.
                     Task {
                         await LaunchReadiness.shared.waitForContent()
+                        LibraryBridge.shared.prewarmUploads()
                         Task { await PageRequestCoordinator.shared.removeLegacyCache() }
                         await AutomixModelStore.shared.refresh()
                         AutomixModelStore.shared.onChanged = {
@@ -455,6 +472,7 @@ final class AppModel {
     }
     /// Presented by the account control in each iPhone tab's own toolbar.
     var settingsPresented = false
+    var accountPresented = false
     /// Cross-tab navigation request — RootView observes and consumes it.
     var requestedTab: Tab?
     /// Bumped when the already-selected Search tab is tapped again, so the field
@@ -522,6 +540,7 @@ final class AppModel {
         didSet {
             guard oldValue != appLanguage else { return }
             PlatformSettings.shared.putString(key: "app_language", value: appLanguage)
+            applyDisplayLanguage(appLanguage)
         }
     }
     var pinLimitAlert = false

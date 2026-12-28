@@ -12,6 +12,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AddonCompatibilityTest {
+    @Test
+    fun probeReportsOnlyRecognizedFormats() {
+        assertEquals("FLAC", probeCodec(" FlAc "))
+        assertEquals("Dolby Atmos", probeCodec("ec3-joc"))
+        assertEquals("E-AC-3", probeCodec("eac3"))
+        assertEquals(null, probeCodec("https://example.invalid/audio.flac"))
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test fun resourcesOnlyManifestIsPlayable() {

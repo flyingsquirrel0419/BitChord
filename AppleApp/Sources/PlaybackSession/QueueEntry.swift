@@ -43,6 +43,7 @@ struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
     /// outro, so the matcher must not treat it as evidence about the audio's length,
     /// and a source match is another recording and can be a wrong song altogether.
     var isVideo: Bool = false
+    var recordingCode: String? = nil
 
     var videoId: String? {
         if source.hasPrefix("yt:") { return String(source.dropFirst(3)) }

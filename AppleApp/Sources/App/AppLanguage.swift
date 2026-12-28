@@ -5,6 +5,23 @@ enum AppLanguage {
     static let choices = ["en", "de", "es", "fr", "he", "hi", "id", "it", "ja", "ko",
                           "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-Hans", "zh-Hant", "zh-HK"]
 
+    static var selected: Locale {
+        locale(UserDefaults.standard.string(forKey: "app_language") ?? "")
+    }
+
+    // Use the app's preferred localization for System, preserving regional variants.
+    static func catalogLanguage(_ saved: String, system: String) -> String {
+        let raw = identifier(saved.isEmpty ? system : saved).replacingOccurrences(of: "_", with: "-")
+        let parts = raw.split(separator: "-")
+        guard let first = parts.first else { return "en" }
+        if first == "zh" {
+            if parts.contains("HK") { return "zh-HK" }
+            return parts.contains("Hant") || parts.contains("TW") || parts.contains("MO") ? "zh-TW" : "zh-CN"
+        }
+        if first == "pt" { return "pt-BR" }
+        return choices.contains(String(first)) ? String(first) : "en"
+    }
+
     static func name(_ code: String) -> String {
         let locale = Locale(identifier: code)
         return locale.localizedString(forIdentifier: code) ?? code

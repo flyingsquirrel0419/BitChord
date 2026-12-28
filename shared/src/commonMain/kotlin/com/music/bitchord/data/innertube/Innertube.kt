@@ -56,6 +56,11 @@ import kotlinx.io.IOException
  */
 @OptIn(ExperimentalAtomicApi::class)
 object Innertube {
+    private val displayLanguage = AtomicReference("en")
+    var catalogLanguage: String
+        get() = displayLanguage.load()
+        set(value) { displayLanguage.store(value.ifBlank { "en" }) }
+
 
     private const val MUSIC_BASE = "https://music.youtube.com/youtubei/v1"
     private const val YT_BASE = "https://www.youtube.com/youtubei/v1"
@@ -94,8 +99,9 @@ object Innertube {
         get() = sessionState.load().cookie
         set(value) {
             if (value == cookie) return
+            val replacing = cookie != null
             updateSession { SessionState(generation = it.generation + 1, cookie = value) }
-            sessionChanged()
+            sessionChanged(clearUploads = replacing)
         }
     private var visitorData: String?
         get() = sessionState.load().visitor
@@ -104,9 +110,10 @@ object Innertube {
     private val scope: SessionScope? get() = sessionState.load().scope
     private val channelOverride: ChannelSelection? get() = sessionState.load().channel
 
-    private fun sessionChanged() {
+    private fun sessionChanged(clearUploads: Boolean) {
         com.music.bitchord.data.LikeState.clear()
         StreamResolver.onSessionChanged()
+        if (clearUploads || cookie == null) UpstreamPlaybackExtractor.forgetUploads()
         PlaybackTracker.onSessionChanged()
     }
     class SessionUnavailableException : IllegalStateException("Your saved session could not be verified. Try again when connected.")
@@ -239,7 +246,7 @@ object Innertube {
         val before = channelOverride
         if (before?.pageId == chosen?.pageId && before?.dataSyncId == chosen?.dataSyncId && before?.authUser == chosen?.authUser) return
         updateSession { it.copy(generation = it.generation + 1, channel = chosen) }
-        sessionChanged()
+        sessionChanged(clearUploads = true)
     }
 
     /**
@@ -267,6 +274,7 @@ object Innertube {
         clientVersion: String?,
         loggedIn: Boolean,
     ) {
+        val previousIdentity = currentIdentity()
         updateSession { state ->
             val version = clientVersion?.takeIf { it.isNotBlank() } ?: state.scope?.clientVersion
             state.copy(generation = state.generation + 1,
@@ -275,7 +283,7 @@ object Innertube {
                 visitor = visitorData?.takeIf { it.isNotBlank() } ?: state.visitor,
                 visitorBound = loggedIn && !visitorData.isNullOrBlank())
         }
-        sessionChanged()
+        sessionChanged(clearUploads = previousIdentity != null && previousIdentity != currentIdentity())
     }
 
     /**
@@ -1088,7 +1096,7 @@ object Innertube {
                 putJsonObject("client") {
                     put("clientName", clientOverride?.name ?: "WEB_REMIX")
                     put("clientVersion", clientVersion)
-                    put("hl", "en")
+                    put("hl", if (endpoint == "browse" || endpoint == "search" || endpoint == "music/get_search_suggestions") catalogLanguage else "en")
                     put("gl", "US")
                     session.visitor?.let { put("visitorData", it) }
                 }

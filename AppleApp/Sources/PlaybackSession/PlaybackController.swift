@@ -39,7 +39,8 @@ extension QueueEntry {
             durationText: track.durationSeconds > 0 ? formatDuration(track.durationSeconds) : nil,
             albumName: track.album.isEmpty ? nil : track.album,
             artworkData: track.artwork,
-            isLocal: true
+            isLocal: true,
+            recordingCode: track.recordingCode
         )
     }
 
@@ -136,6 +137,9 @@ final class PlaybackController {
 
     var state: PlaybackState = .stopped {
         didSet {
+#if os(iOS)
+            if oldValue == .playing && state != .playing { nowPlaying.haptics.suspend() }
+#endif
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
         }
@@ -318,9 +322,8 @@ final class PlaybackController {
         }
     }
 #endif
-    var canPlayPrevious: Bool {
-        playingIndex > 0 || contextWindowBaseIndex > 0 || (repeatMode == .all && !queue.isEmpty)
-    }
+    /// `previous()` restarts the current song when nothing comes before it.
+    var canPlayPrevious: Bool { current != nil }
     var canPlayNext: Bool {
         playingIndex + 1 < queue.count
             || (repeatMode == .all && !queue.isEmpty)
@@ -529,9 +532,23 @@ final class PlaybackController {
 
     /// Id the engine currently has loaded — nil after a cold restore until Play.
     var dolbyRenderer: AppleDolbyRenderer?
-    var playbackPosition: Double { dolbyRenderer?.position ?? engine.positionSeconds() }
+    /// A seek is only queued, and a stream may have to fetch first. Until it
+    /// lands the engine still reports the old spot, so report the target.
+    var playbackPosition: Double {
+        let reading = dolbyRenderer?.position ?? engine.positionSeconds()
+        guard let seek = pendingSeek else { return reading }
+        let landed = (seek.target - 1...seek.target + 2).contains(reading)
+        if landed || seek.entryId != engineLoadedId || Date() >= seek.deadline {
+            pendingSeek = nil
+            return reading
+        }
+        return seek.target
+    }
+    @ObservationIgnored var pendingSeek: (entryId: String?, target: Double, deadline: Date)?
     @ObservationIgnored var durationRepairTask: Task<Void, Never>?
-    var engineLoadedId: String?
+    var engineLoadedId: String? {
+        didSet { pendingSeek = nil }
+    }
     /// Cached once per selection; history polling does not scan download assets.
     var historyVideoID: String?
     /// The file the engine actually opened for the loaded track, as it reports
@@ -615,6 +632,16 @@ final class PlaybackController {
     init() {
         NativeStreamVerifier.install()
 #if os(iOS)
+        nowPlaying.haptics.localCode = { [weak self] id in
+            guard let self, !self.followsRoom, let entry = self.current, entry.id == id,
+                  entry.isLocal, !entry.isVideo, entry.source.hasPrefix("/") else { return nil }
+            return entry.recordingCode
+        }
+        nowPlaying.haptics.videoID = { [weak self] id in
+            guard let self, let entry = self.current, entry.id == id, !entry.isVideo,
+                  self.resolvedOrigin[id] != .substitute else { return nil }
+            return entry.videoId
+        }
         debugLog.record("audio mixing preference restored value=\(mixWithOtherAudio) saved=\(UserDefaults.standard.object(forKey: "mix_with_other_audio") != nil)")
 #endif
         LoadingMonitor.shared.attach(self)
@@ -863,6 +890,12 @@ final class PlaybackController {
                 self.position = self.playbackPosition
                 self.positionSampledAt = Date()
                 self.nowPlaying.update(position: self.position)
+#if os(iOS)
+                if self.nowPlaying.haptics.beatsEnabled {
+                    self.nowPlaying.haptics.tick(id: self.current?.id, source: self.loadedSourcePath,
+                                                position: self.position, rate: self.playbackRate)
+                }
+#endif
                 if let sample = self.pendingPlaybackLatency,
                    sample.entryID == self.current?.id,
                    let resolvedAt = sample.resolvedAt,
@@ -1104,7 +1137,15 @@ final class PlaybackController {
     /// Independent pitch shift in semitones, −12…+12. 0 = neutral.
     var pitchSemitones: Float = 0.0
 
-    var resolvedOrigin: [String: ResolvedSource.Origin] = [:]
+    var resolvedOrigin: [String: ResolvedSource.Origin] = [:] {
+        didSet {
+#if os(iOS)
+            if let id = current?.id, oldValue[id] != resolvedOrigin[id] {
+                nowPlaying.haptics.recordingMatched(for: id)
+            }
+#endif
+        }
+    }
     var resolvedProviderName: [String: String] = [:]
 
 

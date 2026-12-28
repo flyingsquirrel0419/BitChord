@@ -253,7 +253,9 @@ object LyricsRepository {
         LyricsSource.BETTER_LYRICS -> BetterLyrics.lyrics(title, artist, durationMs, album)
         LyricsSource.BETTER_LYRICS_PORTATO -> BetterLyrics.portato(title, artist, durationMs, album)
         LyricsSource.LYRICS_PLUS -> LyricsPlus.lyrics(title, artist, durationMs, album, isrc)
-        LyricsSource.LRC_RED -> LrcRed.lyrics(title, artist, durationMs, isrc ?: hit?.isrc)
+        LyricsSource.LRC_RED -> LrcRed.lyrics(title, artist, durationMs, isrc ?: hit?.isrc) { matched ->
+            if (artist.isNotBlank() && durationMs > 0 && rememberedIsrc(videoId) == null) remember(videoId, matched)
+        }
         LyricsSource.BINI_LYRICS ->
             (hit?.let { BiniLyrics.lyricsFor(it) }
                 ?: BiniLyrics.lyrics(title, artist, durationMs, album, isrc))
@@ -376,9 +378,12 @@ object LyricsRepository {
      */
     private val isrcs = BoundedLru<String, String>(REMEMBERED)
 
-    private fun remember(videoId: String, isrc: String?) {
-        if (isrc.isNullOrBlank() || videoId.isEmpty()) return
-        isrcs[videoId] = isrc
+    private val codePattern = Regex("[A-Z]{2}-?[A-Z0-9]{3}-?[0-9]{2}-?[0-9]{5}")
+
+    internal fun remember(videoId: String, isrc: String?) {
+        if (videoId.isBlank() || isrc.isNullOrBlank()) return
+        val code = isrc.trim().uppercase()
+        if (codePattern.matches(code)) isrcs[videoId] = code.replace("-", "")
     }
 
     /** Visible for tests: what is remembered for [videoId], if anything. */

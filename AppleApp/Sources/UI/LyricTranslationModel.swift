@@ -21,7 +21,7 @@ extension LyricsTranslator.Engine {
 }
 
 private func languageName(_ code: String) -> String {
-    Locale.current.localizedString(forIdentifier: code) ?? code
+    AppLanguage.selected.localizedString(forIdentifier: code) ?? code
 }
 
 /// The system owns the language packs and asks for consent before installation.

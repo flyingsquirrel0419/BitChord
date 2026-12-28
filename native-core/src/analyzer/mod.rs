@@ -23,6 +23,7 @@ mod vocal;
 pub use beat::Grid;
 pub use models::analyzer_ready;
 pub(crate) use models::InferenceBudget;
+pub(crate) use plan::cached_playback_beats;
 pub use plan::{
     last_analysis_sources, last_transition_edges, next_energy_dip, plan_pair,
     plan_pair_with_phrase_bars,

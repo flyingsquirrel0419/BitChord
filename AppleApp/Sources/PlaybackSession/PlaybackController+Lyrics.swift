@@ -10,6 +10,12 @@ import AVFoundation
 import AppKit
 #endif
 
+private final class CachedRecordingAdapter: LyricsBridgeRecordingCallback {
+    let notify: () -> Void
+    init(_ notify: @escaping () -> Void) { self.notify = notify }
+    func onRecording() { notify() }
+}
+
 // Lyrics: fetching, providers, per-track choice and alignment.
 extension PlaybackController {
     private func cancelLyricsAlignment() {
@@ -74,6 +80,20 @@ extension PlaybackController {
         let durationMs = Swift.Int64(knownDuration * 1000)
         lyricsNeedsDurationRefresh = !followsRoom && durationMs <= 0
         let searchStart = PlaybackDebugLog.beginTiming()
+        var recordingCallback: CachedRecordingAdapter?
+#if os(iOS)
+        let haptics = nowPlaying.haptics
+        if haptics.active && haptics.appleEnabled && !followsRoom && !entry.isVideo &&
+            resolvedOrigin[entry.id] != .substitute && entry.videoId != nil {
+            recordingCallback = CachedRecordingAdapter { [weak self] in
+                Task { @MainActor in
+                    guard let self, !self.followsRoom, self.current?.id == entry.id,
+                          self.lyricsRequestGeneration == requestGeneration else { return }
+                    self.nowPlaying.haptics.recordingMatched(for: entry.id)
+                }
+            }
+        }
+#endif
         LyricsBridge.shared.fetchWithSourceStates(
             title: entry.title,
             artist: entry.artist,
@@ -89,6 +109,9 @@ extension PlaybackController {
                           self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
+#if os(iOS)
+                    if !self.followsRoom { self.nowPlaying.haptics.recordingMatched(for: entry.id) }
+#endif
                     // The listener's choice outranks the race: when both the
                     // winner and the chosen source have lines, the chosen one
                     // is what this track sings.
@@ -107,12 +130,18 @@ extension PlaybackController {
                           self.playerTrack?.id == entry.id,
                           self.lyricsRequestGeneration == requestGeneration
                     else { return }
+#if os(iOS)
+                    if !self.followsRoom, lines?.isEmpty == false {
+                        self.nowPlaying.haptics.recordingMatched(for: entry.id)
+                    }
+#endif
                     self.lyricsProviderStates[source] = LyricsSourceState(state)
                     if let lines, !lines.isEmpty {
                         self.lyricsProviderResults[source] = lines
                     }
                 }
-            }
+            },
+            onCachedRecording: recordingCallback
         )
     }
 

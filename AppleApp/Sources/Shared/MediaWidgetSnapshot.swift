@@ -3,12 +3,16 @@ import Foundation
 /// One atomic record keeps the cover and controls on the same track.
 struct MediaWidgetSnapshot: Codable, Equatable {
     static let kind = "BitChordMediaWidget"
+    static let coverKind = "BitChordCoverWidget"
+    static let controlsKind = "BitChordControlsWidget"
+    static let lockKind = "BitChordLockTrackWidget"
     let title: String
     let artist: String
     let playing: Bool
     let canNext: Bool
     let canPrevious: Bool
     var artwork: Data?
+    var upcoming: [String]? = nil
 
     // SideInstaller signs the host as <original>.<team> and keeps the
     // extension suffix. Both processes must derive the group from the host.
@@ -24,6 +28,16 @@ struct MediaWidgetSnapshot: Codable, Equatable {
     }
 
     #if os(iOS)
+    static var languageStore: UserDefaults? {
+        let bundle = Bundle.main
+        for group in groups(bundleID: bundle.bundleIdentifier, extensionTarget: bundle.bundleURL.pathExtension == "appex") {
+            if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil {
+                return UserDefaults(suiteName: group)
+            }
+        }
+        return nil
+    }
+
     static func file() -> URL? {
         let bundle = Bundle.main
         for group in groups(bundleID: bundle.bundleIdentifier, extensionTarget: bundle.bundleURL.pathExtension == "appex") {

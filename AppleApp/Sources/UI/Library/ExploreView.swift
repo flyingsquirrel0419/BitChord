@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 
 /// Explore tab — upstream shows mood and genre categories here.
 struct ExploreView: View {
+    @Environment(\.locale) private var displayLocale
     @State private var moods = MoodGenreLoader()
     @Environment(AuthController.self) private var auth
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -26,7 +27,7 @@ struct ExploreView: View {
                 .refreshable {
                     await moods.load(force: true)
                 }
-                .task(id: auth.sessionEpoch) {
+                .task(id: "\(auth.sessionEpoch):\(displayLocale.identifier)") {
                     await moods.load(force: false)
                 }
         }

@@ -13,6 +13,8 @@ struct LocalTrack: Identifiable, Hashable {
     var durationSeconds: Double
     var artwork: Data?
     var trackNumber: UInt32 = 0
+    var genre: String = ""
+    var recordingCode: String? = nil
     /// The file's creation and modification dates, from the file system.
     ///
     /// There is no better source. A tag does not record when *you* added a file to
@@ -149,6 +151,8 @@ final class LocalLibrary {
                     durationSeconds: meta.durationSeconds,
                     artwork: nil,
                     trackNumber: meta.trackNumber,
+                    genre: meta.genre,
+                    recordingCode: MusicHapticsPolicy.recordingCode(meta.isrc),
                     dateAdded: dates.added,
                     dateModified: dates.modified,
                     artworkURL: LocalArtwork.reference(path: path)

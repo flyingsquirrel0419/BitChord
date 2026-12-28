@@ -148,7 +148,7 @@ struct SourcesView: View {
                 skippedByQuality: config.enabled && !ceilingPermits(config.kind),
                 onMetered: isMetered,
                 ceiling: ceilingLabel,
-                onClick: config.needsServer ? { editing = config } : nil,
+                onEdit: config.needsServer ? { editing = config } : nil,
                 // YouTube gets no switch at all. It needs no configuration, so a
                 // switch off it would be a switch hiding itself — and
                 // `SourceRegistry.setEnabled` refuses it there for the same reason.
@@ -361,13 +361,7 @@ struct SourcesView: View {
     }
 
     @MainActor private func check(_ config: ConfigDocument) async {
-        guard let request = sourceState.beginProbe(config) else { return }
-        let answer = await withCheckedContinuation { continuation in
-            SourceResolverBridge.shared.health(configId: config.id, callback: HealthProbe { _, name, detail in
-                continuation.resume(returning: Health(name: name, detail: detail))
-            })
-        }
-        sourceState.finishProbe(request, result: Task.isCancelled ? nil : answer)
+        await checkSourceFormats(config)
     }
 
     @MainActor private func change(_ id: String, operation: @escaping (SourceResolverBridgeActionCallback) -> Void,
@@ -457,6 +451,7 @@ struct SourcesView: View {
 /// One source: where it sits, what it is, whether it answers, and whether it is
 /// wanted.
 private struct SourceRow: View {
+    @Environment(\.locale) private var locale
     let position: Int
     let config: ConfigDocument
     let health: SourcesView.Health?
@@ -464,12 +459,14 @@ private struct SourceRow: View {
     let skippedByQuality: Bool
     let onMetered: Bool
     let ceiling: String
-    let onClick: (() -> Void)?
+    let onEdit: (() -> Void)?
     /// Nil for a source that cannot be switched off, which gets a label instead.
     let onToggle: ((Bool) -> Void)?
     let changing: Bool
     let onCheck: (() -> Void)?
     let handle: (() -> AnyView)?
+    @State private var showingDetails = false
+    @State private var editAfterDismiss = false
 
     var body: some View {
         // Dimmed for the same reason an off source is: it is not in the walk. The
@@ -478,35 +475,39 @@ private struct SourceRow: View {
         let dimmed = !config.enabled || skippedByQuality
 
         HStack(spacing: 10) {
-            Text("\(position)")
-                .font(.body)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .frame(width: 20, alignment: .trailing)
-                .opacity(dimmed ? 0.4 : 1)
-
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(.primary)
-                .frame(width: 26)
-                .opacity(dimmed ? 0.4 : 1)
-
             VStack(alignment: .leading, spacing: 3) {
-                if let onClick {
-                    Button(action: onClick) { description }
-                        .buttonStyle(.plain)
-                        .disabled(changing)
-                        .accessibilityHint("Edit this source")
-                } else {
-                    description
+                Button { showingDetails = true } label: {
+                    HStack(spacing: 10) {
+                        Text("\(position)")
+                            .font(.body)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, alignment: .trailing)
+                            .opacity(dimmed ? 0.4 : 1)
+
+                        Image(systemName: icon)
+                            .font(.title3)
+                            .foregroundStyle(.primary)
+                            .frame(width: 26)
+                            .opacity(dimmed ? 0.4 : 1)
+
+                        description
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(changing)
+                .accessibilityHint("Source details")
+
                 if let onCheck, config.enabled, health?.name == "unreachable" || health?.name == "rejected" {
                     Button("Try again", action: onCheck)
+                        .buttonStyle(.borderless)
                         .font(.caption).disabled(probing || changing)
+                        .padding(.leading, 66)
                 }
             }
-
-            Spacer(minLength: 8)
 
             if let onToggle {
                 Toggle("", isOn: Binding(get: { config.enabled }, set: onToggle))
@@ -519,22 +520,109 @@ private struct SourceRow: View {
                     .foregroundStyle(.secondary)
             }
 
-            if onClick != nil || onCheck != nil {
-                Menu {
-                    if let onClick { Button("Edit source", action: onClick) }
-                    if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .disabled(changing)
-                .accessibilityLabel("Actions for \(config.displayName)")
+            Menu {
+                Button("Source details", systemImage: "info.circle") { showingDetails = true }
+                if let onEdit { Button("Edit source", action: onEdit) }
+                if let onCheck { Button("Check again", action: onCheck).disabled(probing) }
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
+            .disabled(changing)
+            .accessibilityLabel("Actions for \(config.displayName)")
             if let handle { handle().disabled(changing) }
         }
         .padding(.vertical, 5)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
+        .sheet(isPresented: $showingDetails, onDismiss: {
+            guard editAfterDismiss else { return }
+            editAfterDismiss = false
+            onEdit?()
+        }) { details }
+    }
+
+    private var details: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Label { Text(verbatim: config.displayName).font(.headline) } icon: {
+                        Image(systemName: icon).foregroundStyle(Color.accentColor)
+                    }
+                    if onEdit != nil {
+                        Button("Edit source") {
+                            editAfterDismiss = true
+                            showingDetails = false
+                        }
+                        .disabled(changing)
+                    }
+                    LabeledContent("Priority") { Text(position, format: .number) }
+                    if let host = config.serverHost {
+                        LabeledContent("Server host") { Text(verbatim: host).textSelection(.enabled) }
+                    }
+                    LabeledContent("Playback") {
+                        if !config.enabled { Text("Off") }
+                        else if !config.isComplete { Text("Unavailable") }
+                        else if skippedByQuality { statusLine }
+                        else if onToggle == nil { Text("Always on") }
+                        else { Text("Enabled") }
+                    }
+                    if config.kind == "ADDON" {
+                        LabeledContent("Automatic renewal") {
+                            if config.refreshUrlUnavailable == true { Text(renewalDescription) }
+                            else if config.refreshEnabled == true { Text("Enabled") }
+                            else { Text("Off") }
+                        }
+                    }
+                }
+                if config.needsServer && config.enabled && config.isComplete {
+                    Section {
+                        if probing {
+                            ProgressView("Checking…")
+                        } else if let health {
+                            if health.name == "ok" {
+                                Label("Reachable", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            } else {
+                                Label("Check failed", systemImage: "exclamationmark.triangle")
+                            }
+                            LabeledContent("Last check") {
+                                Text(health.checkedAt, format: .dateTime.month().day().hour().minute().second())
+                            }
+                            if let duration = health.checkDuration(locale: locale) {
+                                LabeledContent("Check duration") {
+                                    Text(verbatim: duration)
+                                }
+                            }
+                        } else {
+                            Text("Not checked yet")
+                        }
+                        if let onCheck {
+                            Button("Check again", action: onCheck).disabled(probing || changing)
+                        }
+                    }
+                }
+                Section {
+                    SourceFormatDetails(config: config)
+                    if config.canServeLossless {
+                        Text("This source type can provide lossless audio. Quality varies by track.")
+                    } else {
+                        Text("This source type uses lossy audio.")
+                    }
+                    Text("Dolby Atmos requires an Atmos stream for this track from the source and compatible playback equipment.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } header: { Text("Sound & Quality") }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Source details")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showingDetails = false }
+                }
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 440, minHeight: 480)
+        #endif
     }
 
     private var description: some View {
@@ -635,10 +723,10 @@ private final class ListingReader: SourceResolverBridgeConfigsCallback {
 }
 
 private final class HealthProbe: SourceResolverBridgeHealthCallback {
-    private let handler: (String, String, String) -> Void
-    init(_ handler: @escaping (String, String, String) -> Void) { self.handler = handler }
-    func onResult(configId: String, health: String, detail: String) {
-        handler(configId, health, detail)
+    private let handler: (String, String, String, String) -> Void
+    init(_ handler: @escaping (String, String, String, String) -> Void) { self.handler = handler }
+    func onResult(configId: String, health: String, detail: String, formats: String) {
+        handler(configId, health, detail, formats)
     }
 }
 
@@ -658,4 +746,39 @@ private final class NoReply: SourceResolverBridgeActionCallback {
 /// *which* connection, and a ceiling on its own cannot say that.
 private var isMetered: Bool {
     SourceResolverBridge.shared.activeConnectionIsMetered()
+}
+
+@MainActor func checkSourceFormats(_ config: ConfigDocument) async {
+    let sourceState = SourceListState.shared
+    guard let request = sourceState.beginProbe(config) else { return }
+    let start = ContinuousClock.now
+    let answer = await withCheckedContinuation { continuation in
+        SourceResolverBridge.shared.health(configId: config.id, callback: HealthProbe { _, name, detail, formats in
+            continuation.resume(returning: SourceHealthSnapshot(name: name, detail: detail, duration: start.duration(to: .now), formats: formats))
+        })
+    }
+    sourceState.finishProbe(request, result: Task.isCancelled ? nil : answer)
+}
+
+struct SourceFormatDetails: View {
+    let config: ConfigDocument
+
+    var body: some View {
+        let state = SourceListState.shared
+        if config.kind == "YOUTUBE" || config.kind == "JIOSAAVN" {
+            LabeledContent("Audio formats") { Text(verbatim: config.kind == "YOUTUBE" ? "Opus · AAC" : "AAC") }
+        } else if config.kind == "ADDON" {
+            LabeledContent("Formats in search results") {
+                if let result = state.health[config.id] {
+                    if result.formats.isEmpty { Text("Unavailable") }
+                    else { Text(verbatim: result.formats) }
+                } else { Text("Not checked yet") }
+            }
+        } else if state.lastFormats[config.id] == nil {
+            LabeledContent("Audio formats") { Text("Unavailable") }
+        }
+        if let last = state.lastFormats[config.id] {
+            LabeledContent("Last decoded audio") { Text(verbatim: last) }
+        }
+    }
 }

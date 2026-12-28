@@ -116,14 +116,15 @@ final class MoodGenreLoader {
     enum Phase { case loading, loaded([MoodGenreSection]), failed(String) }
 
     private(set) var phase: Phase = .loading
-    private var loadedGeneration: Int64?
+    private var loadedContext: PageContext?
     private var requestID = UUID()
 
     func load(force: Bool) async {
         let generation = PageSession.generation()
         let id = UUID(); requestID = id
-        if loadedGeneration != generation { phase = .loading }
-        loadedGeneration = generation
+        let current = PageSession.capture()
+        if loadedContext != current { phase = .loading }
+        loadedContext = current
         do {
             var sections = try await InnertubeFeed.shared.moodAndGenres(force: force)
             guard generation == PageSession.generation(), requestID == id, !Task.isCancelled else { return }

@@ -60,9 +60,11 @@ class AddonSource(override val config: SourceConfig) : MusicSource, ConfigBacked
         // addon that never published one under a guessable name is still working.
         // So the search endpoint gets the second opinion before this is called Ok.
         return client.probeSearch().fold(
-            onSuccess = { count ->
+            onSuccess = { tracks ->
+                val count = tracks.size
+                val formats = tracks.mapNotNull { probeCodec(it.effectiveCodec) }.distinct().sorted()
                 val name = manifest.getOrNull()?.displayName ?: displayName
-                SourceHealth.Ok(if (count > 0) "$name · $count rows" else "$name · reachable")
+                SourceHealth.Ok(if (count > 0) "$name · $count rows" else "$name · reachable", formats.joinToString(" · "))
             },
             onFailure = { failure ->
                 when (failure) {
@@ -248,3 +250,19 @@ internal fun AddonStream.toSourceStream(
 }
 
 private val LOSSLESS_CODECS = setOf("flac", "alac", "wav", "aiff", "ape", "wv", "dsf", "dff")
+
+// Only expose known labels from the sample. Provider fields can contain arbitrary data.
+internal fun probeCodec(raw: String?): String? = when (raw?.trim()?.lowercase()) {
+    "flac", "audio/flac" -> "FLAC"
+    "aac", "mp4a", "mp4a.40.2", "audio/aac" -> "AAC"
+    "opus" -> "Opus"
+    "alac" -> "ALAC"
+    "wav", "wave" -> "WAV"
+    "mp3", "audio/mpeg" -> "MP3"
+    "ogg" -> "Ogg"
+    "vorbis" -> "Vorbis"
+    "ec-3", "eac3", "e-ac-3" -> "E-AC-3"
+    "ac3", "ac-3" -> "AC-3"
+    "eac3-joc", "ec3-joc", "dolby-atmos" -> "Dolby Atmos"
+    else -> null
+}

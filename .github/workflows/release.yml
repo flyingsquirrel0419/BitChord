@@ -67,6 +67,10 @@ jobs:
           test -n "$xcode"
           sudo xcode-select -s "$xcode/Contents/Developer"
           xcodebuild -version
+      - name: Check backup encryption and settings round trip
+        run: |
+          bash scripts/check-backup-archive.sh
+          bash scripts/check-listening.sh
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -93,6 +97,10 @@ jobs:
             native-core/target
           key: build-${{ runner.os }}-${{ hashFiles('native-core/Cargo.lock', '*.gradle.kts', 'shared/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: build-${{ runner.os }}-
+      - name: Run shared Apple tests and search title checks
+        run: |
+          bash scripts/check-search-titles.sh
+          ./gradlew :shared:macosArm64Test
       - name: Build iOS IPA
         run: |
           NATIVE_TARGETS="aarch64-apple-darwin aarch64-apple-ios" scripts/build-native-core.sh
