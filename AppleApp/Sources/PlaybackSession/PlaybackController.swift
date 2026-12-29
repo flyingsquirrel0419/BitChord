@@ -140,6 +140,7 @@ final class PlaybackController {
 #if os(iOS)
             if oldValue == .playing && state != .playing { nowPlaying.haptics.suspend() }
 #endif
+            if oldValue == .playing && state != .playing { ListeningStore.shared.suspendSampling() }
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
         }

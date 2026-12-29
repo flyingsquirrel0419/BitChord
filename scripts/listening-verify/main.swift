@@ -123,6 +123,22 @@ withStore { store in
     check("and both plays", week.totalPlays == 2)
 }
 
+withStore { store in
+    func sample(_ seconds: Int) {
+        store.onSample(id: "same", title: "Song", artist: "Artist", album: nil,
+                       albumId: nil, artistId: nil, art: nil, duration: 60,
+                       at: monday.addingTimeInterval(Double(seconds)))
+    }
+    for second in 0...20 { sample(second) }
+    store.suspendSampling()
+    for second in 120...130 { sample(second) }
+    check("resume excludes paused time", near(store.summary().totalMs, 30_000))
+    check("resume preserves play progress", store.summary().totalPlays == 1)
+    store.suspendSampling()
+    for second in 200...236 { sample(second) }
+    check("resume preserves counted play", store.summary().totalPlays == 1)
+}
+
 // Listening before the week started is not part of it.
 withStore { store in
     play(store, on: previousWeek)
