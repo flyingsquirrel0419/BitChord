@@ -21,3 +21,6 @@ fi
 swiftc -D DEBUG -swift-version 5 ${args[@]+"${args[@]}"} \
     AppleApp/Sources/PlaybackSession/ListeningStore.swift scripts/listening-verify/main.swift -o "$tmp/check"
 "$tmp/check"
+swiftc -parse-as-library -D DEBUG -swift-version 5 "${args[@]}" \
+    AppleApp/Sources/PlaybackSession/ListeningStore.swift scripts/listening-verify/taste.swift -o "$tmp/taste"
+"$tmp/taste"
