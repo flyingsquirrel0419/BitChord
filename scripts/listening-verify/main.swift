@@ -143,6 +143,20 @@ withStore { store in
     check("two sessions in one day are 72 seconds", near(week.totalMs, 72_000))
 }
 
+withStore { store in
+    var writer: DispatchWorkItem?
+    store.capturePersist = { writer = $0 }
+    ListeningStore.persistenceDisabled = false
+    for tick in 0...240 {
+        store.onSample(id: "sample", title: "Song", artist: "Artist", album: nil,
+                       albumId: nil, artistId: nil, art: nil, duration: 60,
+                       at: monday.addingTimeInterval(Double(tick) / 4))
+    }
+    ListeningStore.persistenceDisabled = true
+    check("one snapshot while the writer is busy", writer != nil && store.persistSnapshotCount == 1)
+    check("all quarter-second samples recorded", near(store.summary().totalMs, 60_000))
+}
+
 // The week has an hour histogram of its own, built from its days alone: last
 // week's evening listening is not this week's peak.
 withStore { store in
