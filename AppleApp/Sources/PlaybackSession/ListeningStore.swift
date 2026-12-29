@@ -739,7 +739,15 @@ final class ListeningStore {
     private func rolloverIfNeeded(_ at: Date) {
         let key = Self.monthKey(at)
         guard open.key != key else { return }
-        writeMonth(open.snapshot())
+        // A delayed writer may not have entered the queue yet. Drain any
+        // active write and invalidate delayed work before sealing the month.
+        let closing = open.snapshot()
+        let previous = generation
+        persistQueue.sync {
+            previous.obsolete = true
+            writeMonth(closing)
+        }
+        generation = Generation()
         open = Self.readMonth(key).map(OpenBucket.from) ?? OpenBucket(key: key)
         pruneFolder()
     }

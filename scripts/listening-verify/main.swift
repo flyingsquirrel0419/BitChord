@@ -135,6 +135,21 @@ withStore { store in
     check("the year has everything", near(year.totalMs, 72_000))
 }
 
+withStore { store in
+    play(store, on: monday)
+    var delayed: DispatchWorkItem?
+    store.capturePersist = { delayed = $0 }
+    ListeningStore.persistenceDisabled = false
+    store.persist()
+    ListeningStore.persistenceDisabled = true
+    play(store, on: tuesday)
+    play(store, on: thursday)
+    delayed!.perform()
+    let file = ListeningStore.folderOverride!.appendingPathComponent("2026-03.json")
+    let saved = try! JSONDecoder().decode(ListeningStore.StoredBucket.self, from: Data(contentsOf: file))
+    check("late writer cannot truncate March", near(saved.days.values.reduce(0, +), 72_000))
+}
+
 // A sample repeated on one day keeps adding to that day, not to the month's copy.
 withStore { store in
     play(store, on: monday)
