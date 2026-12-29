@@ -71,7 +71,7 @@ extension PlaybackController {
         guard !preparedRegionSources.contains(source), regionTasks[source] == nil else { return }
         let generation = playGeneration, revision = queueNextRevision
         let trim = automixEnabled || PlatformSettings.shared.getBoolean(key: "trim_edge_silence", default: false)
-        let skip = automixEnabled || PlatformSettings.shared.getBoolean(key: "skip_non_music", default: false)
+        let skip = PlatformSettings.shared.getBoolean(key: "skip_non_music", default: false)
         let engine = self.engine
         regionTasks[source] = Task { [weak self] in
             let probe = PlaybackRegionProbe()
