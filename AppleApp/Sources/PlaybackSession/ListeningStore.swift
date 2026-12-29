@@ -289,6 +289,11 @@ final class ListeningStore {
         persist()
     }
 
+    // A new queue entry or repeat can have the same media ID.
+    func beginPlayback() {
+        currentId = nil
+    }
+
     func onStopped() {
         currentId = nil
         lastSampleAt = nil

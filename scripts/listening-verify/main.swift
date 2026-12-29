@@ -113,6 +113,20 @@ withStore { store in
     check("an artist from both days", near(week.artists.first?.ms ?? 0, 72_000))
 }
 
+withStore { store in
+    func sample(_ seconds: Int) {
+        store.onSample(id: "same", title: "Song", artist: "Artist", album: nil,
+                       albumId: nil, artistId: nil, art: nil, duration: 60,
+                       at: monday.addingTimeInterval(Double(seconds)))
+    }
+    for start in [0, 60] {
+        store.beginPlayback()
+        for second in 0...36 { sample(start + second) }
+    }
+    check("each qualified repeat counts", store.summary().totalPlays == 2)
+    check("no elapsed time between laps", near(store.summary().totalMs, 72_000))
+}
+
 // The week reaches across the month boundary: Tuesday's listening is in March's
 // file and Thursday's in April's.
 withStore { store in
