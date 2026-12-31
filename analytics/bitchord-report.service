@@ -1,0 +1,15 @@
+[Unit]
+Description=Refresh the private BitChord aggregate dashboard
+After=bitchord-usage.service
+[Service]
+Type=oneshot
+Group=ubuntu
+UMask=0027
+ProtectSystem=strict
+ReadWritePaths=/var/lib/bitchord-reports
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+WorkingDirectory=/var/lib/bitchord-reports
+ExecStart=/bin/sh -ec '/usr/bin/python3 -I /opt/bitchord-report/dashboard.py /var/lib/bitchord-usage/usage.db > snapshot.tmp && mv snapshot.tmp Analytics.html'
