@@ -10,7 +10,13 @@ def render(db):
     rows = db.execute("SELECT day,version,channel,metric,value,n FROM totals ORDER BY day").fetchall()
     payload = json.dumps(rows, separators=(",", ":")).replace("<", r"\u003c")
     now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    return Path(__file__).with_name("dashboard.html").read_text().replace("@TIME@", now).replace("@DATA@", payload)
+    labels = {}
+    for line in Path(__file__).with_name("labels.txt").read_text().splitlines():
+        language, *strings = line.split("|")
+        if len(strings) != 23 or not all(strings):
+            raise ValueError(language)
+        labels[language] = strings
+    return Path(__file__).with_name("dashboard.html").read_text().replace("@LABELS@", json.dumps(labels)).replace("@TIME@", now).replace("@DATA@", payload)
 
 
 if __name__ == "__main__":

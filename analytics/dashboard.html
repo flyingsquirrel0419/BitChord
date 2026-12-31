@@ -16,8 +16,8 @@ progress{display:block;width:100%;height:8px;accent-color:var(--blue)}footer{mar
 @media(max-width:600px){section{grid-template-columns:1fr 1fr}article{padding:14px}#groups{grid-template-columns:1fr}}
 </style>
 <header><h1>BitChord <span style="color:var(--blue)">Analytics</span></h1><small>@TIME@ · UTC</small></header>
-<nav><select id="range" aria-label="Days"><option>7</option><option selected>30</option><option>90</option><option value="0">All dates</option></select>
-<select id="channel" aria-label="Channel"><option value="">All channels</option><option>preview</option><option>stable</option></select>
+<nav><select id="lang" aria-label="🌐"></select><select id="range" aria-label="Days"><option>7</option><option selected>30</option><option>90</option><option value="0">All dates</option></select>
+<select id="channel" aria-label="Channel"><option value="">All channels</option><option value="preview">preview</option><option value="stable">stable</option></select>
 <select id="version" aria-label="Version"><option value="">All versions</option></select>
 <button id="csv">Export CSV ↓</button></nav>
 <figure><section id="cards"></section></figure>
@@ -31,7 +31,34 @@ const rows=@DATA@, $=id=>document.getElementById(id), today=new Date('@TIME@'.sl
 const day=i=>new Date(+today-i*86400000).toISOString().slice(0,10)
 const fmt=n=>n.toLocaleString(), pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—'
 for(const v of new Set(rows.map(r=>r[1]))) $('version').add(new Option(v,v))
+const labels=@LABELS@
+const language=navigator.language, short=language.split('-')[0]
+for(const code of Object.keys(labels)){
+ const name=new Intl.DisplayNames([code],{type:'language'}).of(code)
+ $('lang').add(new Option(name,code))
+}
+const region=short==='pt'?'pt-BR':short==='zh'?(/HK/i.test(language)?'zh-HK':/Hant|TW/i.test(language)?'zh-Hant':'zh-Hans'):short
+$('lang').value=labels[location.hash.slice(1)]?location.hash.slice(1):labels[language]?language:labels[region]?region:'en'
 function draw(){
+ const lang=$('lang').value,t=labels[lang]
+ document.documentElement.lang=lang
+ document.documentElement.dir=lang==='he'?'rtl':'ltr'
+ $('lang').setAttribute('aria-label',new Intl.DisplayNames([lang],{type:'language'}).of(lang))
+ for(const [index,id] of ['range','channel','version'].entries()){
+   const sel=$(id)
+   sel.setAttribute('aria-label',t[index])
+   for(const opt of sel.options){
+      if(opt.value==='0'||opt.value==='')opt.textContent=t[index]+' · '+t[11]
+      else if(id==='range'){opt.value=opt.value;opt.textContent=t[0]+' · '+opt.value}
+      else if(id==='channel')opt.textContent=t[opt.value==='stable'?21:20]
+   }
+ }
+ $('csv').textContent=t[3]+' ↓'
+ document.querySelector('figure h2').textContent=t[4]
+ document.querySelector('footer').textContent=t[22]
+ const names={Version:t[2],Channel:t[1],device:t[13],os:'iOS',wifi:'Wi-Fi',mobile:t[14],previousDayMinutes:t[15],Addons:t[16]}
+ const values={on:t[17],off:t[18],unknown:t[19],preview:t[20],stable:t[21]}
+
  const filtered=rows.filter(r=>(!$('channel').value||r[2]===$('channel').value)&&(!$('version').value||r[1]===$('version').value))
  const start=+$('range').value?day(+$('range').value-1):filtered[0]?.[0]||day(0)
  const shown=filtered.filter(r=>r[0]>=start)
@@ -39,16 +66,16 @@ function draw(){
  const monday=(today.getUTCDay()+6)%7, month=today.getUTCDate()-1
  const week=count('active','week',day(monday)), prev=count('active','week',day(monday+7),day(monday+1))
  const daily=count('active','day',day(0)), yesterday=count('active','day',day(1),day(1))
- $('cards').innerHTML=[['DAU',daily,yesterday?((daily/yesterday-1)*100).toFixed(1)+'% vs yesterday':'—'],
- ['WAU',week,'This week'],['MAU',count('active','month',day(month)),'This month'],
- ['New participants',count('new','day',start),'Selected range'],
- ['Weekly return',$('version').value||$('channel').value?'—':pct(count('returning','week',day(monday)),prev),'All versions and channels']]
+ $('cards').innerHTML=[['DAU',daily,yesterday?((daily/yesterday-1)*100).toFixed(1)+'% '+t[5]:'—'],
+ ['WAU',week,t[6]],['MAU',count('active','month',day(month)),t[7]],
+ [t[8],count('new','day',start),t[9]],
+ [t[10],$('version').value||$('channel').value?'—':pct(count('returning','week',day(monday)),prev),t[11]]]
  .map(([label,n,hint])=>'<article>'+label+'<strong>'+fmt(n)+'</strong><small>'+hint+'</small></article>').join('')
  const data=new Map()
  for(const [d,,,m,p,x] of shown) if(m==='active'&&p==='day')data.set(d,(data.get(d)||0)+x)
  const n=Math.round((today-Date.parse(start))/86400000)+1, max=Math.max(1,...data.values())
  const points=Array.from({length:n},(_,i)=>(i*990/Math.max(1,n-1)+5)+','+(145-140*(data.get(day(n-i-1))||0)/max))
- $('trend').innerHTML='<svg viewBox="0 0 1000 150" preserveAspectRatio="none"><polyline points="'+points.join(' ')+'" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="'+(n===1?5:995)+'" cy="'+points.at(-1).split(',')[1]+'" r="4" fill="currentColor"/></svg><p>'+start+'<small>Peak '+fmt(Math.max(0,...data.values()))+'</small>'+day(0)+'</p>'
+ $('trend').innerHTML='<svg viewBox="0 0 1000 150" preserveAspectRatio="none"><polyline points="'+points.join(' ')+'" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="'+(n===1?5:995)+'" cy="'+points.at(-1).split(',')[1]+'" r="4" fill="currentColor"/></svg><p>'+start+'<small>'+t[12]+' '+fmt(Math.max(0,...data.values()))+'</small>'+day(0)+'</p>'
  $('groups').replaceChildren()
  for(const metric of ['Version','Channel','device','os','AutoMix','Live Lyrics','Addons','wifi','mobile','previousDayMinutes']){
    const totals=new Map()
@@ -60,12 +87,12 @@ function draw(){
    const total=[...totals.values()].reduce((a,b)=>a+b,0)
    const card=document.createElement('article')
    const title=document.createElement('h2')
-   title.textContent=({device:'Device',os:'iOS',wifi:'Wi-Fi',mobile:'Cellular',previousDayMinutes:'Playback · min'})[metric]||metric
+   title.textContent=names[metric]||metric
    card.append(title)
    for(const [label,x] of [...totals].sort((a,b)=>b[1]-a[1])){
      const line=document.createElement('p'),bar=document.createElement('progress'),value=document.createElement('small')
      value.textContent=fmt(x)+' · '+pct(x,total)
-     line.append(label,value);bar.max=total;bar.value=x;card.append(line,bar)
+     line.append(values[label]||label,value);bar.max=total;bar.value=x;card.append(line,bar)
    }
    if(!total)card.append('—')
    $('groups').append(card)
@@ -76,5 +103,5 @@ function draw(){
    a.download='BitChord-'+day(0)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
  }
 }
-document.querySelectorAll('select').forEach(s=>s.onchange=draw);draw()
+document.querySelectorAll('select').forEach(s=>s.onchange=()=>{if(s.id==='lang')location.hash=s.value;draw()});draw()
 </script></html>
