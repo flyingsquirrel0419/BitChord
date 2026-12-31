@@ -90,9 +90,8 @@ final class ListeningStore {
     ///
     /// Updating the in-memory model is cheap and stays where it is. Encoding and
     /// writing it is not, so that half moves to a serial background queue, and
-    /// bursts are coalesced: only the newest snapshot is written, and a write
-    /// that lands while another is queued replaces it rather than joining a
-    /// queue. State below is main-thread only; the writer hops back to clear it.
+    /// bursts are coalesced before taking a snapshot. State below is
+    /// main-thread only. The writer hops back to schedule any pending work.
     private let persistQueue = DispatchQueue(
         label: "app.bitchord.BitChord.listening-persist",
         qos: .utility
@@ -101,13 +100,14 @@ final class ListeningStore {
     /// model is in memory regardless, so the exposure is at most this much
     /// listening time if the app is killed outright.
     private let persistInterval: TimeInterval = 2
-    private var pendingPersist: (month: StoredBucket, bucket: Bucket)?
+    private var persistDirty = false
     private var persistRunning = false
     // Only the serial writer accesses the flag. A restore invalidates queued snapshots.
     private final class Generation { var obsolete = false }
     private var generation = Generation()
     #if DEBUG
     var beforeRestoreWrite: ((URL) throws -> Void)?
+    private(set) var persistSnapshotCount = 0
     var capturePersist: ((DispatchWorkItem) -> Void)?
     #endif
     private var lastPersistAt = Date.distantPast
@@ -309,20 +309,28 @@ final class ListeningStore {
         #if DEBUG
         if Self.persistenceDisabled { return }
         #endif
-        pendingPersist = (open.snapshot(), bucket)
+        persistDirty = true
         schedulePersist()
     }
 
-    /// Starts a writer unless one is already running or the interval has not
-    /// elapsed. The snapshot taken in `persist` is always the newest, so a
-    /// burst of samples collapses into one write of the final state — and the
-    /// write that lands while another is queued replaces it instead of queueing
-    /// behind it.
+    // Coalesce before copying the dictionaries. Samples arriving during a
+    // write or its cooldown only mark the live state dirty.
     private func schedulePersist() {
-        guard !persistRunning, let snapshot = pendingPersist else { return }
-        pendingPersist = nil
+        guard !persistRunning, persistDirty else { return }
         persistRunning = true
-        let wait = max(0, persistInterval - Date().timeIntervalSince(lastPersistAt))
+        let wait = persistInterval - Date().timeIntervalSince(lastPersistAt)
+        if wait > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                self?.persistRunning = false
+                self?.schedulePersist()
+            }
+            return
+        }
+        persistDirty = false
+        #if DEBUG
+        persistSnapshotCount += 1
+        #endif
+        let snapshot = (month: open.snapshot(), bucket: bucket)
         let captured = generation
         let write = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -342,7 +350,7 @@ final class ListeningStore {
         #if DEBUG
         if let capturePersist { capturePersist(write); return }
         #endif
-        persistQueue.asyncAfter(deadline: .now() + wait, execute: write)
+        persistQueue.async(execute: write)
     }
 
     func rankedGenres(_ artists: [(String, Double)]) -> [Ranked] {
@@ -921,7 +929,7 @@ final class ListeningStore {
         } catch {
             throw RestoreFailure.storage
         }
-        pendingPersist = nil
+        persistDirty = false
         bucket = rebuilt
         open = next
         invalidateHistory()
