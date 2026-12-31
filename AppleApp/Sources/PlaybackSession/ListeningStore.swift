@@ -617,19 +617,70 @@ final class ListeningStore {
     }
 
     /// Latest recorded play time for each track, in milliseconds since epoch.
-    /// Replay's display summary intentionally keeps only its ten top songs;
-    /// Autoplay needs the full recency map so repeats outside that short list
-    /// still count as recently heard.
-    func lastPlayedByTrack() -> [String: Double] {
-        persist()
-        var result: [String: Double] = [:]
-        for month in collected(period: .allTime) {
-            for track in month.tracks {
-                guard let last = track.last else { continue }
-                result[track.id] = max(result[track.id] ?? 0, last)
+    struct Taste {
+        let artists: [String]
+        let genres: [Ranked]
+        let lastPlayed: [String: Double]
+    }
+
+    private struct History: Sendable {
+        var artists: [String: (name: String, ms: Double)] = [:]
+        var last: [String: Double] = [:]
+        var legacy: [String: Double] = [:]
+
+        mutating func add(_ tracks: some Sequence<Track>, _ credits: some Sequence<NameEntry>) {
+            for row in credits {
+                let name = ListeningStore.primaryArtist(row.name) ?? row.name
+                artists[name.lowercased(), default: (name, 0)].ms += row.ms
+            }
+            for track in tracks {
+                if let time = track.last { last[track.id] = max(last[track.id] ?? 0, time) }
+                if artists.isEmpty {
+                    let lead = ListeningStore.primaryArtist(track.artist) ?? track.artist
+                    legacy[lead, default: 0] += track.ms
+                }
             }
         }
-        return result
+    }
+
+    private var closedHistory: Task<History, Never>?
+    private var historyRevision = 0
+    private func invalidateHistory() {
+        historyRevision &+= 1
+        closedHistory?.cancel()
+        closedHistory = nil
+    }
+
+    // Coalesce cold reads. Only immutable months survive between requests.
+    @MainActor func autoplayTaste() async -> Taste {
+        while true {
+            let revision = historyRevision
+            let key = open.key
+            let closed = closedHistory ?? Task.detached(priority: .utility) {
+                var history = History()
+                for month in Self.monthFiles() where month != key {
+                    if Task.isCancelled { break }
+                    if let saved = Self.readMonth(month) { history.add(saved.tracks, saved.artists) }
+                }
+                return history
+            }
+            closedHistory = closed
+            let result = await Task.detached(priority: .utility) { [tracks = open.tracks, artists = open.artists] in
+                var history = await closed.value
+                history.add(tracks.values, artists.values)
+                if history.artists.isEmpty {
+                    for (name, ms) in history.legacy { history.artists[name.lowercased()] = (name, ms) }
+                }
+                let ranked = history.artists.values.sorted {
+                    $0.ms == $1.ms ? $0.name < $1.name : $0.ms > $1.ms
+                }
+                return (ranked, history.last)
+            }.value
+            guard revision == historyRevision else { continue }
+            return Taste(artists: result.0.prefix(10).map { $0.name },
+                         genres: ArtistFacts.genresEnabled ? rankedGenres(result.0) : [],
+                         lastPlayed: result.1)
+        }
     }
 
     func exportJSON() -> Data? {
@@ -760,6 +811,7 @@ final class ListeningStore {
         generation = Generation()
         open = Self.readMonth(key).map(OpenBucket.from) ?? OpenBucket(key: key)
         pruneFolder()
+        invalidateHistory()
     }
 
     /// How many days of per-day tracks a month bucket keeps. The week needs a
@@ -872,6 +924,7 @@ final class ListeningStore {
         pendingPersist = nil
         bucket = rebuilt
         open = next
+        invalidateHistory()
         #if DEBUG
         if Self.persistenceDisabled { return }
         #endif
@@ -908,7 +961,13 @@ final class ListeningStore {
         try? data.write(to: dest, options: .atomic)
     }
 
+    #if DEBUG
+    static var observeMonthRead: ((String) -> Void)?
+    #endif
     private static func readMonth(_ key: String) -> StoredBucket? {
+        #if DEBUG
+        observeMonthRead?(key)
+        #endif
         let url = folder.appendingPathComponent("\(key).json")
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(StoredBucket.self, from: data)
