@@ -138,6 +138,9 @@ final class PlaybackController {
     var state: PlaybackState = .stopped {
         didSet {
 #if os(iOS)
+            if (oldValue == .playing) != (state == .playing) {
+                UsageSharing.shared.playback(state == .playing)
+            }
             if oldValue == .playing && state != .playing { nowPlaying.haptics.suspend() }
 #endif
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
