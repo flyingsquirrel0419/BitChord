@@ -61,9 +61,13 @@ extension PlaybackController {
             index = 0
         }
         let rank = automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true)
+        // Never wait for Replay on a tap. On a cold start, applyListOrder
+        // checks that the selected row and queue still match after the read.
+        let needsTaste = rank && entries.count - index > 2
+        let cached = needsTaste ? ListeningStore.shared.latestTaste : nil
         let ordered = PlaybackQueuePolicy.orderList(
             entries, after: index, automix: rank, shuffle: useShuffle,
-            scores: rank && entries.count - index > 2 ? tasteScores(entries) : []
+            scores: cached.map { tasteScores(entries, taste: $0) } ?? []
         )
         contextContinuationTask?.cancel()
         contextContinuationTask = nil
@@ -103,6 +107,9 @@ extension PlaybackController {
         playingIndex = materializedIndex
         contextWindowInstalling = false
         playbackContextRevision &+= 1
+        defer {
+            if needsTaste && cached == nil { applyListOrder() }
+        }
         startEngineIfNeeded()
         if engineLoadedId == selected.id, current?.source == selected.source, state == .playing {
             current = queue[materializedIndex]

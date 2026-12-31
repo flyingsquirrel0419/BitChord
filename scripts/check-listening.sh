@@ -24,3 +24,11 @@ swiftc -D DEBUG -swift-version 5 ${args[@]+"${args[@]}"} \
 swiftc -parse-as-library -D DEBUG -swift-version 5 "${args[@]}" \
     AppleApp/Sources/PlaybackSession/ListeningStore.swift scripts/listening-verify/taste.swift -o "$tmp/taste"
 "$tmp/taste"
+python3 - <<'PY'
+from pathlib import Path
+import re
+for path in Path("AppleApp/Sources/PlaybackSession").glob("PlaybackController*.swift"):
+    for call in re.findall(r"\btasteScores\(([^)]*)\)", path.read_text()):
+        assert "taste:" in call, f"{path}: missing explicit taste snapshot in {call}"
+print("PASS explicit Replay snapshots for queue scoring")
+PY
