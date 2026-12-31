@@ -1,0 +1,18 @@
+"""Generate a private, self-contained dashboard. Never export the seen table."""
+import datetime
+import json
+from pathlib import Path
+import sqlite3
+import sys
+
+
+def render(db):
+    rows = db.execute("SELECT day,version,channel,metric,value,n FROM totals ORDER BY day").fetchall()
+    payload = json.dumps(rows, separators=(",", ":")).replace("<", r"\u003c")
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    return Path(__file__).with_name("dashboard.html").read_text().replace("@TIME@", now).replace("@DATA@", payload)
+
+
+if __name__ == "__main__":
+    with sqlite3.connect(Path(sys.argv[1]).resolve().as_uri() + "?mode=ro", uri=True) as connection:
+        print(render(connection))

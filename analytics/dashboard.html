@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>BitChord · Analytics</title>
+<style>
+:root{color-scheme:light dark;--fg:light-dark(#151920,#f4f6fc);--muted:light-dark(#606978,#adb8ca);--blue:light-dark(#1463d7,#78b5ff);--panel:light-dark(white,#1e222a)}
+body{background:light-dark(#f3f5f9,#101318);color:var(--fg);max-width:1100px;margin:4vh auto;padding:0 4%;font:15px system-ui}
+header,nav,p{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+small,footer{color:var(--muted)}h1{font-size:30px;letter-spacing:-1px}h2{font-size:17px;margin:0 0 16px}
+select,button{font:inherit;background:var(--panel);border:1px solid #8994a655;padding:8px 12px;border-radius:10px}
+button{color:var(--blue);cursor:pointer}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+article{padding:20px;border-radius:20px;background:var(--panel);box-shadow:0 3px 18px #19223406}
+strong{display:block;font-size:34px;margin:8px 0;font-variant-numeric:tabular-nums}p{margin:13px 0 5px}
+figure{margin:16px 0}svg{width:100%;height:145px;color:var(--blue)}
+progress{display:block;width:100%;height:8px;accent-color:var(--blue)}footer{margin:24px 0;line-height:1.7}
+@media(max-width:600px){section{grid-template-columns:1fr 1fr}article{padding:14px}#groups{grid-template-columns:1fr}}
+</style>
+<header><h1>BitChord <span style="color:var(--blue)">Analytics</span></h1><small>@TIME@ · UTC</small></header>
+<nav><select id="range" aria-label="Days"><option>7</option><option selected>30</option><option>90</option><option value="0">All dates</option></select>
+<select id="channel" aria-label="Channel"><option value="">All channels</option><option>preview</option><option>stable</option></select>
+<select id="version" aria-label="Version"><option value="">All versions</option></select>
+<button id="csv">Export CSV ↓</button></nav>
+<figure><section id="cards"></section></figure>
+<figure><article><h2>Daily active installations</h2><div id="trend"></div></article></figure>
+<section id="groups"></section>
+<footer>Opt-in estimates · UTC calendar periods · Weekly and monthly counts use the first report’s version and channel.
+Distribution percentages use installation-days in the selected range. Settings indicate enablement. Playback bands refer to the previous day.
+Reload the file for a fresh snapshot.</footer>
+<script>
+const rows=@DATA@, $=id=>document.getElementById(id), today=new Date('@TIME@'.slice(0,10)+'T00:00:00Z')
+const day=i=>new Date(+today-i*86400000).toISOString().slice(0,10)
+const fmt=n=>n.toLocaleString(), pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—'
+for(const v of new Set(rows.map(r=>r[1]))) $('version').add(new Option(v,v))
+function draw(){
+ const filtered=rows.filter(r=>(!$('channel').value||r[2]===$('channel').value)&&(!$('version').value||r[1]===$('version').value))
+ const start=+$('range').value?day(+$('range').value-1):filtered[0]?.[0]||day(0)
+ const shown=filtered.filter(r=>r[0]>=start)
+ const count=(metric,period,first,last=day(0))=>filtered.reduce((n,[d,,,m,p,x])=>n+(m===metric&&period===p&&d>=first&&d<=last?x:0),0)
+ const monday=(today.getUTCDay()+6)%7, month=today.getUTCDate()-1
+ const week=count('active','week',day(monday)), prev=count('active','week',day(monday+7),day(monday+1))
+ const daily=count('active','day',day(0)), yesterday=count('active','day',day(1),day(1))
+ $('cards').innerHTML=[['DAU',daily,yesterday?((daily/yesterday-1)*100).toFixed(1)+'% vs yesterday':'—'],
+ ['WAU',week,'This week'],['MAU',count('active','month',day(month)),'This month'],
+ ['New participants',count('new','day',start),'Selected range'],
+ ['Weekly return',$('version').value||$('channel').value?'—':pct(count('returning','week',day(monday)),prev),'All versions and channels']]
+ .map(([label,n,hint])=>'<article>'+label+'<strong>'+fmt(n)+'</strong><small>'+hint+'</small></article>').join('')
+ const data=new Map()
+ for(const [d,,,m,p,x] of shown) if(m==='active'&&p==='day')data.set(d,(data.get(d)||0)+x)
+ const n=Math.round((today-Date.parse(start))/86400000)+1, max=Math.max(1,...data.values())
+ const points=Array.from({length:n},(_,i)=>(i*990/Math.max(1,n-1)+5)+','+(145-140*(data.get(day(n-i-1))||0)/max))
+ $('trend').innerHTML='<svg viewBox="0 0 1000 150" preserveAspectRatio="none"><polyline points="'+points.join(' ')+'" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="'+(n===1?5:995)+'" cy="'+points.at(-1).split(',')[1]+'" r="4" fill="currentColor"/></svg><p>'+start+'<small>Peak '+fmt(Math.max(0,...data.values()))+'</small>'+day(0)+'</p>'
+ $('groups').replaceChildren()
+ for(const metric of ['Version','Channel','device','os','AutoMix','Live Lyrics','Addons','wifi','mobile','previousDayMinutes']){
+   const totals=new Map()
+   for(const [,v,c,m,p,x] of shown){
+     const label=metric==='Version'?v:metric==='Channel'?c:null
+     if(label?m!=='active'||p!=='day':m!==metric)continue
+     totals.set(label||p,(totals.get(label||p)||0)+x)
+   }
+   const total=[...totals.values()].reduce((a,b)=>a+b,0)
+   const card=document.createElement('article')
+   const title=document.createElement('h2')
+   title.textContent=({device:'Device',os:'iOS',wifi:'Wi-Fi',mobile:'Cellular',previousDayMinutes:'Playback · min'})[metric]||metric
+   card.append(title)
+   for(const [label,x] of [...totals].sort((a,b)=>b[1]-a[1])){
+     const line=document.createElement('p'),bar=document.createElement('progress'),value=document.createElement('small')
+     value.textContent=fmt(x)+' · '+pct(x,total)
+     line.append(label,value);bar.max=total;bar.value=x;card.append(line,bar)
+   }
+   if(!total)card.append('—')
+   $('groups').append(card)
+ }
+ $('csv').onclick=()=>{
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob(['date,version,channel,metric,value,count\n'+shown.map(row=>row.join(',')).join('\n')],{type:'text/csv'}))
+   a.download='BitChord-'+day(0)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }
+}
+document.querySelectorAll('select').forEach(s=>s.onchange=draw);draw()
+</script></html>
