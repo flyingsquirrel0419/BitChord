@@ -259,6 +259,11 @@ final class ListeningStore {
         migrateV1IfNeeded()
     }
 
+    // Preserve the current play threshold across pauses and buffering.
+    func suspendSampling() {
+        lastSampleAt = nil
+    }
+
     func onSample(
         id: String, title: String, artist: String, album: String?,
         albumId: String?, artistId: String?, art: String?, duration: Double,
