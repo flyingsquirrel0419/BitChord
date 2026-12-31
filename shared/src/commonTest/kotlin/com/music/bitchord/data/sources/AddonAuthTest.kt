@@ -38,6 +38,8 @@ class AddonAuthTest {
         assertEquals("addon.example.com", AddonAuth.normalizeHost(" Addon.Example.COM. "))
         assertEquals("addon.example.com", AddonAuth.normalizeHost("addon.example.com:443"))
         assertEquals("addon.example.com", AddonAuth.normalizeHost("[addon.example.com]"))
+        assertEquals("::1", AddonAuth.normalizeHost("[::1]:8443"))
+        assertEquals("fe80::1", AddonAuth.normalizeHost("fe80::1"))
         assertEquals("addon.example.com", AddonAuth.normalizeHost("ADDON.example.com..."))
     }
 
@@ -81,7 +83,7 @@ class AddonAuthTest {
         assertEquals("AAA", AddonAuth.b64url(byteArrayOf(0, 0)))
         assertEquals("AAAA", AddonAuth.b64url(byteArrayOf(0, 0, 0)))
         assertEquals("Zm9vYmFy", AddonAuth.b64url("foobar".encodeToByteArray()))
-        assertEquals("-_", AddonAuth.b64url(byteArrayOf(0xfb.toByte(), 0xff.toByte())))
+        assertEquals("-_8", AddonAuth.b64url(byteArrayOf(0xfb.toByte(), 0xff.toByte())))
     }
 
     @Test

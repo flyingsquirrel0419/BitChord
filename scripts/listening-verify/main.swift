@@ -1,5 +1,4 @@
 import Foundation
-import BitChordShared
 
 /// The genre lookup needs Last.fm and a cache folder; Replay only asks whether
 /// it is on. Stubbed so this check is the store and nothing else.
@@ -153,6 +152,79 @@ withStore { store in
     let hour = Calendar.current.component(.hour, from: tuesday.addingTimeInterval(9 * 3600))
     check("the week's hours are its own", near(week.hourOfDay.reduce(0, +), 36_000))
     check("and peak where it was played", week.hourOfDay.indices.max(by: { week.hourOfDay[$0] < week.hourOfDay[$1] }) == hour)
+}
+
+// Exercise both a legacy month array and the envelope used by encrypted backups.
+withStore { store in
+    typealias Month = ListeningStore.StoredBucket
+    let folder = ListeningStore.folderOverride!
+    let key = ListeningStore.monthKey()
+    let old = folder.appendingPathComponent("2001-01.json")
+    let current = folder.appendingPathComponent("\(key).json")
+    let first = folder.appendingPathComponent("2002-01.json")
+    let original = try! JSONEncoder().encode(Month(month: "2001-01", days: [1: 4000]))
+    try! original.write(to: old)
+    play(store, id: "original", on: Date().addingTimeInterval(-60))
+    let songs = store.summary().songs.map(\.id)
+    let replacement = [Month(month: "2002-01", days: [1: 5000]), Month(month: key, days: [1: 6000])]
+    let raw = try! JSONEncoder().encode(replacement)
+    let envelope = try! JSONSerialization.data(withJSONObject: [
+        "version": 2, "months": JSONSerialization.jsonObject(with: raw)
+    ])
+    func intact() -> Bool {
+        (try? Data(contentsOf: old)) == original && !FileManager.default.fileExists(atPath: first.path)
+            && store.summary().songs.map(\.id) == songs
+    }
+    for (data, legacy) in [(raw, true), (envelope, false)] {
+        var attempts = 0
+        var applied = false
+        store.beforeRestoreWrite = { _ in
+            attempts += 1
+            if attempts == 2 { throw POSIXError(.ENOSPC) }
+        }
+        do {
+            try store.importJSON(data, allowLegacy: legacy) { applied = true; return true }
+            check("disk full must fail", false)
+        } catch ListeningStore.RestoreFailure.storage {
+            check("second write failed before source changes, legacy=\(legacy)", attempts == 2 && !applied)
+            check("disk and in-memory history survive ENOSPC", intact())
+        } catch { check("storage error reported", false) }
+    }
+    // Also exercise a real Foundation write failure by blocking the second destination.
+    var blocked: URL?
+    store.beforeRestoreWrite = { file in
+        if file.lastPathComponent == "\(key).json" {
+            blocked = file
+            try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        }
+    }
+    check("failed atomic write aborts restore", (try? store.importJSON(envelope)) == nil && intact())
+    check("failed staging folder removed", blocked.map {
+        !FileManager.default.fileExists(atPath: $0.deletingLastPathComponent().path)
+    } == true)
+    store.beforeRestoreWrite = nil
+    do {
+        try store.importJSON(envelope, allowLegacy: false) { false }
+        check("source failure must fail", false)
+    } catch ListeningStore.RestoreFailure.sources {
+        check("source failure rolls back the entire folder", intact())
+    } catch { check("source error reported", false) }
+    for bad in [[replacement[0], replacement[0]], [Month(month: "2002-13")], []] {
+        let data = try! JSONEncoder().encode(bad)
+        check("reject invalid months without changes", (try? store.importJSON(data)) == nil && intact())
+    }
+    var delayed: DispatchWorkItem?
+    store.capturePersist = { delayed = $0 }
+    ListeningStore.persistenceDisabled = false
+    store.persist()
+    ListeningStore.persistenceDisabled = true
+    try! store.importJSON(envelope, allowLegacy: false)
+    delayed!.perform()
+    let saved = try! JSONDecoder().decode(Month.self, from: Data(contentsOf: current))
+    check("delayed autosave cannot overwrite the restored month", saved.days == replacement[1].days && saved.tracks.isEmpty)
+    check("successful retry replaces all months", !FileManager.default.fileExists(atPath: old.path)
+          && FileManager.default.fileExists(atPath: first.path) && FileManager.default.fileExists(atPath: current.path))
+    check("successful retry updates memory", store.summary().songs.isEmpty)
 }
 
 print("")

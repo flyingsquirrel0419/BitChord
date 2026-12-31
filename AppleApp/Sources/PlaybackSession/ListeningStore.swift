@@ -1,5 +1,7 @@
 import Foundation
-import BitChordShared
+#if canImport(Darwin)
+import Darwin
+#endif
 
 /// How far back a Replay reaches — same three chips as upstream `ReplayPeriod`.
 /// Named separately from the UI's `ReplayPeriod` so both can compile until Replay
@@ -101,6 +103,13 @@ final class ListeningStore {
     private let persistInterval: TimeInterval = 2
     private var pendingPersist: (month: StoredBucket, bucket: Bucket)?
     private var persistRunning = false
+    // Only the serial writer accesses the flag. A restore invalidates queued snapshots.
+    private final class Generation { var obsolete = false }
+    private var generation = Generation()
+    #if DEBUG
+    var beforeRestoreWrite: ((URL) throws -> Void)?
+    var capturePersist: ((DispatchWorkItem) -> Void)?
+    #endif
     private var lastPersistAt = Date.distantPast
     /// Filled by Replay during `ArtistFacts.resolve` so genre ranking is MainActor-cheap.
     var knownGenres: [String: [String]] = [:]
@@ -304,11 +313,14 @@ final class ListeningStore {
         pendingPersist = nil
         persistRunning = true
         let wait = max(0, persistInterval - Date().timeIntervalSince(lastPersistAt))
-        persistQueue.asyncAfter(deadline: .now() + wait) { [weak self] in
+        let captured = generation
+        let write = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.writeMonth(snapshot.month)
-            if let data = try? JSONEncoder().encode(snapshot.bucket) {
-                UserDefaults.standard.set(data, forKey: self.v1Key)
+            if !captured.obsolete {
+                self.writeMonth(snapshot.month)
+                if let data = try? JSONEncoder().encode(snapshot.bucket) {
+                    UserDefaults.standard.set(data, forKey: self.v1Key)
+                }
             }
             DispatchQueue.main.async {
                 self.lastPersistAt = Date()
@@ -317,6 +329,10 @@ final class ListeningStore {
                 self.schedulePersist()
             }
         }
+        #if DEBUG
+        if let capturePersist { capturePersist(write); return }
+        #endif
+        persistQueue.asyncAfter(deadline: .now() + wait, execute: write)
     }
 
     func rankedGenres(_ artists: [(String, Double)]) -> [Ranked] {
@@ -612,21 +628,21 @@ final class ListeningStore {
         return try? JSONEncoder().encode(ExportEnvelope(months: months))
     }
 
-    func importJSON(_ data: Data) {
-        if let envelope = try? JSONDecoder().decode(ExportEnvelope.self, from: data),
-           envelope.version >= 2 {
-            importMonths(envelope.months)
-            return
+    enum RestoreFailure: Error { case storage, sources }
+
+    func importJSON(_ data: Data, allowLegacy: Bool = true, commitSources: () -> Bool = { true }) throws {
+        let decoder = JSONDecoder()
+        let months: [StoredBucket]
+        if let envelope = try? decoder.decode(ExportEnvelope.self, from: data), envelope.version == 2 {
+            months = envelope.months
+        } else if allowLegacy, let rows = try? decoder.decode([StoredBucket].self, from: data) {
+            months = rows
+        } else if allowLegacy, let decoded = try? decoder.decode(Bucket.self, from: data) {
+            months = Self.monthsFromV1(decoded)
+        } else {
+            throw CocoaError(.fileReadCorruptFile)
         }
-        if let months = try? JSONDecoder().decode([StoredBucket].self, from: data),
-           months.contains(where: { !$0.month.isEmpty }) {
-            importMonths(months)
-            return
-        }
-        if let decoded = try? JSONDecoder().decode(Bucket.self, from: data) {
-            bucket = decoded
-            importMonths(Self.monthsFromV1(decoded))
-        }
+        try importMonths(months, commitSources: commitSources)
     }
 
     // MARK: - Record
@@ -768,17 +784,18 @@ final class ListeningStore {
             }
     }
 
-    private func importMonths(_ months: [StoredBucket]) {
-        Self.ensureFolder()
-        if let existing = try? FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil) {
-            for url in existing where url.pathExtension == "json" {
-                try? FileManager.default.removeItem(at: url)
-            }
+    private func importMonths(_ months: [StoredBucket], commitSources: () -> Bool = { true }) throws {
+        guard !months.isEmpty, Set(months.map(\.month)).count == months.count else {
+            throw CocoaError(.fileReadCorruptFile)
         }
         var rebuilt = Bucket()
         for month in months {
-            guard month.month.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { continue }
-            writeMonth(month)
+            guard month.version == 1,
+                  month.month.range(of: #"^[0-9]{4}-(0[1-9]|1[0-2])$"#, options: .regularExpression) != nil,
+                  Set(month.tracks.map(\.id)).count == month.tracks.count,
+                  month.dayHours?.values.allSatisfy({ $0.count == 24 }) != false else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
             for track in month.tracks {
                 if var existing = rebuilt.tracks[track.id] {
                     existing.ms += track.ms
@@ -792,15 +809,60 @@ final class ListeningStore {
                 rebuilt.days["\(month.month)-\(String(format: "%02d", day))", default: 0] += ms
             }
         }
-        bucket = rebuilt
         let nowKey = Self.monthKey()
-        open = Self.readMonth(nowKey).map(OpenBucket.from) ?? OpenBucket(key: nowKey)
-        persist()
+        let next = months.first { $0.month == nowKey }.map(OpenBucket.from) ?? OpenBucket(key: nowKey)
+        let mirror = try JSONEncoder().encode(rebuilt)
+        let live = Self.folder
+        let staging = live.deletingLastPathComponent().appendingPathComponent(".restore-\(UUID())", isDirectory: true)
+        let files = FileManager.default
+        var keepOriginal = false
+        defer { if !keepOriginal { try? files.removeItem(at: staging) } }
+        func exchange() throws {
+            guard renamex_np(staging.path, live.path, UInt32(RENAME_SWAP)) == 0 else {
+                throw RestoreFailure.storage
+            }
+        }
+        do {
+            try files.createDirectory(at: live, withIntermediateDirectories: true)
+            try files.createDirectory(at: staging, withIntermediateDirectories: false)
+            for month in months {
+                let file = staging.appendingPathComponent("\(month.month).json")
+                #if DEBUG
+                try beforeRestoreWrite?(file)
+                #endif
+                try JSONEncoder().encode(month).write(to: file, options: .atomic)
+            }
+            let previous = generation
+            try persistQueue.sync {
+                try exchange()
+                previous.obsolete = true
+            }
+            generation = Generation()
+            guard commitSources() else {
+                // Keep the original directory if even the rollback fails.
+                keepOriginal = true
+                try exchange()
+                keepOriginal = false
+                persist()
+                throw RestoreFailure.sources
+            }
+        } catch let error as RestoreFailure {
+            throw error
+        } catch {
+            throw RestoreFailure.storage
+        }
+        pendingPersist = nil
+        bucket = rebuilt
+        open = next
+        #if DEBUG
+        if Self.persistenceDisabled { return }
+        #endif
+        UserDefaults.standard.set(mirror, forKey: v1Key)
     }
 
     private func migrateV1IfNeeded() {
         guard Self.monthFiles().isEmpty, !bucket.tracks.isEmpty || !bucket.days.isEmpty else { return }
-        importMonths(Self.monthsFromV1(bucket))
+        try? importMonths(Self.monthsFromV1(bucket))
     }
 
     private static func monthsFromV1(_ v1: Bucket) -> [StoredBucket] {
@@ -824,11 +886,8 @@ final class ListeningStore {
     private func writeMonth(_ stored: StoredBucket) {
         Self.ensureFolder()
         let dest = Self.folder.appendingPathComponent("\(stored.month).json")
-        let tmp = Self.folder.appendingPathComponent("\(stored.month).json.tmp")
         guard let data = try? JSONEncoder().encode(stored) else { return }
-        try? data.write(to: tmp, options: .atomic)
-        try? FileManager.default.removeItem(at: dest)
-        try? FileManager.default.moveItem(at: tmp, to: dest)
+        try? data.write(to: dest, options: .atomic)
     }
 
     private static func readMonth(_ key: String) -> StoredBucket? {

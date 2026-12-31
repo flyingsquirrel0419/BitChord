@@ -36000,1418 +36000,946 @@
         }
       }
     },
-    "Karaoke": {
+    "Backup password": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Backup password"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Backup-Passwort"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Contraseña de la copia"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoké"
+            "value": "Mot de passe de sauvegarde"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "קריוקי"
+            "value": "סיסמת הגיבוי"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "कराओके"
+            "value": "बैकअप पासवर्ड"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Kata sandi cadangan"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Password del backup"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "カラオケ"
+            "value": "バックアップのパスワード"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "노래방"
+            "value": "백업 암호"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Hasło kopii zapasowej"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaokê"
+            "value": "Senha do backup"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Караоке"
+            "value": "Пароль резервной копии"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "คาราโอเกะ"
+            "value": "รหัสผ่านข้อมูลสำรอง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Yedek parolası"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Karaoke"
+            "value": "Mật khẩu bản sao lưu"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "卡拉 OK"
+            "value": "备份密码"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "卡拉 OK"
+            "value": "備份密碼"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "卡拉 OK"
+            "value": "備份密碼"
           }
         }
       }
     },
-    "Pitch": {
+    "Encrypted settings, addons and listening history": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pitch"
+            "value": "Encrypted settings, addons and listening history"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tonhöhe"
+            "value": "Verschlüsselte Einstellungen, Erweiterungen und Hörverlauf"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tono"
+            "value": "Ajustes, complementos e historial de escucha cifrados"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hauteur"
+            "value": "Réglages, extensions et historique d’écoute chiffrés"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "גובה הצליל"
+            "value": "הגדרות, תוספים והיסטוריית האזנה מוצפנים"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "सुर"
+            "value": "एन्क्रिप्ट की गई सेटिंग, ऐड-ऑन और सुनने का इतिहास"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tinggi nada"
+            "value": "Pengaturan, pengaya, dan riwayat dengar terenkripsi"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tonalità"
+            "value": "Impostazioni, estensioni e cronologia di ascolto crittografate"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "キー"
+            "value": "設定、アドオン、再生履歴を暗号化"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "음정"
+            "value": "설정, 애드온, 청취 기록을 암호화한 파일"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wysokość dźwięku"
+            "value": "Zaszyfrowane ustawienia, dodatki i historia słuchania"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tom"
+            "value": "Ajustes, extensões e histórico de reprodução criptografados"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Высота тона"
+            "value": "Зашифрованные настройки, дополнения и история прослушивания"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ระดับเสียงดนตรี"
+            "value": "การตั้งค่า ส่วนเสริม และประวัติการฟังที่เข้ารหัส"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ses perdesi"
+            "value": "Şifreli ayarlar, eklentiler ve dinleme geçmişi"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cao độ"
+            "value": "Cài đặt, tiện ích và lịch sử nghe đã mã hóa"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音调"
+            "value": "加密的设置、插件和收听历史"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "音高"
+            "value": "加密的設定、附加元件與聆聽記錄"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "音高"
+            "value": "已加密的設定、附加元件及聆聽記錄"
           }
         }
       }
     },
-    "Speed": {
+    "Use at least 8 characters. Keep this password to restore your backup.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speed"
+            "value": "Use at least 8 characters. Keep this password to restore your backup."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tempo"
+            "value": "Mindestens 8 Zeichen. Bewahre das Passwort zum Wiederherstellen auf."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocidad"
+            "value": "Usa al menos 8 caracteres. Guarda la contraseña para restaurar la copia."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vitesse"
+            "value": "Utilisez au moins 8 caractères. Conservez ce mot de passe pour restaurer la sauvegarde."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "מהירות"
+            "value": "יש להשתמש ב־8 תווים לפחות ולשמור את הסיסמה לשחזור הגיבוי."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "गति"
+            "value": "कम से कम 8 अक्षर इस्तेमाल करें। बैकअप बहाल करने के लिए पासवर्ड संभालकर रखें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kecepatan"
+            "value": "Gunakan minimal 8 karakter. Simpan kata sandi ini untuk memulihkan cadangan."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocità"
+            "value": "Usa almeno 8 caratteri. Conserva la password per ripristinare il backup."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "再生速度"
+            "value": "8文字以上で入力してください。復元に必要なため、パスワードを保管してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "속도"
+            "value": "8자 이상 입력하세요. 백업을 복원하려면 이 암호가 필요합니다."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prędkość"
+            "value": "Użyj co najmniej 8 znaków. Zachowaj hasło do przywrócenia kopii."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocidade"
+            "value": "Use pelo menos 8 caracteres. Guarde a senha para restaurar o backup."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скорость"
+            "value": "Введите не менее 8 символов. Сохраните пароль для восстановления копии."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ความเร็ว"
+            "value": "ใช้อย่างน้อย 8 อักขระ เก็บรหัสผ่านไว้เพื่อกู้คืนข้อมูลสำรอง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hız"
+            "value": "En az 8 karakter kullanın. Yedeği geri yüklemek için parolayı saklayın."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tốc độ"
+            "value": "Dùng ít nhất 8 ký tự. Hãy giữ mật khẩu này để khôi phục bản sao lưu."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "速度"
+            "value": "请至少输入 8 个字符。请妥善保管密码，以便恢复备份。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "速度"
+            "value": "請輸入至少 8 個字元。請保留密碼以便還原備份。"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "速度"
+            "value": "請輸入最少 8 個字元。請保存密碼以還原備份。"
           }
         }
       }
     },
-    "Get the Open-Unmix vocal model": {
+    "This can replace settings, addons and listening history. Only import trusted files.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get the Open-Unmix vocal model"
+            "value": "This can replace settings, addons and listening history. Only import trusted files."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open-Unmix-Gesangsmodell laden"
+            "value": "Einstellungen, Erweiterungen und Hörverlauf können ersetzt werden. Importiere nur vertrauenswürdige Dateien."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obtener el modelo vocal Open-Unmix"
+            "value": "Se pueden reemplazar los ajustes, los complementos y el historial de escucha. Importa solo archivos de confianza."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Obtenir le modèle vocal Open-Unmix"
+            "value": "Les réglages, les extensions et l’historique d’écoute peuvent être remplacés. Importez uniquement des fichiers fiables."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הורדת מודל השירה של Open-Unmix"
+            "value": "ההגדרות, התוספים והיסטוריית ההאזנה עשויים להתחלף. יש לייבא רק קבצים מהימנים."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open-Unmix वोकल मॉडल पाएँ"
+            "value": "सेटिंग, ऐड-ऑन और सुनने का इतिहास बदल सकते हैं। सिर्फ़ भरोसेमंद फ़ाइलें आयात करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dapatkan model vokal Open-Unmix"
+            "value": "Pengaturan, pengaya, dan riwayat dengar dapat diganti. Impor hanya berkas tepercaya."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scarica il modello vocale Open-Unmix"
+            "value": "Le impostazioni, le estensioni e la cronologia di ascolto possono essere sostituite. Importa solo file affidabili."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open-Unmixボーカルモデルを入手"
+            "value": "設定、アドオン、再生履歴が置き換わる場合があります。信頼できるファイルのみ読み込んでください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open-Unmix 보컬 모델 받기"
+            "value": "설정, 애드온, 청취 기록이 바뀔 수 있습니다. 신뢰할 수 있는 파일만 가져오세요."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pobierz model wokalu Open-Unmix"
+            "value": "Ustawienia, dodatki i historia słuchania mogą zostać zastąpione. Importuj tylko zaufane pliki."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baixar o modelo vocal Open-Unmix"
+            "value": "Isso pode substituir ajustes, extensões e histórico de reprodução. Importe apenas arquivos confiáveis."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Загрузить вокальную модель Open-Unmix"
+            "value": "Настройки, дополнения и история прослушивания могут быть заменены. Импортируйте только проверенные файлы."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ดาวน์โหลดโมเดลเสียงร้อง Open-Unmix"
+            "value": "อาจมีการแทนที่การตั้งค่า ส่วนเสริม และประวัติการฟัง โปรดนำเข้าเฉพาะไฟล์ที่เชื่อถือได้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open-Unmix vokal modelini indir"
+            "value": "Ayarlar, eklentiler ve dinleme geçmişi değişebilir. Yalnızca güvenilir dosyaları içe aktarın."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tải mô hình giọng hát Open-Unmix"
+            "value": "Cài đặt, tiện ích và lịch sử nghe có thể bị thay thế. Chỉ nhập tệp đáng tin cậy."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "获取 Open-Unmix 人声模型"
+            "value": "可能会替换设置、插件和收听历史。请仅导入可信文件。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "取得 Open-Unmix 人聲模型"
+            "value": "可能會取代設定、附加元件與聆聽記錄。請只輸入可信任的檔案。"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "下載 Open-Unmix 人聲模型"
+            "value": "可能會取代設定、附加元件及聆聽記錄。請只輸入可信的檔案。"
           }
         }
       }
     },
-    "Vocals": {
+    "Imported. Restart BitChord to apply all settings.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vocals"
+            "value": "Imported. Restart BitChord to apply all settings."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesang"
+            "value": "Importiert. Starte BitChord neu, um alle Einstellungen anzuwenden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voz"
+            "value": "Importación completada. Reinicia BitChord para aplicar todos los ajustes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voix"
+            "value": "Import terminé. Relancez BitChord pour appliquer tous les réglages."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "שירה"
+            "value": "הייבוא הושלם. יש להפעיל מחדש את BitChord להחלת כל ההגדרות."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "गायन"
+            "value": "आयात पूरा हुआ। सभी सेटिंग लागू करने के लिए BitChord फिर से खोलें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vokal"
+            "value": "Impor selesai. Mulai ulang BitChord untuk menerapkan semua pengaturan."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voce"
+            "value": "Importazione completata. Riavvia BitChord per applicare tutte le impostazioni."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボーカル"
+            "value": "読み込みました。すべての設定を適用するにはBitChordを再起動してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "보컬"
+            "value": "가져왔습니다. 모든 설정을 적용하려면 BitChord를 다시 실행하세요."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wokal"
+            "value": "Zaimportowano. Uruchom ponownie BitChord, aby zastosować wszystkie ustawienia."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voz"
+            "value": "Importação concluída. Reinicie o BitChord para aplicar todos os ajustes."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вокал"
+            "value": "Импорт завершён. Перезапустите BitChord, чтобы применить все настройки."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เสียงร้อง"
+            "value": "นำเข้าแล้ว เปิด BitChord ใหม่เพื่อใช้การตั้งค่าทั้งหมด"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vokal"
+            "value": "İçe aktarıldı. Tüm ayarları uygulamak için BitChord’u yeniden başlatın."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Giọng hát"
+            "value": "Đã nhập. Khởi động lại BitChord để áp dụng mọi cài đặt."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "人声"
+            "value": "导入成功。请重启 BitChord 以应用全部设置。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "人聲"
+            "value": "已輸入。請重新啟動 BitChord 以套用所有設定。"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "人聲"
+            "value": "已輸入。請重新啟動 BitChord 以套用所有設定。"
           }
         }
       }
     },
-    "Four parts": {
+    "Wrong password or invalid backup": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Four parts"
+            "value": "Wrong password or invalid backup"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vier Spuren"
+            "value": "Falsches Passwort oder ungültiges Backup"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuatro pistas"
+            "value": "Contraseña incorrecta o copia no válida"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quatre pistes"
+            "value": "Mot de passe incorrect ou sauvegarde invalide"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "ארבעה ערוצים"
+            "value": "הסיסמה שגויה או שהגיבוי אינו תקין"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "चार ट्रैक"
+            "value": "गलत पासवर्ड या अमान्य बैकअप"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Empat trek"
+            "value": "Kata sandi salah atau cadangan tidak valid"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quattro tracce"
+            "value": "Password errata o backup non valido"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "4パート"
+            "value": "パスワードが違うか、バックアップが無効です"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "4파트"
+            "value": "암호가 틀렸거나 백업이 유효하지 않습니다"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cztery ścieżki"
+            "value": "Błędne hasło lub nieprawidłowa kopia"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quatro faixas"
+            "value": "Senha incorreta ou backup inválido"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "4 дорожки"
+            "value": "Неверный пароль или повреждённая копия"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "4 แทร็ก"
+            "value": "รหัสผ่านผิดหรือข้อมูลสำรองไม่ถูกต้อง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dört kanal"
+            "value": "Parola yanlış veya yedek geçersiz"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bốn bè"
+            "value": "Sai mật khẩu hoặc bản sao lưu không hợp lệ"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "四音轨"
+            "value": "密码错误或备份无效"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "四音軌"
+            "value": "密碼錯誤或備份無效"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "四聲部"
+            "value": "密碼錯誤或備份無效"
           }
         }
       }
     },
-    "Drums": {
+    "Backup failed": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drums"
+            "value": "Backup failed"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Schlagzeug"
+            "value": "Backup fehlgeschlagen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batería"
+            "value": "Error al crear la copia"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batterie"
+            "value": "Échec de la sauvegarde"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "תופים"
+            "value": "הגיבוי נכשל"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ड्रम"
+            "value": "बैकअप विफल रहा"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Drum"
+            "value": "Pencadangan gagal"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Batteria"
+            "value": "Backup non riuscito"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ドラム"
+            "value": "バックアップに失敗しました"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "드럼"
+            "value": "백업 실패"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Perkusja"
+            "value": "Nie udało się utworzyć kopii"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bateria"
+            "value": "Falha no backup"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ударные"
+            "value": "Ошибка резервного копирования"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "กลอง"
+            "value": "สำรองข้อมูลไม่สำเร็จ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Davul"
+            "value": "Yedekleme başarısız"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trống"
+            "value": "Sao lưu thất bại"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "鼓"
+            "value": "备份失败"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "鼓組"
+            "value": "備份失敗"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "鼓聲"
+            "value": "備份失敗"
           }
         }
       }
     },
-    "Bass": {
+    "Could not save listening history. Check free space and try again.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bass"
+            "value": "Could not save listening history. Check free space and try again."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bass"
+            "value": "Der Hörverlauf konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bajo"
+            "value": "No se pudo guardar el historial de escucha. Comprueba el espacio disponible e inténtalo de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Basse"
+            "value": "Impossible d’enregistrer l’historique d’écoute. Vérifiez l’espace disponible et réessayez."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "בס"
+            "value": "לא ניתן לשמור את היסטוריית ההאזנה. יש לבדוק את שטח האחסון הפנוי ולנסות שוב."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "बेस"
+            "value": "सुनने का इतिहास सेव नहीं हुआ। खाली जगह जाँचें और फिर से कोशिश करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bas"
+            "value": "Riwayat dengar tidak dapat disimpan. Periksa ruang kosong lalu coba lagi."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Basso"
+            "value": "Impossibile salvare la cronologia di ascolto. Verifica lo spazio libero e riprova."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ベース"
+            "value": "再生履歴を保存できませんでした。空き容量を確認して、もう一度お試しください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "베이스"
+            "value": "청취 기록을 저장하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bas"
+            "value": "Nie udało się zapisać historii słuchania. Sprawdź dostępne miejsce i spróbuj ponownie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baixo"
+            "value": "Não foi possível salvar o histórico de reprodução. Verifique o espaço livre e tente novamente."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Бас"
+            "value": "Не удалось сохранить историю прослушивания. Проверьте свободное место и повторите попытку."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เบส"
+            "value": "บันทึกประวัติการฟังไม่ได้ โปรดตรวจสอบพื้นที่ว่างแล้วลองอีกครั้ง"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bas"
+            "value": "Dinleme geçmişi kaydedilemedi. Boş alanı kontrol edip tekrar deneyin."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Âm trầm"
+            "value": "Không thể lưu lịch sử nghe. Hãy kiểm tra dung lượng trống và thử lại."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "贝斯"
+            "value": "无法保存收听历史。请检查可用空间后重试。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "貝斯"
+            "value": "無法儲存聆聽記錄。請檢查可用空間後再試一次。"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "低音結他"
-          }
-        }
-      }
-    },
-    "Instruments": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instruments"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instrumente"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instrumentos"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instruments"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "כלי נגינה"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "वाद्य यंत्र"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instrumen"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strumenti"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "その他の楽器"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기타 악기"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instrumenty"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Instrumentos"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Инструменты"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เครื่องดนตรี"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enstrümanlar"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nhạc cụ"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他乐器"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他樂器"
-          }
-        },
-        "zh-HK": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他樂器"
-          }
-        }
-      }
-    },
-    "Original mix": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Original mix"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Originalmix"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mezcla original"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mixage d’origine"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "מיקס מקורי"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "मूल मिक्स"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mix asli"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mix originale"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "元のミックス"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "원래 믹스"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oryginalny miks"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mixagem original"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Исходный микс"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "มิกซ์ต้นฉบับ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orijinal miks"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bản phối gốc"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原始混音"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原始混音"
-          }
-        },
-        "zh-HK": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "原本混音"
-          }
-        }
-      }
-    },
-    "Preparing mix…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparing mix…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mix wird vorbereitet…"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparando mezcla…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Préparation du mixage…"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "המיקס בהכנה…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "मिक्स तैयार हो रहा है…"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menyiapkan mix…"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparazione mix…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ミックスを準備中…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "믹스 준비 중…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przygotowywanie miksu…"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preparando mixagem…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подготовка микса…"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "กำลังเตรียมมิกซ์…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Miks hazırlanıyor…"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đang chuẩn bị bản phối…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在准备混音…"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在準備混音…"
-          }
-        },
-        "zh-HK": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在準備混音…"
-          }
-        }
-      }
-    },
-    "Four-part mixing paused to protect playback.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Four-part mixing paused to protect playback."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vier-Spur-Mix für stabile Wiedergabe pausiert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se pausó la mezcla de cuatro pistas para evitar cortes."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mixage à quatre pistes suspendu pour éviter les coupures."
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "המיקס בארבעה ערוצים הושהה כדי למנוע הפרעות בנגינה."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "प्लेबैक में रुकावट रोकने के लिए चार ट्रैक का मिक्स रोका गया।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mix empat trek dijeda agar pemutaran lancar."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mix a quattro tracce sospeso per evitare interruzioni."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "再生を安定させるため4パートのミックスを停止しました。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "재생이 끊기지 않도록 4파트 믹스를 중지했어요."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wstrzymano miks czterech ścieżek dla płynnego odtwarzania."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mixagem de quatro faixas pausada para evitar interrupções."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сведение четырёх дорожек приостановлено для плавного воспроизведения."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "หยุดมิกซ์ 4 แทร็กชั่วคราวเพื่อให้เล่นได้ต่อเนื่อง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kesintileri önlemek için dört kanallı miks duraklatıldı."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã tạm dừng phối bốn bè để tránh gián đoạn."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暂停四轨混音以保证播放流畅。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暫停四軌混音以維持播放順暢。"
-          }
-        },
-        "zh-HK": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已暫停四聲部混音以保持播放流暢。"
+            "value": "無法儲存聆聽記錄。請檢查可用空間後再試。"
           }
         }
       }
@@ -37534,6 +37062,832 @@
         }
       }
     },
+    "Bass": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bass"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bajo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basse"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "בס"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बेस"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bas"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Basso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ベース"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "베이스"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bas"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бас"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เบส"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bas"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Âm trầm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "贝斯"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "貝斯"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低音結他"
+          }
+        }
+      }
+    },
+    "Drums": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drums"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlagzeug"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batería"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batterie"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "תופים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ड्रम"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drum"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Batteria"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドラム"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드럼"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perkusja"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bateria"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ударные"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กลอง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Davul"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trống"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼓"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼓組"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼓聲"
+          }
+        }
+      }
+    },
+    "Four parts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four parts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vier Spuren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuatro pistas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quatre pistes"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ארבעה ערוצים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चार ट्रैक"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Empat trek"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quattro tracce"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4パート"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4파트"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cztery ścieżki"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quatro faixas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 дорожки"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4 แทร็ก"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dört kanal"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bốn bè"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四音轨"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四音軌"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四聲部"
+          }
+        }
+      }
+    },
+    "Four-part mixing paused to protect playback.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four-part mixing paused to protect playback."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vier-Spur-Mix für stabile Wiedergabe pausiert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se pausó la mezcla de cuatro pistas para evitar cortes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixage à quatre pistes suspendu pour éviter les coupures."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "המיקס בארבעה ערוצים הושהה כדי למנוע הפרעות בנגינה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्लेबैक में रुकावट रोकने के लिए चार ट्रैक का मिक्स रोका गया।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mix empat trek dijeda agar pemutaran lancar."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mix a quattro tracce sospeso per evitare interruzioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生を安定させるため4パートのミックスを停止しました。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생이 끊기지 않도록 4파트 믹스를 중지했어요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wstrzymano miks czterech ścieżek dla płynnego odtwarzania."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixagem de quatro faixas pausada para evitar interrupções."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сведение четырёх дорожек приостановлено для плавного воспроизведения."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หยุดมิกซ์ 4 แทร็กชั่วคราวเพื่อให้เล่นได้ต่อเนื่อง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kesintileri önlemek için dört kanallı miks duraklatıldı."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã tạm dừng phối bốn bè để tránh gián đoạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停四轨混音以保证播放流畅。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暫停四軌混音以維持播放順暢。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暫停四聲部混音以保持播放流暢。"
+          }
+        }
+      }
+    },
+    "Get the Open-Unmix vocal model": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the Open-Unmix vocal model"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Unmix-Gesangsmodell laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtener el modelo vocal Open-Unmix"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obtenir le modèle vocal Open-Unmix"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הורדת מודל השירה של Open-Unmix"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Unmix वोकल मॉडल पाएँ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dapatkan model vokal Open-Unmix"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scarica il modello vocale Open-Unmix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Unmixボーカルモデルを入手"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Unmix 보컬 모델 받기"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pobierz model wokalu Open-Unmix"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Baixar o modelo vocal Open-Unmix"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузить вокальную модель Open-Unmix"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ดาวน์โหลดโมเดลเสียงร้อง Open-Unmix"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open-Unmix vokal modelini indir"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tải mô hình giọng hát Open-Unmix"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取 Open-Unmix 人声模型"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取得 Open-Unmix 人聲模型"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下載 Open-Unmix 人聲模型"
+          }
+        }
+      }
+    },
+    "Instruments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruments"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instrumente"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instrumentos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instruments"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כלי נגינה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "वाद्य यंत्र"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instrumen"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strumenti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の楽器"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기타 악기"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instrumenty"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instrumentos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Инструменты"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เครื่องดนตรี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enstrümanlar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhạc cụ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他乐器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他樂器"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他樂器"
+          }
+        }
+      }
+    },
+    "Karaoke": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoké"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "קריוקי"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कराओके"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カラオケ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "노래방"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaokê"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Караоке"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คาราโอเกะ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karaoke"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡拉 OK"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡拉 OK"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡拉 OK"
+          }
+        }
+      }
+    },
     "Karaoke will start when your device cools down.": {
       "localizations": {
         "en": {
@@ -37648,6 +38002,596 @@
           "stringUnit": {
             "state": "translated",
             "value": "裝置冷卻後會自動開始卡拉 OK。"
+          }
+        }
+      }
+    },
+    "Original mix": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original mix"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Originalmix"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mezcla original"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixage d’origine"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מיקס מקורי"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मूल मिक्स"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mix asli"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mix originale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のミックス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원래 믹스"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oryginalny miks"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mixagem original"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исходный микс"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มิกซ์ต้นฉบับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orijinal miks"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản phối gốc"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始混音"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始混音"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原本混音"
+          }
+        }
+      }
+    },
+    "Pitch": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pitch"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonhöhe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tono"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauteur"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גובה הצליל"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सुर"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tinggi nada"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tonalità"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음정"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysokość dźwięku"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tom"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Высота тона"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ระดับเสียงดนตรี"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses perdesi"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cao độ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音调"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音高"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音高"
+          }
+        }
+      }
+    },
+    "Preparing mix…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing mix…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mix wird vorbereitet…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando mezcla…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Préparation du mixage…"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "המיקס בהכנה…"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मिक्स तैयार हो रहा है…"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menyiapkan mix…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparazione mix…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミックスを準備中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "믹스 준비 중…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przygotowywanie miksu…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparando mixagem…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подготовка микса…"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กำลังเตรียมมิกซ์…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miks hazırlanıyor…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang chuẩn bị bản phối…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备混音…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在準備混音…"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在準備混音…"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tempo"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidad"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vitesse"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מהירות"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "गति"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kecepatan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocità"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生速度"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "속도"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prędkość"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Velocidade"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скорость"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ความเร็ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hız"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tốc độ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度"
+          }
+        }
+      }
+    },
+    "Vocals": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vocals"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesang"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voix"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שירה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "गायन"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vokal"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voce"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボーカル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보컬"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wokal"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voz"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вокал"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เสียงร้อง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vokal"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giọng hát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人声"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人聲"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人聲"
           }
         }
       }

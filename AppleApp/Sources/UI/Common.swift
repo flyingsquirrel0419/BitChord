@@ -909,6 +909,8 @@ struct SongRow: View {
     var addToQueue: (() -> Void)?
     var playlistBrowseId: String? = nil
     var playlistOwned: Bool = false
+    /// Search opts in: long titles there are the ones people read to tell results apart.
+    var scrollsTitle: Bool = false
 
     @Environment(PlaybackController.self) private var controller
     @Environment(AuthController.self) private var auth
@@ -1022,6 +1024,16 @@ struct SongRow: View {
         #endif
     }
 
+    private var titleLine: some View {
+        HStack(spacing: 6) {
+            Text(entry.title)
+                .font(.body.weight(active ? .semibold : .regular))
+                .foregroundStyle(active ? Color.accentColor : .primary)
+                .lineLimit(titleLines)
+            if active { PlayingBars() }
+        }
+    }
+
     /// The lane itself, shared by both platforms' interaction wrappers.
     private var rowContent: some View {
         HStack(spacing: 12) {
@@ -1033,12 +1045,10 @@ struct SongRow: View {
                 }
             }
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(entry.title)
-                        .font(.body.weight(active ? .semibold : .regular))
-                        .foregroundStyle(active ? Color.accentColor : .primary)
-                        .lineLimit(titleLines)
-                    if active { PlayingBars() }
+                if scrollsTitle {
+                    ScrollingTitle { titleLine }
+                } else {
+                    titleLine
                 }
                 if !entry.artist.isEmpty {
                     Text(entry.artist)
@@ -1095,6 +1105,24 @@ struct SongRow: View {
         if buffering { parts.append("Buffering") }
         if let activity = DownloadStore.shared.activity(for: entry) { parts.append(activity.label) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A row title that crawls when it is too long, as the mini player's does. Larger
+/// text sizes keep the title still and let it wrap instead.
+struct ScrollingTitle<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("reduce_animation") private var reduceAnimation = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if reduceMotion || reduceAnimation || dynamicTypeSize.isAccessibilitySize {
+            content
+        } else {
+            Marquee(startDelay: 1.5) { content }
+        }
     }
 }
 

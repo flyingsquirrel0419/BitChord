@@ -100,6 +100,11 @@ struct SettingsView: View {
     @State var exportPresented = false
     @State private var importPresented = false
     @State var backupNote: String?
+    @State var backupPrompt = false
+    @State var backupPassword = ""
+    @State var pendingBackup: BackupEncryption?
+    @State var backupDocument: SettingsBackupFile?
+    @State var backupBusy = false
     @State var cacheLimitMB = SettingsView.cacheLimitMegabytes()
     @State var cacheUnlimited = SettingsView.cacheIsUnlimited()
     @AppStorage(SettingsDeepLink.requestKey) var requestedSettingsPage = ""
@@ -278,26 +283,92 @@ struct SettingsView: View {
             Button("Cancel", role: .cancel) {}
             Button("Choose File") { importPresented = true }
         } message: {
-            Text("Importing a backup replaces the settings and listening history on this device. This cannot be undone.")
+            Text("This can replace settings, addons and listening history. Only import trusted files.")
+        }
+        .alert("Backup password", isPresented: $backupPrompt) {
+            SecureField("Backup password", text: $backupPassword)
+            Button("Cancel", role: .cancel) {
+                backupPassword = ""
+                pendingBackup = nil
+            }
+            Button("OK") { processBackup() }
+                .disabled(backupPassword.count < 8)
+        } message: {
+            Text("Use at least 8 characters. Keep this password to restore your backup.")
         }
         .fileExporter(
             isPresented: $exportPresented,
-            document: SettingsBackupFile(text: BitChordBackup.exportText()),
+            document: backupDocument,
             contentType: .json,
             defaultFilename: BitChordBackup.suggestedName()
         ) { result in
+            backupDocument = nil
             if case .success = result { backupNote = "Settings exported" }
+            else { backupNote = "Backup failed" }
         }
         .fileImporter(isPresented: $importPresented, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
-            let access = url.startAccessingSecurityScopedResource()
-            defer { if access { url.stopAccessingSecurityScopedResource() } }
-            if let data = try? Data(contentsOf: url), let text = String(data: data, encoding: .utf8) {
-                backupNote = BitChordBackup.importText(text)
-                    ? "Compatible settings imported"
-                    : "Unsupported settings file"
-            } else {
-                backupNote = "Unsupported settings file"
+            backupBusy = true
+            Task { @MainActor in
+                defer { backupBusy = false }
+                let data = await Task.detached(priority: .userInitiated) {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    return try? Data(contentsOf: url)
+                }.value
+                if let data, let file = try? JSONDecoder().decode(BackupEncryption.self, from: data),
+                   file.app == "bitchord", file.version == 2 {
+                    pendingBackup = file
+                    backupPassword = ""
+                    backupPrompt = true
+                } else if let data {
+                    do {
+                        backupNote = try BitChordBackup.importText(String(decoding: data, as: UTF8.self))
+                            ? "Imported. Restart BitChord to apply all settings." : "Unsupported settings file"
+                    } catch ListeningStore.RestoreFailure.storage {
+                        backupNote = "Could not save listening history. Check free space and try again."
+                    } catch is ListeningStore.RestoreFailure {
+                        backupNote = "Backup failed"
+                    } catch {
+                        backupNote = "Unsupported settings file"
+                    }
+                } else {
+                    backupNote = "Unsupported settings file"
+                }
+            }
+        }
+    }
+
+    private func processBackup() {
+        let password = backupPassword
+        let input = pendingBackup
+        backupPassword = ""
+        pendingBackup = nil
+        backupBusy = true
+        backupNote = nil
+        Task { @MainActor in
+            defer { backupBusy = false }
+            do {
+                if let input {
+                    let archive = try await Task.detached(priority: .userInitiated) {
+                        try input.decrypt(password: password)
+                    }.value
+                    try BitChordBackup.restore(archive)
+                    backupNote = "Imported. Restart BitChord to apply all settings."
+                } else {
+                    let archive = try BitChordBackup.snapshot()
+                    let text = try await Task.detached(priority: .userInitiated) {
+                        try BackupEncryption.encrypt(archive, password: password)
+                    }.value
+                    backupDocument = SettingsBackupFile(text: text)
+                    exportPresented = true
+                }
+            } catch ListeningStore.RestoreFailure.storage {
+                backupNote = "Could not save listening history. Check free space and try again."
+            } catch is ListeningStore.RestoreFailure {
+                backupNote = "Backup failed"
+            } catch {
+                backupNote = input == nil ? "Backup failed" : "Wrong password or invalid backup"
             }
         }
     }

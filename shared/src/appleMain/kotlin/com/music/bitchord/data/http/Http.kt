@@ -44,6 +44,14 @@ import platform.Foundation.HTTPShouldHandleCookies
 import platform.Foundation.valueForHTTPHeaderField
 
 /**
+ * [location] resolved against [from]. `takeFrom` appends to the query already in
+ * the builder, and a CDN redirect repeats that query, so it is cleared first:
+ * googlevideo answers a doubled one with HTTP 400.
+ */
+internal fun redirectTarget(from: String, location: String): String =
+    URLBuilder(from).apply { parameters.clear(); takeFrom(location) }.buildString()
+
+/**
  * Apple actual of [Http] — Ktor's Darwin engine, **one** client.
  *
  * ## Why exactly one
@@ -128,7 +136,7 @@ actual object Http {
                     request.method !in setOf(HttpMethod.Get, HttpMethod.Head)) return@intercept call
                 val location = call.response.headers["Location"] ?: return@intercept call
                 val from = request.url.build().toString()
-                val destination = URLBuilder(request.url).apply { takeFrom(location) }.build().toString()
+                val destination = redirectTarget(from, location)
                 val hasProviderCookie = cookieJar.cookies?.filterIsInstance<NSHTTPCookie>()?.any { cookie ->
                     val host = request.url.host.lowercase()
                     val domain = cookie.domain.removePrefix(".").lowercase()
@@ -140,6 +148,7 @@ actual object Http {
                 if (!CredentialPolicy.mayRedirect(from, destination, credentials)) return@intercept call
                 val next = HttpRequestBuilder().apply {
                     takeFrom(request)
+                    url.parameters.clear()
                     url.takeFrom(destination)
                     if (!CredentialPolicy.sameOrigin(from, destination)) {
                         listOf("Authorization", "Cookie", "Origin", "X-Origin", "Referer", "X-Goog-Visitor-Id", "X-Goog-PageId", "X-Goog-AuthUser")

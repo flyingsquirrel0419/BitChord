@@ -1,4 +1,5 @@
 package com.music.bitchord.data.sources
+import com.music.bitchord.data.sources.addon.AddonRefresh
 
 import com.music.bitchord.data.DebugLog
 import com.music.bitchord.data.settings.AppSettings
@@ -76,6 +77,55 @@ object SourceRegistry {
     private val restored: Unit by lazy { restore() }
 
     fun init() { restored }
+    // Only pass this document to the password-protected backup writer.
+    fun backupSources(): String? = runCatching {
+        val rows = configs.value.map {
+            check(!it.refreshUrlUnavailable)
+            it.copy(baseUrl = baseUrlOf(it))
+        }
+        validateBackup(rows)
+        json.encodeToString(ListSerializer(SourceConfig.serializer()), rows)
+    }.getOrNull()
+
+    internal fun validateBackup(rows: List<SourceConfig>) {
+        require(rows.map { it.id }.distinct().size == rows.size)
+        require(BUILT_IN_KINDS.all { kind -> rows.count { it.kind == kind } == 1 })
+        for (row in rows) {
+            require(row.id.matches(Regex("[a-zA-Z0-9_-]{1,128}")))
+            if (row.kind.isUserAdded) {
+                val address = io.ktor.http.Url(row.baseUrl)
+                require(row.baseUrl.startsWith("https://", true) || row.baseUrl.startsWith("http://", true))
+                require(address.host.isNotBlank())
+            } else {
+                require(row.kind in BUILT_IN_KINDS && row.baseUrl.isEmpty())
+            }
+            if (row.refreshEnabled || row.refreshUrl.isNotEmpty()) {
+                require(row.kind == SourceKind.ADDON && AddonRefresh.validAddress(row.refreshUrl))
+            }
+        }
+    }
+
+    fun restoreBackupSources(raw: String): Boolean = runCatching {
+        val rows = json.decodeFromString(ListSerializer(SourceConfig.serializer()), raw)
+        validateBackup(rows)
+        val current = configs.value
+        check(current.none { it.refreshUrlUnavailable })
+        val next = rows.map { row ->
+            if (row.kind.isUserAdded) {
+                // Never let an old Keychain address shadow a restored URL.
+                val existing = PlatformSettings.readSecret(secretAccount(row.id))
+                check(existing.available)
+                if (existing.value != null || current.any { it.id == row.id && !it.kind.isUserAdded }) {
+                    row.copy(id = newSourceId())
+                } else row
+            } else {
+                current.single { it.kind == row.kind }.copy(enabled = row.enabled || row.kind == SourceKind.YOUTUBE)
+            }
+        }
+        publish(next)
+        true
+    }.getOrDefault(false)
+
 
     private fun restore() {
         val stored = readStored()

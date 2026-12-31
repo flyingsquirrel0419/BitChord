@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// Upstream's `MarqueeText`: idle text never moves. A line that would need an
 /// ellipsis slides to its end and back, without showing a second copy. A pass
-/// waits `startDelay`, crawls at 26 points a second, then rests five seconds.
+/// waits `startDelay`, crawls at 16 points a second, then rests five seconds.
 /// The line fades out at its end while it overflows, and at its start while it
 /// is away from its resting place.
 ///
@@ -21,7 +21,7 @@ struct Marquee<Content: View>: View {
     @State private var boxWidth: CGFloat = 0
     @State private var anchor = Date()
 
-    private static var speed: CGFloat { 26 }
+    private static var speed: CGFloat { 16 }
     private static var rest: Double { 5 }
     private static var fade: CGFloat { 20 }
 
