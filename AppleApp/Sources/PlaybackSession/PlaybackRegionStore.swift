@@ -11,7 +11,12 @@ actor SponsorBlockStore {
     private var known: [String: Cached] = [:]
     private var inFlight: [String: Task<[NonMusicSegment], Never>] = [:]
     private let file: URL
-    init(directory: URL? = nil) {
+    private let isEnabled: @Sendable () -> Bool
+
+    init(directory: URL? = nil, isEnabled: @escaping @Sendable () -> Bool = {
+        UserDefaults.standard.bool(forKey: "skip_non_music")
+    }) {
+        self.isEnabled = isEnabled
         let base = directory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("BitChord", isDirectory: true)
         file = base.appendingPathComponent("sponsorblock.json")
         if let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode([String: Cached].self, from: data) { known = saved }
@@ -25,7 +30,14 @@ actor SponsorBlockStore {
             return NonMusicSegment(start: span[0], end: span[1])
         }.sorted { $0.start < $1.start }
     }
+    func cancelIfDisabled() {
+        guard !isEnabled() else { return }
+        for task in inFlight.values { task.cancel() }
+        inFlight.removeAll()
+    }
+
     func segments(videoId: String) async -> [NonMusicSegment] {
+        guard isEnabled(), !Task.isCancelled else { return [] }
         guard videoId.range(of: "^[A-Za-z0-9_-]{11}$", options: .regularExpression) != nil else { return [] }
         if let cached = known[videoId], cached.expires > Date() { return cached.segments }
         if let task = inFlight[videoId] { return await task.value }
@@ -34,15 +46,21 @@ actor SponsorBlockStore {
                 var components = URLComponents(string: "https://sponsor.ajay.app/api/skipSegments")!
                 components.queryItems = [URLQueryItem(name: "videoID", value: videoId), URLQueryItem(name: "categories", value: "[\"music_offtopic\"]")]
                 var request = URLRequest(url: components.url!); request.timeoutInterval = 6
+                guard isEnabled(), !Task.isCancelled else { return [] }
                 let (data, response) = try await NetworkTiming.data(request)
+                guard isEnabled(), !Task.isCancelled else { return [] }
                 guard let response = response as? HTTPURLResponse else { return [] }
                 if response.statusCode == 404 { self.remember(videoId, segments: []); return [] }
                 guard response.statusCode == 200 else { return [] }
                 let result = Self.parse(data); self.remember(videoId, segments: result); return result
-            } catch { PlaybackDebugLog.shared.record("SponsorBlock unavailable: \(error)"); return [] }
+            } catch {
+                if !Task.isCancelled { PlaybackDebugLog.shared.record("SponsorBlock unavailable") }
+                return []
+            }
         }
         inFlight[videoId] = task
-        let result = await task.value; inFlight[videoId] = nil
+        let result = await task.value
+        if inFlight[videoId] == task { inFlight[videoId] = nil }
         return result
     }
     private func remember(_ id: String, segments: [NonMusicSegment]) {

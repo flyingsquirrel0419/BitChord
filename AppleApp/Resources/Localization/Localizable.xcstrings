@@ -12172,22 +12172,6 @@
         }
       }
     },
-    "Non-music segments and audible boundaries are always used by Automix.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AutoMix는 항상 음악이 아닌 구간과 소리가 시작되고 끝나는 지점을 고려합니다."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non-music segments and audible boundaries are always used by Automix."
-          }
-        }
-      }
-    },
     "Normalization": {
       "localizations": {
         "ko": {
@@ -36838,6 +36822,124 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法儲存聆聽記錄。請檢查可用空間後再試。"
+          }
+        }
+      }
+    },
+    "When enabled, SponsorBlock receives YouTube video IDs for current and queued songs and can see your IP address. AutoMix detects silence locally even when this is off.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When enabled, SponsorBlock receives YouTube video IDs for current and queued songs and can see your IP address. AutoMix detects silence locally even when this is off."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn aktiviert, erhält SponsorBlock die YouTube-Video-IDs des aktuellen Titels und der Warteschlange und kann deine IP-Adresse sehen. AutoMix erkennt Stille auch bei deaktivierter Option lokal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al activar esta opción, SponsorBlock recibe los ID de vídeo de YouTube de la canción actual y las de la cola y puede ver tu dirección IP. AutoMix detecta el silencio localmente incluso con la opción desactivada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si cette option est activée, SponsorBlock reçoit les identifiants vidéo YouTube du titre en cours et des titres en attente et peut voir votre adresse IP. AutoMix détecte les silences sur l’appareil même si cette option est désactivée."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כשהאפשרות מופעלת, SponsorBlock מקבל את מזהי סרטוני YouTube של השיר הנוכחי והשירים בתור ויכול לראות את כתובת ה־IP שלך. גם כשהאפשרות כבויה, AutoMix מזהה שקט במכשיר."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसे चालू करने पर SponsorBlock को मौजूदा और कतार में लगे गानों के YouTube वीडियो आईडी मिलते हैं और वह आपका आईपी पता देख सकता है। इसे बंद रखने पर भी AutoMix डिवाइस पर खामोशी पहचानता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jika diaktifkan, SponsorBlock menerima ID video YouTube lagu saat ini dan lagu dalam antrean serta dapat melihat alamat IP Anda. AutoMix tetap mendeteksi keheningan di perangkat saat opsi ini mati."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivi questa opzione, SponsorBlock riceve gli ID video di YouTube del brano attuale e di quelli in coda e può vedere il tuo indirizzo IP. AutoMix rileva i silenzi sul dispositivo anche con questa opzione disattivata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、再生中およびキュー内の曲の YouTube 動画 ID が SponsorBlock に送信され、IP アドレスも相手に見えます。オフでも AutoMix は端末上で無音を検出します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 옵션을 켜면 재생 중인 곡과 대기열에 있는 곡의 YouTube 동영상 ID가 SponsorBlock에 전송되며, SponsorBlock에서 IP 주소를 볼 수 있습니다. 꺼도 AutoMix는 기기에서 무음 구간을 감지합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy opcja jest włączona, SponsorBlock otrzymuje identyfikatory filmów YouTube bieżącego utworu i utworów w kolejce oraz może zobaczyć Twój adres IP. AutoMix wykrywa ciszę na urządzeniu także po wyłączeniu tej opcji."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao ativar esta opção, o SponsorBlock recebe os IDs dos vídeos do YouTube da música atual e das músicas na fila e pode ver seu endereço IP. O AutoMix detecta silêncio no dispositivo mesmo com a opção desativada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если включить эту функцию, SponsorBlock получит идентификаторы видео YouTube текущей песни и песен в очереди и сможет видеть ваш IP-адрес. Даже при отключённой функции AutoMix распознаёт тишину на устройстве."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อเปิดใช้ SponsorBlock จะได้รับรหัสวิดีโอ YouTube ของเพลงที่เล่นอยู่และเพลงในคิว และจะเห็นที่อยู่ IP ของคุณได้ แม้ปิดตัวเลือกนี้ AutoMix ยังตรวจจับช่วงเงียบบนอุปกรณ์ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu seçenek açıldığında SponsorBlock, çalan ve sıradaki şarkıların YouTube video kimliklerini alır ve IP adresinizi görebilir. Seçenek kapalıyken de AutoMix sessizliği cihazda algılar."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi bật tùy chọn này, SponsorBlock nhận mã video YouTube của bài đang phát và các bài trong hàng đợi, đồng thời có thể thấy địa chỉ IP của bạn. AutoMix vẫn phát hiện khoảng lặng trên thiết bị khi tắt tùy chọn này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，SponsorBlock 会收到当前歌曲和队列中歌曲的 YouTube 视频 ID，并能看到你的 IP 地址。关闭后，AutoMix 仍会在设备上检测静音片段。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，SponsorBlock 會收到目前歌曲和佇列中歌曲的 YouTube 影片 ID，並可看到你的 IP 位址。關閉後，AutoMix 仍會在裝置上偵測靜音片段。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，SponsorBlock 會收到正在播放及輪候播放歌曲的 YouTube 影片 ID，並可查看你的 IP 位址。關閉後，AutoMix 仍會在裝置上偵測靜音片段。"
           }
         }
       }
