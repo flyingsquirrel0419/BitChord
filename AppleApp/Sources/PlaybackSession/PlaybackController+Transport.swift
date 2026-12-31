@@ -379,6 +379,7 @@ extension PlaybackController {
                     self.loadCurrent(target, refreshAutoplay: false)
                     return
                 }
+                ListeningStore.shared.beginPlayback()
                 self.playGeneration &+= 1
                 self.resumeGeneration &+= 1
                 gate.invalidate(to: self.playGeneration)
@@ -421,6 +422,7 @@ extension PlaybackController {
     /// Going back to another song always plays it, so a restart does too.
     private func restartCurrent() {
         guard current != nil else { return }
+        ListeningStore.shared.beginPlayback()
         // A restored session would otherwise resume from its saved position.
         restoredStart = nil
         seek(to: 0)

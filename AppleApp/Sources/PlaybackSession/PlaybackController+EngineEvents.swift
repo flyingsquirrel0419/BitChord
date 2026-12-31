@@ -85,6 +85,7 @@ extension PlaybackController {
         } else {
             return
         }
+        ListeningStore.shared.beginPlayback()
         let outgoingPosition = position
         let sameSong = current?.id == queue[playingIndex].id
         cancelRecommendationFill()

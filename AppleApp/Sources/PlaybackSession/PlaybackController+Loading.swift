@@ -57,6 +57,7 @@ extension PlaybackController {
         streamRecovery.select(entry.id, resetAttempts: !freshResolution)
         nextPreparationTask?.cancel()
         nextPreparationTask = nil
+        if startAt == nil && !freshResolution { ListeningStore.shared.beginPlayback() }
         playGeneration += 1
         let generation = playGeneration
         Self.releaseObsoleteStreams(keeping: [entry.id])
