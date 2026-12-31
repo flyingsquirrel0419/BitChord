@@ -48,6 +48,11 @@ actor StreamFileCache {
         return "\(wifi)|\(cellular)|\(musicOnly)|\(codec)"
     }
     private func manifestURL(_ path: String) -> URL { URL(fileURLWithPath: path).appendingPathExtension("json") }
+    // Share verification work with edge detection. Never fingerprint a growing file.
+    func regionDigest(_ path: String, complete: Bool) -> String? {
+        complete ? hashFile(path) : nil
+    }
+
     private func hashFile(_ path: String) -> String? {
         digests.digest(path, read: DownloadStore.hashFile)
     }

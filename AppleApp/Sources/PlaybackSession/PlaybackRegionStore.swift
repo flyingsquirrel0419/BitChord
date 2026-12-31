@@ -64,7 +64,8 @@ actor PlaybackRegionStore {
     func regions(path: String, videoId: String?, trimEdges: Bool, skipSegments: Bool, complete: Bool) async -> PlaybackRegions {
         var result = PlaybackRegions(audibleStartSeconds: 0, audibleEndSeconds: nil, excluded: [])
         if trimEdges, !path.hasPrefix("http"), !Task.isCancelled {
-            let hash = complete ? DownloadStore.hashFile(path) : nil
+            let hash = await StreamFileCache.shared.regionDigest(path, complete: complete)
+            guard !Task.isCancelled else { return result }
             let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("BitChord/Boundaries", isDirectory: true)
             let file = hash.map { directory.appendingPathComponent($0 + "-v2.json") }
             if let file, let data = try? Data(contentsOf: file), let cached = try? JSONDecoder().decode(Edges.self, from: data), cached.version == 2 {
