@@ -10,6 +10,11 @@ import AppKit
 // Your data, miscellaneous and advanced options, About, and updates.
 extension SettingsView {
     func buildYourDataRows(_ rows: inout SettingsRows) {
+        #if os(iOS)
+        rows.row("Share usage statistics", "analytics", "privacy", "statistics") {
+            PushLink("Share usage statistics") { UsageChoiceView() }
+        }
+        #endif
         rows.row("Replay", "top songs", "top artists", "stats", "year", "listening") {
             Button {
                 appModel.replayPresented = true

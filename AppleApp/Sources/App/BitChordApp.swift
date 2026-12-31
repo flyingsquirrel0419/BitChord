@@ -65,6 +65,9 @@ struct BitChordApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                #if os(iOS)
+                .modifier(UsagePrompt())
+                #endif
                 .onAppear { LoadingMonitor.shared.appeared() }
                 #if os(macOS)
                 // Inside the environment calls below: the toolbar's button and
@@ -233,6 +236,9 @@ struct BitChordApp: App {
                         DiscordPresence.shared.resume()
                         #endif
                     }
+                    #if os(iOS)
+                    if phase == .background { UsageSharing.shared.checkpoint() }
+                    #endif
                     appModel.scenePhase = phase
                     LoadingMonitor.shared.setActive(phase == .active)
                     if phase == .background {
