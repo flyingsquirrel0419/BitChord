@@ -23,13 +23,16 @@ struct TasteCheck {
         }
         var reads = 0
         ListeningStore.observeMonthRead = { _ in reads += 1 }
+        precondition(store.latestTaste == nil)
         let first = await store.autoplayTaste()
         precondition(first.lastPlayed.count == 13 && first.genres.first?.name == "Pop")
         precondition(first.artists == ["Artist"] && reads == 12)
+        precondition(store.latestTaste?.lastPlayed == first.lastPlayed)
         let warm = await store.autoplayTaste()
         precondition(first.lastPlayed == warm.lastPlayed && reads == 12)
         let empty = ListeningStore.StoredBucket(month: ListeningStore.monthKey())
         try store.importJSON(JSONEncoder().encode([empty]))
+        precondition(store.latestTaste == nil)
         let restored = await store.autoplayTaste()
         precondition(restored.lastPlayed.isEmpty && restored.artists.isEmpty)
         print("12 closed months read once, zero warm reads, restore invalidates taste")

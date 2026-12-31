@@ -633,12 +633,14 @@ final class ListeningStore {
         }
     }
 
+    private(set) var latestTaste: Taste?
     private var closedHistory: Task<History, Never>?
     private var historyRevision = 0
     private func invalidateHistory() {
         historyRevision &+= 1
         closedHistory?.cancel()
         closedHistory = nil
+        latestTaste = nil
     }
 
     // Coalesce cold reads. Only immutable months survive between requests.
@@ -667,9 +669,11 @@ final class ListeningStore {
                 return (ranked, history.last)
             }.value
             guard revision == historyRevision else { continue }
-            return Taste(artists: result.0.prefix(10).map { $0.name },
+            let taste = Taste(artists: result.0.prefix(10).map { $0.name },
                          genres: ArtistFacts.genresEnabled ? rankedGenres(result.0) : [],
                          lastPlayed: result.1)
+            latestTaste = taste
+            return taste
         }
     }
 
