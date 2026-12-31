@@ -18,6 +18,8 @@ mod commands;
 mod curves;
 mod deck;
 mod fx;
+mod karaoke;
+pub use karaoke::KaraokeStem;
 mod render;
 mod state;
 mod swap_alignment;
@@ -190,6 +192,7 @@ pub fn run_mixer(
         skip_silence: false,
         // The mixer blends to interleaved stereo, so the equaliser is a single
         // stereo instance on the mixed stream.
+        karaoke: Default::default(),
         eq: EqualizerProcessor::new(device_rate, 2),
         sound_mode: SoundMode::Transparent,
         clarity_tuning: ClarityTuning::default(),

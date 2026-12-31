@@ -11,7 +11,7 @@ import AppKit
 // Sound and output preferences applied to the engine.
 extension PlaybackController {
     func updateCrossfade(seconds: Int) {
-        try? engine.setCrossfadeWindow(seconds: Double(seconds))
+        try? engine.setCrossfadeWindow(seconds: karaokeEnabled ? 0 : Double(seconds))
     }
 
     func updateSpatial(enabled: Bool) {
@@ -180,6 +180,33 @@ extension PlaybackController {
         try? engine.setSoundMode(mode: soundMode == "ENHANCED" ? .enhanced : .transparent)
         applySpatialPreference()
         scheduleLoudnessMeasurement()
+    }
+
+    nonisolated static func storedVocalReduction() -> Double {
+        let value = PlatformSettings.shared.getFloat(key: "karaoke_vocal_reduction", default: 0)
+        return value.isFinite ? Double(min(max(value, 0), 1)) : 0
+    }
+
+    func updateVocalReduction(_ value: Double) {
+        let amount = value.isFinite ? min(max(value, 0), 1) : 0
+        guard amount != vocalReduction else { return }
+        let changedState = (amount == 0) != (vocalReduction == 0)
+        vocalReduction = amount
+        PlatformSettings.shared.putFloat(key: "karaoke_vocal_reduction", value: Float(amount))
+        if started { applyVocalReduction(logChange: changedState) }
+    }
+
+    func applyVocalReduction(logChange: Bool = true) {
+        do {
+            let amount = karaokeEnabled && !karaokeBypassed ? Float(vocalReduction) : 0
+            let levels = karaokeEnabled && fourParts && !karaokeBypassed ? backingLevels : [1, 1, 1]
+            try engine.setVocalReduction(amount: amount, drums: Float(1-levels[0]), bass: Float(1-levels[1]), other: Float(1-levels[2]))
+            if logChange && debugLog.developerEnabled {
+                debugLog.record("Karaoke preference queued enabled=\(karaokeEnabled) four=\(fourParts)")
+            }
+        } catch {
+            PlaybackDebugLog.shared.record("Karaoke preference deferred until engine restart")
+        }
     }
 
     func updateClarity(preset: String? = nil, wet: Double? = nil) {

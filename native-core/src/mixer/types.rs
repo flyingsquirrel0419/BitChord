@@ -315,6 +315,9 @@ pub enum Command {
     /// Applied as resample × ratio → WSOLA ÷ ratio → resample back, so tempo
     /// is preserved and only pitch moves.
     SetPitchSemitones(f32),
+    ClearKaraokeWindows,
+    SetVocalReduction([f32;4]),
+    AttachKaraoke(Arc<super::KaraokeStem>),
     SetSkipSilence(bool),
     /// Full equaliser tuning: the ten-slot gains and Qs, the make-up preamp
     /// (computed once by the caller, never on the audio thread), and balance.

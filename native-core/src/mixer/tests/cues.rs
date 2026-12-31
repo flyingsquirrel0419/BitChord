@@ -256,6 +256,7 @@ fn the_recording_duration_takes_precedence_over_its_mix_out_anchor() {
         playback_speed: 1.0,
         pitch_semitones: 0.0,
         skip_silence: false,
+        karaoke: Default::default(),
         eq: EqualizerProcessor::new(44_100, 2),
         sound_mode: SoundMode::Transparent,
         clarity_tuning: ClarityTuning::default(),

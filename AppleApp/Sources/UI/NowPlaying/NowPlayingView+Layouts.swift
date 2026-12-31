@@ -393,9 +393,12 @@ extension NowPlayingView {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
             if pane == .lyrics {
-                lyricsToolsButton
-                    .padding(.trailing, gutter)
-                    .padding(.top, 18)
+                HStack(spacing: 8) {
+                    karaokeButton
+                    lyricsToolsButton
+                }
+                .padding(.trailing, gutter)
+                .padding(.top, 18)
             }
         }
         .overlay(alignment: .bottomTrailing) {
@@ -421,6 +424,27 @@ extension NowPlayingView {
                 Haptics.play(.expand)
                 pane = pane == .queue ? .main : .queue
             }
+        }
+    }
+
+    @ViewBuilder var karaokeButton: some View {
+        if !controller.followsRoom {
+            Button {
+                Haptics.play(.tap)
+                showKaraoke = true
+            } label: {
+                Image(systemName: controller.karaokeIndicator.symbol)
+                    .scaledFont(size: 17, weight: .semibold)
+                    .foregroundStyle(controller.karaokeIndicator.warning ? Color.orange : (controller.karaokeEnabled ? Color.mint : Color.white))
+                    .frame(width: 42, height: 42)
+                    .chromeGlass(in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Karaoke"))
+            .accessibilityValue(Text(controller.karaokeIndicator.title))
+            .help("Karaoke")
         }
     }
 

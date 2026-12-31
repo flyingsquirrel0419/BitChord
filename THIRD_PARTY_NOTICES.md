@@ -49,3 +49,10 @@ Ktor, Kotlin, kotlinx, and other transitive dependencies have their own upstream
 ## In-app acknowledgements
 
 Settings → About → **Open-source licenses** lists the shipped components and provides access to the corresponding license text and upstream notices. The same license files are available in the repository under `LICENSES/` and `AppleApp/Resources/AudioLicenses/`; individual source files retain their own copyright and license headers.
+
+### Karaoke
+
+The windowing and SCNet power-mask design follows [TeamBitChord/BitChord v1.12](https://github.com/TeamBitChord/BitChord/tree/115cde8e55dd189baed086b0a4f4f2ac4cf13348), especially StemSeparator.kt and TrackMasks.kt. The optional SCNet graph comes from that release (demixr/scnet-executorch v0.1.2 export with upstream quantization). No model weights are bundled. The app expands quantized LSTM weights locally for RTen.
+
+- [onnx-protobuf 0.2.3 source](https://crates.io/api/v1/crates/onnx-protobuf/0.2.3/download), unchanged, [MPL 2.0](LICENSES/third-party/MPL-2.0.txt).
+- [rust-protobuf and protobuf-support 3.4.0](https://github.com/stepancheg/rust-protobuf), [MIT](LICENSES/third-party/rust-protobuf.txt).

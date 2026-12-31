@@ -91,6 +91,7 @@ pub(super) struct MixerState {
     /// Independent pitch shift in semitones, −12…+12. 0 = neutral passthrough.
     pub(super) pitch_semitones: f32,
     pub(super) skip_silence: bool,
+    pub(super) karaoke: [f32;4],
     pub(super) eq: EqualizerProcessor,
     pub(super) sound_mode: SoundMode,
     pub(super) clarity_tuning: ClarityTuning,

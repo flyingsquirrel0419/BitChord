@@ -16,7 +16,7 @@ extension NowPlayingView {
     /// Compact credits row that stays at the head of the lyrics surface while
     /// the playback deck can independently slide away for focused reading.
     var lyricsHeader: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 7) {
             Button {
                 Haptics.play(.tap)
                 pane = .main
@@ -73,9 +73,10 @@ extension NowPlayingView {
                 }
                 .help(sharePicking ? "Stop picking lyrics" : "Share lyrics")
             }
+            karaokeButton
             lyricsToolsButton
         }
-        .padding(.horizontal, 24)
+        .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 14)
         .foregroundStyle(.white)

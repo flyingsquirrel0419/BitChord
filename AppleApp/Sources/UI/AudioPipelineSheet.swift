@@ -28,6 +28,7 @@ import AppKit
 /// access and CoreAudio reports the requested physical integer format and rate.
 /// This still cannot inspect processing inside a DAC after its input stream.
 struct AudioPipelineSheet: View {
+    @Environment(AppModel.self) private var appModel
     @Environment(PlaybackController.self) private var controller
     @Environment(\.dismiss) private var dismiss
     @State private var captureRunning = false
@@ -119,7 +120,7 @@ struct AudioPipelineSheet: View {
                             // is what decides whether that fade is level-flat.
                             // Measured on the blended samples; “—” until one runs.
                             row("Upgrade correlation", upgradeCorrelation)
-                            row("Active Processing", nerd?.activeStages.joined(separator: " · ") ?? "—")
+                            row("Active Processing", nerd?.activeStages.map { AppLanguage.stageName($0, language: appModel.appLanguage) }.joined(separator: " · ") ?? "—")
                             row("Converter Delay", String(format: "%.1f frames", nerd?.converterDelayFrames ?? 0))
                             row("Protection Reduction", String(format: "%.2f dB", nerd?.protectionReductionDb ?? 0))
                             row("Protection Interventions", "\(nerd?.protectionInterventions ?? 0)")
@@ -369,7 +370,7 @@ struct AudioPipelineSheet: View {
         }
         let src = nerd?.sampleRate ?? 0
         let resampling = src > 0 && device.sampleRate > 0 && src != device.sampleRate
-        if nerd?.activeStages.isEmpty == false { return "Processing active: \(nerd!.activeStages.joined(separator: ", "))" }
+        if nerd?.activeStages.isEmpty == false { return "Processing active: \(nerd!.activeStages.map { AppLanguage.stageName($0, language: appModel.appLanguage) }.joined(separator: ", "))" }
         if (nerd?.protectionInterventions ?? 0) > 0 { return "Overload protection intervened" }
         if let gain = nerd?.loudnessGainDb, gain != 0 { return "No — loudness correction active" }
         if device.sampleFormat == "PCM_16" { return "No — 16-bit quantization at the output" }

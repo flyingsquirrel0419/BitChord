@@ -8,6 +8,9 @@
 //! layers are int8. `plan.rs` trims the decoder's chunk overshoot to the window
 //! asked for so the 960-frame input is exact.
 
+mod karaoke;
+mod scnet;
+
 use super::models;
 use super::resample;
 use super::{fft, hann_window, Complex};
@@ -27,8 +30,8 @@ pub const MAX_WINDOW_SECONDS: f64 = (FIXED_FRAMES as f64 - 2.0) * HOP as f64 / S
 const LOW_HZ: f64 = 200.0;
 const HIGH_HZ: f64 = 4000.0;
 
-use rten_tensor::NdTensorView;
 use rten_tensor::prelude::*;
+use rten_tensor::NdTensorView;
 
 /// One vocal-presence value per STFT frame in [0, 1].
 pub fn track(left: &[f32], right: &[f32], rate: f64) -> Option<Vec<f32>> {
@@ -128,10 +131,24 @@ fn compute(left: &[f32], right: &[f32], sample_rate: f64) -> Option<Spectrogram>
 }
 
 fn infer(model: &rten::Model, spec: &Spectrogram) -> Option<Vec<f32>> {
+    magnitudes(model, spec, |mix, target| {
+        reduce_to_band_curve(mix, target, spec.frames)
+    })
+}
+
+fn magnitudes<T>(
+    model: &rten::Model,
+    spec: &Spectrogram,
+    consume: impl FnOnce(&[f32], &[f32]) -> T,
+) -> Option<T> {
     let input_id = *model.input_ids().first()?;
     let mix = fill_fixed_frames(&spec.values, spec.frames);
     let tensor = NdTensorView::from_data([1, CHANNELS, BINS, FIXED_FRAMES], mix.as_slice());
-    let outputs = match model.run(vec![(input_id, tensor.into())], model.output_ids(), Some(models::run_options())) {
+    let outputs = match model.run(
+        vec![(input_id, tensor.into())],
+        model.output_ids(),
+        Some(models::run_options()),
+    ) {
         Ok(outputs) => outputs,
         Err(error) => {
             // Silence here is how the analyser ends up on the DSP heuristic while
@@ -148,7 +165,7 @@ fn infer(model: &rten::Model, spec: &Spectrogram) -> Option<Vec<f32>> {
     if target.len() < CHANNELS * BINS * FIXED_FRAMES {
         return None;
     }
-    Some(reduce_to_band_curve(&mix, &target, spec.frames))
+    Some(consume(&mix, &target))
 }
 
 fn fill_fixed_frames(values: &[f32], frames: usize) -> Vec<f32> {
@@ -197,7 +214,13 @@ fn reduce_to_band_curve(mix: &[f32], target: &[f32], usable_frames: usize) -> Ve
     }
     sums.iter()
         .zip(&counts)
-        .map(|(sum, count)| if *count > 0 { (sum / *count as f64) as f32 } else { 0.0 })
+        .map(|(sum, count)| {
+            if *count > 0 {
+                (sum / *count as f64) as f32
+            } else {
+                0.0
+            }
+        })
         .collect()
 }
 
@@ -211,7 +234,8 @@ mod tests {
             .map(|i| {
                 state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
                 let noise = (state >> 8) as f32 / (1u32 << 24) as f32 - 0.5;
-                (0.4 * (i as f32 * 0.031).sin() + 0.2 * (i as f32 * 0.0071).sin() + 0.1 * noise) as f32
+                (0.4 * (i as f32 * 0.031).sin() + 0.2 * (i as f32 * 0.0071).sin() + 0.1 * noise)
+                    as f32
             })
             .collect()
     }
@@ -236,11 +260,15 @@ mod tests {
         for channel in 0..CHANNELS {
             for frame in 0..frames {
                 for (index, bin) in spectrum.iter_mut().enumerate() {
-                    *bin = Complex { re: padded[channel][frame * HOP + index] as f64 * window[index], im: 0.0 };
+                    *bin = Complex {
+                        re: padded[channel][frame * HOP + index] as f64 * window[index],
+                        im: 0.0,
+                    };
                 }
                 fft(&mut spectrum);
                 for bin in 0..BINS {
-                    values[channel * BINS * frames + bin * frames + frame] = spectrum[bin].abs() as f32;
+                    values[channel * BINS * frames + bin * frames + frame] =
+                        spectrum[bin].abs() as f32;
                 }
             }
         }
@@ -264,7 +292,11 @@ mod tests {
                         count += 1;
                     }
                 }
-                if count > 0 { (sum / count as f64) as f32 } else { 0.0 }
+                if count > 0 {
+                    (sum / count as f64) as f32
+                } else {
+                    0.0
+                }
             })
             .collect()
     }
@@ -277,13 +309,24 @@ mod tests {
         let spec = compute(&left, &right, SAMPLE_RATE).expect("a spectrogram");
         assert_eq!(spec.frames, 37);
         let reference = reference_values(&left, &right);
-        assert!(spec.values.iter().zip(&reference).all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert!(spec
+            .values
+            .iter()
+            .zip(&reference)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
 
         let mix = fill_fixed_frames(&spec.values, spec.frames);
-        let target: Vec<f32> = mix.iter().enumerate().map(|(i, v)| v * ((i % 7) as f32 / 6.0)).collect();
+        let target: Vec<f32> = mix
+            .iter()
+            .enumerate()
+            .map(|(i, v)| v * ((i % 7) as f32 / 6.0))
+            .collect();
         let curve = reduce_to_band_curve(&mix, &target, spec.frames);
         let expected = reference_curve(&mix, &target, spec.frames);
         assert_eq!(curve.len(), expected.len());
-        assert!(curve.iter().zip(&expected).all(|(a, b)| a.to_bits() == b.to_bits()));
+        assert!(curve
+            .iter()
+            .zip(&expected)
+            .all(|(a, b)| a.to_bits() == b.to_bits()));
     }
 }

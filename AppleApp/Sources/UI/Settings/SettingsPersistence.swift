@@ -47,7 +47,11 @@ struct SettingsPlaybackPersist: ViewModifier {
                 AppSettings.shared.setSkipSilence(value: value)
                 controller.updateSkipSilence(enabled: value)
             }
+            .onChange(of: controller.playbackRate) { _, rate in
+                if Float(playbackSpeed) != Float(rate) { playbackSpeed = rate }
+            }
             .onChange(of: playbackSpeed) { _, value in
+                guard Float(controller.playbackRate) != Float(value) else { return }
                 AppSettings.shared.setPlaybackSpeed(value: Float(value))
                 controller.updateSpeed(Float(value))
             }

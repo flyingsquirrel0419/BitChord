@@ -7,6 +7,26 @@ import Foundation
   precondition(AudioSettingsItem.ytmCodec.page == .source)
   precondition(AudioSettingsItem.ytmCodec.title == "YouTube Music Codec")
   precondition(AudioSettingsItem.ytmCodec.keywords.contains("opus") && AudioSettingsItem.ytmCodec.keywords.contains("aac"))
+  precondition(AudioSettingsItem.karaoke.page == .processing)
+  precondition(AudioSettingsItem.karaoke.keywords.contains("vocals"))
+  precondition(KaraokePolicy.state(enabled: false, available: true, hot: true) == .off)
+  precondition(KaraokePolicy.state(enabled: true, available: true, hot: true) == .cooling)
+  precondition(KaraokePolicy.state(enabled: true, available: true, hot: false) == .prepare)
+  precondition(KaraokePolicy.state(enabled: true, available: false, hot: true) == .unavailable)
+  precondition(KaraokePolicy.initialReduction(0, four: true, backing: [1, 1, 1]) == 0.8)
+  precondition(KaraokePolicy.initialReduction(0, four: true, backing: [1, 0.5, 1]) == 0)
+  precondition(KaraokePolicy.initialReduction(0.4, four: false, backing: [1, 1, 1]) == 0.4)
+  for mask in 0..<64 {
+   let flags = (0..<6).map { mask & (1 << $0) != 0 }
+   let state = KaraokePolicy.indicator(enabled: flags[0], bypass: flags[1], cooling: flags[2],
+                                       failed: flags[3], ready: flags[4], limited: flags[5])
+   if !flags[0] { precondition(state == .off) }
+   else if flags[1] { precondition(state == .unavailable) }
+   else if flags[2] { precondition(state == .cooling) }
+   else if flags[3] { precondition(state == .failed) }
+   else if !flags[4] { precondition(state == .preparing) }
+   else { precondition(state == (flags[5] ? .limited : .ready)) }
+  }
   var output = AudioSettingsReadout()
   precondition(!output.bitPerfectStatus(requested: true).contains("Active ·"))
   output.loaded = true; output.outputStarted = true; output.sourceRate = 44100; output.outputRate = 48000
