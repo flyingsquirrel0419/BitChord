@@ -77,6 +77,17 @@ object SourceRegistry {
     private val restored: Unit by lazy { restore() }
 
     fun init() { restored }
+
+    /** A local snapshot without exposing source names, addresses or credentials. */
+    @Throws(Exception::class)
+    fun hasEnabledAddon(): Boolean {
+        init()
+        return containsEnabledAddon(_configs.value)
+    }
+
+    internal fun containsEnabledAddon(rows: List<SourceConfig>): Boolean =
+        rows.any { it.kind == SourceKind.ADDON && it.enabled }
+
     // Only pass this document to the password-protected backup writer.
     fun backupSources(): String? = runCatching {
         val rows = configs.value.map {

@@ -37078,120 +37078,120 @@
         }
       }
     },
-    "App version and channel, iOS, device type, first participation and weekly returns.": {
+    "App version, build number and channel, iOS, device type, first participation and weekly returns.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "App version and channel, iOS, device type, first participation and weekly returns."
+            "value": "App version, build number and channel, iOS, device type, first participation and weekly returns."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "App-Version und Kanal, iOS, Gerätetyp, erste Teilnahme und wöchentliche Rückkehr."
+            "value": "App-Version, Buildnummer und Kanal, iOS, Gerätetyp, erste Teilnahme und wöchentliche Rückkehr."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versión y canal de la app, iOS, tipo de dispositivo, primera participación y retornos semanales."
+            "value": "Versión, número de compilación y canal de la app, iOS, tipo de dispositivo, primera participación y retornos semanales."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version et canal de l’app, iOS, type d’appareil, première participation et retours hebdomadaires."
+            "value": "Version, numéro de compilation et canal de l’app, iOS, type d’appareil, première participation et retours hebdomadaires."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "גרסת היישום וערוץ ההפצה, iOS, סוג המכשיר, השתתפות ראשונה וחזרה שבועית."
+            "value": "גרסת היישום, מספר הבנייה וערוץ ההפצה, iOS, סוג המכשיר, השתתפות ראשונה וחזרה שבועית."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "ऐप संस्करण और चैनल, iOS, डिवाइस का प्रकार, पहली भागीदारी और साप्ताहिक वापसी।"
+            "value": "ऐप संस्करण, बिल्ड नंबर और चैनल, iOS, डिवाइस का प्रकार, पहली भागीदारी और साप्ताहिक वापसी।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versi dan saluran aplikasi, iOS, jenis perangkat, partisipasi pertama dan kunjungan kembali mingguan."
+            "value": "Versi, nomor build, dan saluran aplikasi, iOS, jenis perangkat, partisipasi pertama dan kunjungan kembali mingguan."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versione e canale dell’app, iOS, tipo di dispositivo, prima partecipazione e ritorni settimanali."
+            "value": "Versione, numero di build e canale dell’app, iOS, tipo di dispositivo, prima partecipazione e ritorni settimanali."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アプリのバージョンと配信区分、iOS、端末の種類、初参加、週ごとの再利用。"
+            "value": "アプリのバージョン、ビルド番号、配信区分、iOS、端末の種類、初参加、週ごとの再利用。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "앱 버전 및 배포 채널, iOS 버전, 기기 유형, 첫 참여와 주간 재방문 여부를 집계해요."
+            "value": "앱 버전, 빌드 번호 및 배포 채널, iOS 버전, 기기 유형, 첫 참여와 주간 재방문 여부를 집계해요."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wersja i kanał aplikacji, iOS, typ urządzenia, pierwszy udział i cotygodniowe powroty."
+            "value": "Wersja, numer kompilacji i kanał aplikacji, iOS, typ urządzenia, pierwszy udział i cotygodniowe powroty."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versão e canal do app, iOS, tipo de dispositivo, primeira participação e retornos semanais."
+            "value": "Versão, número da compilação e canal do app, iOS, tipo de dispositivo, primeira participação e retornos semanais."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Версия и канал приложения, iOS, тип устройства, первое участие и еженедельные возвраты."
+            "value": "Версия, номер сборки и канал приложения, iOS, тип устройства, первое участие и еженедельные возвраты."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เวอร์ชันและช่องทางเผยแพร่แอป iOS ประเภทอุปกรณ์ การเข้าร่วมครั้งแรกและการกลับมาใช้รายสัปดาห์"
+            "value": "เวอร์ชัน หมายเลขบิลด์ และช่องทางเผยแพร่แอป iOS ประเภทอุปกรณ์ การเข้าร่วมครั้งแรกและการกลับมาใช้รายสัปดาห์"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uygulama sürümü ve kanalı, iOS, cihaz türü, ilk katılım ve haftalık geri dönüşler."
+            "value": "Uygulama sürümü, derleme numarası ve kanalı, iOS, cihaz türü, ilk katılım ve haftalık geri dönüşler."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Phiên bản và kênh ứng dụng, iOS, loại thiết bị, lần đầu tham gia và việc quay lại hằng tuần."
+            "value": "Phiên bản, số bản dựng và kênh ứng dụng, iOS, loại thiết bị, lần đầu tham gia và việc quay lại hằng tuần."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用版本及发布渠道、iOS、设备类型、首次参与和每周回访情况。"
+            "value": "应用版本、构建号及发布渠道、iOS、设备类型、首次参与和每周回访情况。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "App 版本和發行管道、iOS、裝置類型、首次參與及每週回訪情況。"
+            "value": "App 版本、建置版本號和發行管道、iOS、裝置類型、首次參與及每週回訪情況。"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "App 版本及發佈渠道、iOS、裝置類型、首次參與及每週回訪情況。"
+            "value": "App 版本、建置編號及發佈渠道、iOS、裝置類型、首次參與及每週回訪情況。"
           }
         }
       }

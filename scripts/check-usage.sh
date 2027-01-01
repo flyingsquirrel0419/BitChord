@@ -6,6 +6,10 @@ trap 'rm -rf "$work"' EXIT
 cat >"$work/main.swift" <<'SWIFT'
 import Foundation
 func date(_ day: String) -> Date { try! Date(day + "T00:00:00Z", strategy: .iso8601) }
+precondition(UsagePeriods.buildNumber("112") == 112)
+for invalid in [nil, "0", "1000000", "1.2.2", "preview"] {
+    precondition(UsagePeriods.buildNumber(invalid) == nil)
+}
 var choice = UsagePeriods()
 choice.advance(date("2026-12-31"))
 precondition(choice.day.isEmpty && !choice.enabled)
