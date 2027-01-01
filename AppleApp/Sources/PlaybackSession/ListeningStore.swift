@@ -631,6 +631,10 @@ final class ListeningStore {
     enum RestoreFailure: Error { case storage, sources }
 
     func importJSON(_ data: Data, allowLegacy: Bool = true, commitSources: () -> Bool = { true }) throws {
+        try importMonths(Self.decodeMonths(data, allowLegacy: allowLegacy), commitSources: commitSources)
+    }
+
+    private static func decodeMonths(_ data: Data, allowLegacy: Bool) throws -> [StoredBucket] {
         let decoder = JSONDecoder()
         let months: [StoredBucket]
         if let envelope = try? decoder.decode(ExportEnvelope.self, from: data), envelope.version == 2 {
@@ -642,7 +646,36 @@ final class ListeningStore {
         } else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        try importMonths(months, commitSources: commitSources)
+        return months
+    }
+
+    /// Capture value types before leaving the playback actor. Never silently omit a damaged month.
+    @MainActor func backupData() async throws -> Data {
+        let current = open
+        return try await Task.detached(priority: .userInitiated) {
+            let files = FileManager.default
+            let directory = Self.folder
+            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+            let urls = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            var months = [current.snapshot()]
+            for url in urls where url.pathExtension == "json" {
+                let key = url.deletingPathExtension().lastPathComponent
+                guard key != current.key, key.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { continue }
+                let month = try JSONDecoder().decode(StoredBucket.self, from: Data(contentsOf: url))
+                guard month.month == key else { throw CocoaError(.fileReadCorruptFile) }
+                months.append(month)
+            }
+            months.sort { $0.month < $1.month }
+            return try JSONEncoder().encode(ExportEnvelope(months: months))
+        }.value
+    }
+
+    @MainActor func restoreBackup(_ data: Data, allowLegacy: Bool = false,
+                                  commitSources: () -> Bool = { true }) async throws {
+        let staged = try await Task.detached(priority: .userInitiated) {
+            try Self.stage(Self.decodeMonths(data, allowLegacy: allowLegacy))
+        }.value
+        try install(staged, commitSources: commitSources)
     }
 
     // MARK: - Record
@@ -785,6 +818,22 @@ final class ListeningStore {
     }
 
     private func importMonths(_ months: [StoredBucket], commitSources: () -> Bool = { true }) throws {
+        #if DEBUG
+        let staged = try Self.stage(months, beforeWrite: beforeRestoreWrite)
+        #else
+        let staged = try Self.stage(months)
+        #endif
+        try install(staged, commitSources: commitSources)
+    }
+
+    private struct StagedRestore {
+        let directory: URL
+        let rebuilt: Bucket
+        let mirror: Data
+        let next: OpenBucket
+    }
+
+    private static func stage(_ months: [StoredBucket], beforeWrite: ((URL) throws -> Void)? = nil) throws -> StagedRestore {
         guard !months.isEmpty, Set(months.map(\.month)).count == months.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -815,6 +864,27 @@ final class ListeningStore {
         let live = Self.folder
         let staging = live.deletingLastPathComponent().appendingPathComponent(".restore-\(UUID())", isDirectory: true)
         let files = FileManager.default
+        do {
+            try files.createDirectory(at: live, withIntermediateDirectories: true)
+            try files.createDirectory(at: staging, withIntermediateDirectories: false)
+            for month in months {
+                let file = staging.appendingPathComponent("\(month.month).json")
+                try beforeWrite?(file)
+                try JSONEncoder().encode(month).write(to: file, options: .atomic)
+            }
+            return StagedRestore(directory: staging, rebuilt: rebuilt, mirror: mirror, next: next)
+        } catch {
+            try? files.removeItem(at: staging)
+            throw RestoreFailure.storage
+        }
+    }
+
+    // Only the final directory exchange, source commit and live state update touch playback.
+    private func install(_ staged: StagedRestore, commitSources: () -> Bool) throws {
+        let staging = staged.directory
+        let live = Self.folder
+        let files = FileManager.default
+        let rebuilt = staged.rebuilt, next = staged.next, mirror = staged.mirror
         var keepOriginal = false
         defer { if !keepOriginal { try? files.removeItem(at: staging) } }
         func exchange() throws {
@@ -822,16 +892,8 @@ final class ListeningStore {
                 throw RestoreFailure.storage
             }
         }
+        guard next.key == Self.monthKey() else { throw RestoreFailure.storage }
         do {
-            try files.createDirectory(at: live, withIntermediateDirectories: true)
-            try files.createDirectory(at: staging, withIntermediateDirectories: false)
-            for month in months {
-                let file = staging.appendingPathComponent("\(month.month).json")
-                #if DEBUG
-                try beforeRestoreWrite?(file)
-                #endif
-                try JSONEncoder().encode(month).write(to: file, options: .atomic)
-            }
             let previous = generation
             try persistQueue.sync {
                 try exchange()

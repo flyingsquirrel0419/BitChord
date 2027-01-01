@@ -18,6 +18,7 @@ let keys = BackupArchive.additionalKeys.union(["playback_speed"])
 let archive = BackupArchive(settings: try BackupArchive.snapshot(defaults: defaults, keys: keys),
                             sources: "private-addon-address", listening: Data([0]))
 let restored = try PropertyListDecoder().decode(BackupArchive.self, from: PropertyListEncoder().encode(archive))
+precondition(restored.sources == archive.sources && restored.listening == archive.listening)
 let values = try restored.preferences(keys: keys)
 precondition(values.count == 4 && values["app_language"] as? String == "ko")
 precondition(values["home.sections.v1"] as? Data == Data([1,2]))
