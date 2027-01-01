@@ -18,6 +18,9 @@ static inline int renamex_np(const char *a, const char *b, unsigned flags) {
 HEADER
     args+=(-import-objc-header "$tmp/swap.h")
 fi
+swiftc -parse-as-library -D DEBUG -swift-version 5 ${args[@]+"${args[@]}"} \
+    AppleApp/Sources/PlaybackSession/ListeningStore.swift scripts/listening-verify/backup.swift -o "$tmp/backup"
+"$tmp/backup"
 swiftc -D DEBUG -swift-version 5 ${args[@]+"${args[@]}"} \
     AppleApp/Sources/PlaybackSession/ListeningStore.swift scripts/listening-verify/main.swift -o "$tmp/check"
 "$tmp/check"
