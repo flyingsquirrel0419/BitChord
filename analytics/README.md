@@ -8,4 +8,6 @@ Build with `cargo test --locked --release && cargo build --locked --release`. In
 
 The collector uses separate random daily, ISO calendar week and calendar month tokens. The seen table contains only period, token and expiry. Expiry runs every 15 minutes at day +2, +8 and +32 UTC, respectively. Do not back up this table. The totals table retains counters by date, app version, channel and one metric at a time. No per-installation report is stored. Back up only totals. A new participant is a first successful report after opting in. Reinstalling or toggling can change counts. Weekly return is a device indication of participating in the preceding ISO week. Weekly and monthly totals are attributed to the first version observed in that period. Feature counts describe enabled settings. Duration ranges refer to the preceding UTC day on returning installations and are approximate. A missing source registry or day is unknown.
 
+The optional numeric build (1–999999) is a separate daily distribution. Older clients count as unknown. Updating mid-day does not generate a second report. Deploy the collector before clients that send build numbers.
+
 The example payload is synthetic. Use a temporary working directory for tests, never send synthetic events to production.
