@@ -284,45 +284,51 @@ struct UpNextPane: View {
     }
 
     private func queueListRow(_ item: QueueRow, section: Int, index: Int, rows: [QueueRow]) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .font(.body.weight(.medium))
-                .foregroundStyle(.white.opacity(0.4))
-                .frame(width: 20, height: 44)
-                .contentShape(.rect)
-                .onDrag { NSItemProvider(object: "\(section):\(index)" as NSString) }
-            Button {
-                controller.playQueueItem(at: item.index)
-            } label: {
-                HStack(spacing: 12) {
-                    ArtworkView(entry: item.entry, side: 44)
-                        .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.entry.title)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text(item.entry.artist)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.65))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(.rect)
+        VStack(spacing: 0) {
+            if item.index > controller.playingIndex && !controller.bitPerfectOutput {
+                QueueTransitionMenu(index: item.index, revision: controller.roomQueueRevision,
+                                    mode: controller.queue.transition(before: item.index))
             }
-            .buttonStyle(.plain)
-            Button {
-                controller.removeFromQueue(at: item.index)
-            } label: {
-                Image(systemName: "xmark")
+            HStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal")
                     .font(.body.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.55))
-                    .frame(width: 32, height: 44)
+                    .foregroundStyle(.white.opacity(0.4))
+                    .frame(width: 20, height: 44)
                     .contentShape(.rect)
+                    .onDrag { NSItemProvider(object: "\(section):\(index)" as NSString) }
+                Button {
+                    controller.playQueueItem(at: item.index)
+                } label: {
+                    HStack(spacing: 12) {
+                        ArtworkView(entry: item.entry, side: 44)
+                            .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.entry.title)
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                            Text(item.entry.artist)
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.65))
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                Button {
+                    controller.removeFromQueue(at: item.index)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.55))
+                        .frame(width: 32, height: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(item.entry.title) from queue")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remove \(item.entry.title) from queue")
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -446,4 +452,52 @@ private struct QueueRow: Identifiable {
     let index: Int
     let entry: QueueEntry
     var id: String { "\(index)-\(entry.id)" }
+}
+
+private struct QueueTransitionMenu: View {
+    @Environment(PlaybackController.self) private var controller
+    let index: Int
+    let revision: UUID
+    let mode: QueueBoundary.Mode
+
+    var body: some View {
+        Menu {
+            Picker("Song transition", selection: Binding(
+                get: { mode },
+                set: { controller.chooseTransition($0, before: index, revision: revision) }
+            )) {
+                ForEach(QueueBoundary.Mode.allCases, id: \.self) { option in
+                    title(option).tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: mode == .automatic ? "waveform" : mode.fade != nil ? "arrow.triangle.merge" : "pause")
+                    .frame(width: 20)
+                title(mode)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down").font(.caption2)
+                Rectangle().frame(height: 1).opacity(0.22)
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(.white.opacity(mode == .automatic ? 0.65 : 1))
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .accessibilityLabel("Song transition")
+        .accessibilityValue(title(mode))
+    }
+
+    private func title(_ choice: QueueBoundary.Mode) -> Text {
+        switch choice {
+        case .automatic: return Text("Use playback settings")
+        case .finish: return Text("Let song finish")
+        default:
+            let seconds = Int(choice.fade ?? choice.gap ?? 0)
+            let duration = Text(Duration.seconds(seconds), format: .units(allowed: [.seconds], width: .abbreviated))
+            let name = choice.fade != nil ? Text("Crossfade") : Text("Silent gap")
+            return Text("\(name) · \(duration)")
+        }
+    }
 }

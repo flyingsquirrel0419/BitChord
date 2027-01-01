@@ -167,4 +167,16 @@ old["tracks"] = (old["tracks"] as! [[String: Any]]).map { track in
 }
 defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: "bitchord_last_played")
 check(LastPlayed.load()?.contextID == nil && LastPlayed.load()?.tracks.count == queue.count, "Older snapshots remain readable")
+var paired = [track("a"), track("b"), track("a"), track("b")]
+paired.setTransition(.finish, before: 1)
+check(paired.transition(before: 1).gap == 0, "The selected song plays through")
+check(paired.transition(before: 2) == .automatic && paired.transition(before: 3) == .automatic, "No leakage to later or repeated pairs")
+paired.setTransition(.gap2, before: 2)
+paired.setTransition(.fade6, before: 3)
+LastPlayed.save(tracks: paired, index: 0, position: 0, repeatMode: .off, shuffleEnabled: false, volume: 1)
+check(LastPlayed.load()?.tracks == paired, "Adjacent links survive session restoration")
+paired.setTransition(.automatic, before: 2)
+check(paired.transition(before: 2) == .automatic && paired.transition(before: 3).fade == 6, "Reset only the chosen link")
+paired.swapAt(1, 3)
+check(paired.transition(before: 1) == .automatic && paired.transition(before: 3) == .automatic, "Swapped identical entries cannot inherit a link")
 print("PASS \(checks) queue, recommendation, sequencing, hero and restore checks")

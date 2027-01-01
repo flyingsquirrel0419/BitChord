@@ -1161,3 +1161,73 @@ fn gapless_drained_voice_hands_off_before_arm_timeout() {
     }
     std::fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn queue_boundary_waits_for_pcm_and_counts_silence_only_while_playing() {
+    let path = std::env::temp_dir().join(format!("queue-gap-{}.wav", std::process::id()));
+    test_wav(&path, 1.0, 440.0);
+    let mut state = armed_test_state(&path, &path, Phase::Arming);
+    state.crossfade_window_s = 8.0;
+    let t = state.transition.as_mut().unwrap();
+    t.plan.queue_gap_seconds = Some(1024.0 / 44100.0);
+    t.fade_frames = 0;
+    t.arm_deadline = Instant::now();
+    state.consider_start_fade();
+    assert!(state.transition.is_some());
+    let voice = state.current.as_mut().unwrap();
+    for _ in 0..100 {
+        voice.pull(512, 44100);
+    }
+    assert!(voice.finished);
+    state.playing = false;
+    let (mut ring, _) = rtrb::RingBuffer::new(1024);
+    super::super::render::render_available(&mut state, &mut ring);
+    assert_eq!(state.transition.as_ref().unwrap().plan.queue_gap_seconds, Some(1024.0 / 44100.0));
+    state.playing = true;
+    for remaining in [512, 0] {
+        let (mut ring, mut reader) = rtrb::RingBuffer::new(1024);
+        super::super::render::render_available(&mut state, &mut ring);
+        assert_eq!(reader.slots(), 1024);
+        while let Ok(sample) = reader.pop() {
+            assert!(sample.abs() < 1e-6);
+        }
+        if remaining > 0 {
+            assert_eq!(state.current.as_ref().unwrap().info.title, "out");
+        }
+    }
+    state.consider_start_fade();
+    assert_eq!(state.current.as_ref().unwrap().info.title, "in");
+    std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn finish_override_ignores_global_fade_and_waits_for_the_final_sample() {
+    let path = std::env::temp_dir().join(format!("queue-finish-{}.wav", std::process::id()));
+    test_wav(&path, 1.0, 440.0);
+    let mut state = armed_test_state(&path, &path, Phase::Arming);
+    state.crossfade_window_s = 8.0;
+    let t = state.transition.as_mut().unwrap();
+    t.plan.queue_gap_seconds = Some(0.0);
+    t.plan.transition_end_seconds = 0.05;
+    t.fade_frames = 0;
+    let voice = state.current.as_mut().unwrap();
+    for _ in 0..30 {
+        voice.pull(512, 44_100);
+    }
+    state.consider_start_fade();
+    assert_eq!(state.current.as_ref().unwrap().info.title, "out");
+    let voice = state.current.as_mut().unwrap();
+    for _ in 0..100 {
+        voice.pull(512, 44_100);
+    }
+    voice.pending_dev = vec![0.2; 2];
+    voice.pending_dev_cursor = 0;
+    state.consider_start_fade();
+    assert_eq!(state.current.as_ref().unwrap().info.title, "out");
+    state.current.as_mut().unwrap().pending_dev_cursor = 2;
+    state.consider_start_fade();
+    assert_eq!(state.current.as_ref().unwrap().info.title, "in");
+    assert!(state.transition.is_none());
+    assert_eq!(state.effective_fade_seconds(120.0), 8.0);
+    std::fs::remove_file(path).unwrap();
+}

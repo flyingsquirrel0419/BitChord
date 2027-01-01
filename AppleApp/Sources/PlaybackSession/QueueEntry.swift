@@ -3,6 +3,9 @@ import Foundation
 /// One playable entry in the queue. Wraps either a local file path or a
 /// resolved stream URL; metadata mirrors upstream's `Song` row.
 struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
+    // Only the adjacent occurrences sharing this link own an override.
+    var incomingBoundary: UUID? = nil
+    var outgoingBoundary: QueueBoundary? = nil
     let id: String
     var title: String
     var artist: String
@@ -122,4 +125,47 @@ struct QueueEntry: Identifiable, Hashable, Sendable, Codable {
             : String(format: "%d:%02d", mins, secs)
     }
 
+}
+
+struct QueueBoundary: Hashable, Codable, Sendable {
+    enum Mode: String, Codable, CaseIterable, Sendable {
+        case automatic, finish, fade4, fade6, fade8, gap1, gap2, gap3
+
+        var fade: Double? {
+            switch self {
+            case .fade4: return 4
+            case .fade6: return 6
+            case .fade8: return 8
+            default: return nil
+            }
+        }
+
+        var gap: Double? {
+            switch self {
+            case .finish: return 0
+            case .gap1: return 1
+            case .gap2: return 2
+            case .gap3: return 3
+            default: return nil
+            }
+        }
+    }
+
+    let link: UUID
+    let mode: Mode
+}
+
+extension Array where Element == QueueEntry {
+    func transition(before index: Int) -> QueueBoundary.Mode {
+        guard index > 0, indices.contains(index), let edge = self[index - 1].outgoingBoundary,
+              self[index].incomingBoundary == edge.link else { return .automatic }
+        return edge.mode
+    }
+
+    mutating func setTransition(_ mode: QueueBoundary.Mode, before index: Int) {
+        guard index > 0, indices.contains(index) else { return }
+        let edge = mode == .automatic ? nil : QueueBoundary(link: UUID(), mode: mode)
+        self[index - 1].outgoingBoundary = edge
+        self[index].incomingBoundary = edge?.link
+    }
 }

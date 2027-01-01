@@ -95,6 +95,7 @@ struct NextPreparationSignature: Equatable {
     let performanceMode: String
     let shuffle: Bool
     let crossfadeSeconds: Int
+    let boundary: QueueBoundary.Mode
 }
 
 enum PlaybackLatencySignposts {
