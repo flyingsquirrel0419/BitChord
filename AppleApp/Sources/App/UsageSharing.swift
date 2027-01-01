@@ -6,6 +6,7 @@ import Observation
 
 private struct UsageReport: Encodable {
     let date, day, week, month, version: String
+    let build: UInt32?
     let os: Int
     let device, channel: String
     let first, returning, automix, lyrics: Bool
@@ -26,6 +27,7 @@ final class UsageSharing {
     static let shared = UsageSharing()
     private(set) var choice: UsagePeriods?
     @ObservationIgnored private var session: URLSession?
+    @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var timer: Task<Void, Never>?
     @ObservationIgnored private var started: TimeInterval?
     @ObservationIgnored private var retryAfter = Date.distantPast
@@ -55,6 +57,8 @@ final class UsageSharing {
     }
 
     func setEnabled(_ value: Bool) {
+        preparing?.cancel()
+        preparing = nil
         session?.invalidateAndCancel()
         session = nil
         timer?.cancel()
@@ -106,14 +110,30 @@ final class UsageSharing {
     }
 
     func active() {
-        guard choice?.enabled == true, session == nil, Date() >= retryAfter,
-              choice?.sent != UsagePeriods.utc(Date()) else { return }
+        guard preparing == nil, canSend else { return }
+        preparing = Task { @MainActor in
+            guard !Task.isCancelled else { return }
+            let addon = await Task.detached(priority: .utility) {
+                try? SourceRegistry.shared.hasEnabledAddon()
+            }.value
+            guard !Task.isCancelled else { return }
+            preparing = nil
+            guard canSend else { return }
+            send(addon: addon)
+        }
+    }
+
+    private var canSend: Bool {
+        choice?.enabled == true && session == nil && Date() >= retryAfter &&
+            choice?.sent != UsagePeriods.utc(Date())
+    }
+
+    private func send(addon: Bool?) {
         checkpoint()
         guard var state = choice else { return }
         state.lastWeek = state.weekStart
         choice = state
         guard persist() else { return }
-        let sources = SourceListState.shared
         let settings = PlatformSettings.shared
         func quality(_ key: String) -> String {
             let value = settings.getString(key: key, default: "LOSSLESS")
@@ -122,13 +142,14 @@ final class UsageSharing {
         let info = Bundle.main.infoDictionary
         let report = UsageReport(date: state.date, day: state.day, week: state.week, month: state.month,
             version: info?["CFBundleShortVersionString"] as? String ?? "0.0.0",
+            build: UsagePeriods.buildNumber(info?["CFBundleVersion"] as? String),
             os: ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
             device: UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone",
             channel: info?["BitChordChannel"] as? String == "preview" ? "preview" : "stable",
             first: state.first, returning: state.returning,
             automix: settings.getBoolean(key: "smart_fade_enabled", default: true),
             lyrics: UserDefaults.standard.bool(forKey: "live_lyrics_enabled"),
-            addon: sources.hasLoaded ? sources.configs.contains { $0.enabled && $0.kind == "ADDON" } : nil,
+            addon: addon,
             wifi: quality("audio_quality_wifi"), mobile: quality("audio_quality_cellular"), minutes: state.minutes)
         var request = URLRequest(url: URL(string: "https://156.228.4.234/v1/usage")!)
         request.httpMethod = "POST"
