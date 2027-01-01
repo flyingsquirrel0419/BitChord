@@ -15,6 +15,7 @@ let first = choice
 choice.seconds = 3600
 choice.lastWeek = choice.weekStart
 choice.sent = choice.date
+choice.first = false
 choice = try JSONDecoder().decode(UsagePeriods.self, from: JSONEncoder().encode(choice))
 choice.advance(date("2026-12-31"))
 precondition(choice.day == first.day && choice.sent == choice.date && choice.day.count == 32)
@@ -25,6 +26,11 @@ choice.advance(date("2027-01-04"))
 precondition(choice.week != first.week && choice.returning && choice.minutes == "unknown")
 choice.advance(date("2027-01-18"))
 precondition(!choice.returning)
+choice.advance(date("2027-03-01"))
+precondition(choice.day != first.day && choice.week != first.week && choice.month != first.month)
+precondition(!choice.first)
+choice = UsagePeriods(enabled: true)
+precondition(choice.first)
 choice = UsagePeriods()
 precondition(!choice.enabled && choice.day.isEmpty && choice.month.isEmpty && choice.week.isEmpty)
 print("PASS default off, persistence, daily, ISO week, month, return and reset")

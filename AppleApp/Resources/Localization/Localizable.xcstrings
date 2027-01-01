@@ -37651,6 +37651,242 @@
           }
         }
       }
+    },
+    "Usage statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage statistics"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsstatistiken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estadísticas de uso"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistiques d’utilisation"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נתוני שימוש"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उपयोग के आँकड़े"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistik penggunaan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistiche di utilizzo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用統計"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용 통계"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statystyki użytkowania"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estatísticas de uso"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика использования"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สถิติการใช้งาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım istatistikleri"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thống kê sử dụng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用统计"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用統計"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用統計"
+          }
+        }
+      }
+    },
+    "ID rotation never counts as a new participant. Reinstalling or opting in again can.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID rotation never counts as a new participant. Reinstalling or opting in again can."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Zufallskennungen zählen nicht als neue Teilnahme. Eine Neuinstallation oder erneute Zustimmung kann dagegen als neue Teilnahme zählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio de ID no cuenta como una nueva participación. Reinstalar la app o volver a aceptar sí puede contar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer d’identifiant ne compte pas comme une nouvelle participation. Réinstaller l’app ou redonner son accord peut compter."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החלפת מזהים אינה נספרת כהצטרפות חדשה. התקנה מחדש או הסכמה חוזרת עשויות להיספר כהצטרפות חדשה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आईडी बदलने पर आपको नया प्रतिभागी नहीं गिना जाता। दोबारा इंस्टॉल करने या फिर सहमति देने पर ऐसा हो सकता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergantian ID tidak dihitung sebagai peserta baru. Menginstal ulang atau menyetujui lagi dapat dihitung sebagai partisipasi baru."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il cambio degli ID non conta come nuova partecipazione. Reinstallare l’app o dare di nuovo il consenso potrebbe invece contare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID が変わっても新規参加にはなりません。再インストールや再同意は新規参加として数える場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID가 바뀌어도 신규 참여로 집계되지 않아요. 앱을 다시 설치하거나 공유를 껐다 켜면 신규로 집계될 수 있어요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana identyfikatorów nie oznacza nowego udziału. Ponowna instalacja lub ponowne wyrażenie zgody mogą zostać uznane za nowy udział."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A troca de IDs não conta como nova participação. Reinstalar o app ou ativar o compartilhamento novamente pode contar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена идентификаторов не считается новым участием. Повторная установка или новое согласие могут считаться новым участием."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปลี่ยนรหัสไม่นับเป็นผู้เข้าร่วมใหม่ การติดตั้งใหม่หรือการยินยอมอีกครั้งอาจนับเป็นผู้เข้าร่วมใหม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimlik değişimi yeni katılım sayılmaz. Yeniden yükleme veya tekrar izin verme yeni katılım sayılabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đổi mã không được tính là tham gia mới. Cài đặt lại hoặc đồng ý lần nữa có thể được tính là tham gia mới."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换标识符不会算作新参与者。重新安装或再次同意共享可能会算作新参与者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更換識別碼不會算作新參與者。重新安裝或再次同意分享可能會算作新參與者。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更換識別碼不會計作新參與者。重新安裝或再次同意分享可能會計作新參與者。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
