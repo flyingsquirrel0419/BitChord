@@ -56,7 +56,7 @@ function draw(){
  $('csv').textContent=t[3]+' ↓'
  document.querySelector('figure h2').textContent=t[4]
  document.querySelector('footer').textContent=t[22]
- const names={Version:t[2],Channel:t[1],device:t[13],os:'iOS',wifi:'Wi-Fi',mobile:t[14],previousDayMinutes:t[15],Addons:t[16]}
+ const names={Version:t[2],build:t[23],Channel:t[1],device:t[13],os:'iOS',wifi:'Wi-Fi',mobile:t[14],previousDayMinutes:t[15],Addons:t[16]}
  const values={on:t[17],off:t[18],unknown:t[19],preview:t[20],stable:t[21]}
 
  const filtered=rows.filter(r=>(!$('channel').value||r[2]===$('channel').value)&&(!$('version').value||r[1]===$('version').value))
@@ -77,7 +77,7 @@ function draw(){
  const points=Array.from({length:n},(_,i)=>(i*990/Math.max(1,n-1)+5)+','+(145-140*(data.get(day(n-i-1))||0)/max))
  $('trend').innerHTML='<svg viewBox="0 0 1000 150" preserveAspectRatio="none"><polyline points="'+points.join(' ')+'" fill="none" stroke="currentColor" stroke-width="3" vector-effect="non-scaling-stroke"/><circle cx="'+(n===1?5:995)+'" cy="'+points.at(-1).split(',')[1]+'" r="4" fill="currentColor"/></svg><p>'+start+'<small>'+t[12]+' '+fmt(Math.max(0,...data.values()))+'</small>'+day(0)+'</p>'
  $('groups').replaceChildren()
- for(const metric of ['Version','Channel','device','os','AutoMix','Live Lyrics','Addons','wifi','mobile','previousDayMinutes']){
+ for(const metric of ['Version','build','Channel','device','os','AutoMix','Live Lyrics','Addons','wifi','mobile','previousDayMinutes']){
    const totals=new Map()
    for(const [,v,c,m,p,x] of shown){
      const label=metric==='Version'?v:metric==='Channel'?c:null
