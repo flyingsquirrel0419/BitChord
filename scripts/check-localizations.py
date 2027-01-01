@@ -36,6 +36,8 @@ for channel in ["General", "Developer"]:
 
 required.update(['Share usage statistics', 'Help improve BitChord with one daily report. No songs, accounts or logs.', 'App version and channel, iOS, device type, first participation and weekly returns.', 'AutoMix, Live Lyrics, add-ons, quality settings and yesterday’s playback time range.', 'Random IDs expire after 2, 8 and 32 days. We keep totals, not IP addresses. Turn sharing off in Settings.', 'Don’t share'])
 
+required.update(['Usage statistics', 'ID rotation never counts as a new participant. Reinstalling or opting in again can.'])
+
 def arguments(text):
     tokens = re.findall(r"%(?:(\d+)\$)?(lld|d|@|%)", text)
     args = [(int(pos or i), kind) for i, (pos, kind) in enumerate(tokens, 1)]
