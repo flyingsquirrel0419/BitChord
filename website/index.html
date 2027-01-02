@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#08090b" />
+    <meta
+      name="description"
+      content="BitChord is an independent, open-source music player for iPhone and iPad. Play YouTube Music, local files and WebDAV libraries with AutoMix, synced lyrics and offline playback."
+    />
+    <link rel="icon" type="image/png" href="./assets/icon.png" />
+    <title>BitChord — Music for iPhone and iPad</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script defer src="./site.js"></script>
+  </head>
+  <body>
+    <div id="root">
+      <a class="skip" href="#main">Skip to content</a>
+      <header>
+        <nav aria-label="Main navigation" class="nav shell">
+          <a class="brand" href="#top"
+            ><img
+              alt=""
+              width="36"
+              height="36"
+              src="./assets/icon.png"
+            />BitChord</a
+          >
+          <div class="nav-links">
+            <a href="#experience">Experience</a><a href="#features">Features</a
+            ><a href="https://github.com/flyingsquirrel0419/BitChord">GitHub</a>
+          </div>
+          <a class="nav-download" href="#download">Get BitChord</a>
+        </nav>
+      </header>
+      <main id="main">
+        <section id="top" class="hero">
+          <div class="shell hero-copy">
+            <div class="platform">
+              <span>iPhone</span><span class="dot"></span><span>iPad</span>
+            </div>
+            <h1>
+              Music, the way<br class="desktop-break" />
+              you like it.
+            </h1>
+            <p>
+              All your music, in one beautifully native experience. An
+              open-source player for iPhone and iPad.
+            </p>
+            <div class="actions">
+              <a class="button primary" href="#download"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v12m-4-4 4 4 4-4"></path>
+                  <path d="M5 17v3h14v-3"></path></svg
+                >Get BitChord</a
+              ><a
+                class="button secondary"
+                href="https://github.com/flyingsquirrel0419/BitChord"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 20c-4 1-4-2-6-2m12 4v-3c0-1 0-2-.5-2.5 3-.4 5-1.6 5-5A4 4 0 0 0 17 8c.2-.8.2-1.7-.2-2.5-1.2 0-2.5.7-3 1a9 9 0 0 0-5 0c-.5-.3-1.8-1-3-1C5.4 6.3 5.4 7.2 5.6 8A4 4 0 0 0 4 11.5c0 3.4 2 4.6 5 5-.5.5-.5 1.5-.5 2.5v3"
+                  ></path></svg
+                >View source</a
+              >
+            </div>
+            <div class="version">
+              iOS &amp; iPadOS 18+ <span>·</span> Free and open source
+              <span>·</span> Sideload required
+            </div>
+          </div>
+          <div class="device-stage shell">
+            <div class="phone-composition">
+              <div class="phone phone-back">
+                <img
+                  alt="BitChord Explore on iPhone, showing music genres and moods"
+                  width="709"
+                  height="1536"
+                  src="./assets/iphone-explore.jpg"
+                /><span class="phone-rail" aria-hidden="true"></span>
+              </div>
+              <div class="phone phone-front">
+                <img
+                  alt="BitChord Listen Now on iPhone, with recent tracks and playback controls"
+                  width="709"
+                  height="1536"
+                  src="./assets/iphone-listen-now.jpg"
+                /><span class="phone-rail" aria-hidden="true"></span>
+              </div>
+            </div>
+            <div class="device-caption">
+              <span></span> Real app screens <span></span>
+            </div>
+          </div>
+        </section>
+        <section id="experience" class="tablet-chapter">
+          <div class="shell">
+            <div class="chapter-copy">
+              <span class="eyebrow">MADE FOR YOUR DEVICES</span>
+              <h2>Same music.<br />More room to enjoy it.</h2>
+              <p>
+                From the iPhone in your pocket to the iPad on your desk. Search,
+                browse and play with the space your screen gives you.
+              </p>
+            </div>
+            <figure class="ipad">
+              <img
+                alt="BitChord on iPad, existing product mockup based on a real app capture"
+                width="2778"
+                height="1940"
+                loading="lazy"
+                src="./assets/ipad.webp"
+              />
+              <figcaption>BitChord on iPad · product preview</figcaption>
+            </figure>
+          </div>
+        </section>
+        <section id="features" class="feature-chapter shell">
+          <div class="chapter-copy left">
+            <span class="eyebrow">THE LISTENING EXPERIENCE</span>
+            <h2>Stay in the music.</h2>
+            <p>
+              Every feature is built around the thing that matters: the next
+              song.
+            </p>
+          </div>
+          <div class="feature-grid">
+            <article class="feature">
+              <span class="feature-icon"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 9h4l10 6h4M3 15h4l10-6h4m-3-3 3 3-3 3m0 0 3 3-3 3"
+                  ></path></svg
+              ></span>
+              <h3>AutoMix</h3>
+              <p id="transition-copy">
+                Crossfade two songs, add a silent gap or let the first song
+                finish.
+              </p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 5h14M5 10h14M5 15h10M5 20h7"></path>
+                  <path d="m18 17 2 2 3-4"></path></svg
+              ></span>
+              <h3>Follow every line</h3>
+              <p>Synced lyrics bring the words closer to the music.</p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v12m-4-4 4 4 4-4"></path>
+                  <path d="M5 17v3h14v-3"></path></svg
+              ></span>
+              <h3>Take it offline</h3>
+              <p>Download music for listening without a connection.</p>
+            </article>
+            <article class="feature">
+              <span class="feature-icon"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 6h7l2 3h9v11H3z"></path></svg
+              ></span>
+              <h3>More than streaming</h3>
+              <p>Play local audio and music in your WebDAV libraries.</p>
+            </article>
+          </div>
+          <div class="source-strip">
+            <div>
+              <h3>Your music, wherever it lives.</h3>
+              <p>
+                YouTube Music, local files and WebDAV libraries in one player.
+              </p>
+            </div>
+            <span>YouTube Music</span><span>Local files</span
+            ><span>WebDAV</span>
+          </div>
+        </section>
+        <section id="download" class="download-chapter">
+          <div class="shell download-inner">
+            <img
+              class="app-icon"
+              alt="BitChord app icon"
+              width="88"
+              height="88"
+              src="./assets/icon.png"
+            />
+            <h2>Make it yours.</h2>
+            <p>
+              Get BitChord for iPhone or iPad. The latest stable release ships
+              as an unsigned IPA.
+            </p>
+            <div class="download-box">
+              <div>
+                <strong>BitChord {{VERSION}}</strong
+                ><span>iOS / iPadOS 18+ · <bdi id="build-label">Build</bdi> {{BUILD}}</span>
+              </div>
+              <a
+                href="https://github.com/flyingsquirrel0419/BitChord/releases/download/v{{VERSION}}/BitChord-{{VERSION}}-build{{BUILD}}-ios-unsigned.ipa"
+                class="button primary"
+                ><svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.65"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 3v12m-4-4 4 4 4-4"></path>
+                  <path d="M5 17v3h14v-3"></path></svg
+                >Download IPA</a
+              >
+            </div>
+            <div class="install-detail">
+              <h3>Install with a sideloading tool</h3>
+              <p>
+                Download the IPA, sign it with a compatible sideloading tool,
+                then install it on your device. BitChord is not available
+                through the App Store.
+              </p>
+              <a
+                href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"
+                >Release notes &amp; install instructions</a
+              >
+              <div class="source-actions">
+                <button hidden type="button">
+                  Copy AltStore-compatible source</button
+                ><a
+                  href="https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/source.json"
+                  >Open source JSON</a
+                ><a
+                  href="https://github.com/flyingsquirrel0419/BitChord/releases/latest/download/flarestore.json"
+                  >FlareStore</a
+                >
+              </div>
+              <p role="status" class="copy-status"></p>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="shell footer">
+        <div class="brand">
+          <img width="28" height="28" alt="" src="./assets/icon.png" />BitChord
+        </div>
+        <div class="footer-links">
+          <a href="https://github.com/flyingsquirrel0419/BitChord">GitHub</a
+          ><a href="https://github.com/flyingsquirrel0419/BitChord/issues"
+            >Report an issue</a
+          ><a
+            href="https://github.com/flyingsquirrel0419/BitChord/releases/latest"
+            >Releases</a
+          ><a
+            id="privacy-link" href="https://github.com/flyingsquirrel0419/BitChord/blob/v{{VERSION}}/docs/USAGE.md"
+            >Privacy</a
+          ><a href="./assets/Sources.md">Artwork credits</a
+          ><a href="./react-bits-license.txt">React Bits license</a>
+        </div>
+        <p>
+          Independently maintained by flyingsquirrel0419. Original Apple port by
+          Martin BAGUMA; original BitChord by Kushagra Singh. GPLv3. Not
+          affiliated with Apple, Google, or YouTube.
+        </p>
+      </footer>
+    </div>
+  </body>
+</html>
