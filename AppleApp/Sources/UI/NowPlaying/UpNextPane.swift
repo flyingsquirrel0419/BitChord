@@ -20,6 +20,7 @@ struct UpNextPane: View {
 
     var showsCurrentTrackHeader = true
     var onOpenLyrics: () -> Void = {}
+    @State private var reorder: QueueHandleDrag?
     @State private var hasScrolledOnce = false
     @AppStorage("show_queue_history") private var showQueueHistory = false
 
@@ -109,10 +110,9 @@ struct UpNextPane: View {
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
                                 .listRowInsets(EdgeInsets(top: 16, leading: 24, bottom: 6, trailing: 24))
-                            ForEach(Array(manualUpcoming.enumerated()), id: \.element.id) { localIndex, item in
-                                queueListRow(item, section: 0, index: localIndex, rows: manualUpcoming)
+                            ForEach(manualUpcoming) { item in
+                                queueListRow(item)
                             }
-                            .onMove { source, dest in move(source, dest, rows: manualUpcoming) }
                             .onDelete { offsets in remove(offsets, rows: manualUpcoming) }
                         }
                         if controller.autoplayEnabled || !autoplayUpcoming.isEmpty {
@@ -138,10 +138,9 @@ struct UpNextPane: View {
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24))
                             if !autoplayUpcoming.isEmpty {
-                                ForEach(Array(autoplayUpcoming.enumerated()), id: \.element.id) { localIndex, item in
-                                    queueListRow(item, section: 1, index: localIndex, rows: autoplayUpcoming)
+                                ForEach(autoplayUpcoming) { item in
+                                    queueListRow(item)
                                 }
-                                .onMove { source, dest in move(source, dest, rows: autoplayUpcoming) }
                                 .onDelete { offsets in remove(offsets, rows: autoplayUpcoming) }
                             }
                         }
@@ -283,14 +282,33 @@ struct UpNextPane: View {
         .listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 20))
     }
 
-    private func queueListRow(_ item: QueueRow, section: Int, index: Int, rows: [QueueRow]) -> some View {
-        HStack(spacing: 10) {
+    // Native row reordering also starts a drag on the title, competing with the transition hold.
+    private func queueListRow(_ item: QueueRow) -> some View {
+        HStack(spacing: 0) {
             Image(systemName: "line.3.horizontal")
                 .font(.body.weight(.medium))
                 .foregroundStyle(.white.opacity(0.4))
-                .frame(width: 20, height: 44)
+                .frame(width: 44, height: 44)
                 .contentShape(.rect)
-                .onDrag { NSItemProvider(object: "\(section):\(index)" as NSString) }
+                .accessibilityLabel("Reorder")
+                .accessibilityValue(Text(verbatim: item.entry.title))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: moveHandle(from: item.index, to: item.index + 1)
+                    case .decrement: moveHandle(from: item.index, to: item.index - 1)
+                    @unknown default: break
+                    }
+                }
+                .onDrag {
+                    reorder = QueueHandleDrag(index: item.index, revision: controller.roomQueueRevision)
+                    let provider = NSItemProvider()
+                    provider.registerDataRepresentation(forTypeIdentifier: QueueReorderDelegate.type.identifier,
+                                                        visibility: .ownProcess) { completion in
+                        completion(Data([1]), nil)
+                        return nil
+                    }
+                    return provider
+                }
             QueueSongButton(item: item)
             Button {
                 controller.removeFromQueue(at: item.index)
@@ -306,10 +324,21 @@ struct UpNextPane: View {
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 20))
-        .onDrop(of: [.text], delegate: QueueReorderDelegate(section: section, rows: rows, destIndex: index) { from, dest in
-            move(IndexSet(integer: from), dest, rows: rows)
-        })
+        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 20))
+        .onDrop(of: [QueueReorderDelegate.type], delegate: QueueReorderDelegate(entered: {
+            guard let drag = reorder, drag.revision == controller.roomQueueRevision,
+                  moveHandle(from: drag.index, to: item.index) else { return }
+            // Each live move changes both the source slot and the queue revision.
+            reorder = QueueHandleDrag(index: item.index, revision: controller.roomQueueRevision)
+        }, ended: { reorder = nil }))
+    }
+
+    @discardableResult
+    private func moveHandle(from: Int, to: Int) -> Bool {
+        guard QueueHandleDrag.canMove(from: from, to: to, playing: controller.playingIndex,
+                                      autoplay: autoplayStart, count: controller.queue.count) else { return false }
+        controller.moveQueueItem(from: from, to: to)
+        return true
     }
 
     private var autoplayStart: Int { controller.autoplaySectionStart }
@@ -376,50 +405,24 @@ struct UpNextPane: View {
         (manualUpcoming.map(\.id) + autoplayUpcoming.map(\.id)).joined(separator: "|")
     }
 
-    private func move(_ source: IndexSet, _ dest: Int, rows: [QueueRow]) {
-        guard let fromLocal = source.first, rows.indices.contains(fromLocal) else { return }
-        let fromQueue = rows[fromLocal].index
-        let clampedDest = min(max(dest, 0), rows.count)
-        let toQueue: Int
-        if clampedDest >= rows.count {
-            toQueue = (rows.last?.index ?? fromQueue) + 1
-        } else {
-            toQueue = rows[clampedDest].index
-        }
-        controller.moveQueue(from: IndexSet(integer: fromQueue), to: toQueue)
-    }
-
     private func remove(_ offsets: IndexSet, rows: [QueueRow]) {
         let indices = IndexSet(offsets.compactMap { rows.indices.contains($0) ? rows[$0].index : nil })
         controller.removeFromQueue(at: indices)
     }
 }
 
-/// Reorders within one queue section from the row's drag handle, like
-/// upstream: a drag never leaves its section, and neighbours trade slots
-/// live as the held row crosses them. The payload carries its section tag so
-/// a drop onto the other section's rows is ignored, not misfiled.
+/// The handle registers a process-local marker. Never accept arbitrary text drops.
 private struct QueueReorderDelegate: DropDelegate {
-    let section: Int
-    let rows: [QueueRow]
-    let destIndex: Int
-    let onMove: (Int, Int) -> Void
+    static let type = UTType(exportedAs: "app.bitchord.queue-handle", conformingTo: .data)
+    let entered: () -> Void
+    let ended: () -> Void
 
-    func validateDrop(info: DropInfo) -> Bool { true }
-
-    func dropEntered(info: DropInfo) {
-        guard let provider = info.itemProviders(for: [.text]).first else { return }
-        provider.loadObject(ofClass: NSString.self) { object, _ in
-            guard let text = object as? String else { return }
-            let parts = text.split(separator: ":").map(String.init).compactMap(Int.init)
-            guard parts.count == 2, parts[0] == section else { return }
-            let from = parts[1]
-            guard rows.indices.contains(from), rows.indices.contains(destIndex), from != destIndex else { return }
-            Task { @MainActor in onMove(from, destIndex) }
-        }
+    func dropEntered(info: DropInfo) { entered() }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool {
+        ended()
+        return true
     }
-
-    func performDrop(info: DropInfo) -> Bool { true }
 }
 
 private struct QueueRow: Identifiable {
