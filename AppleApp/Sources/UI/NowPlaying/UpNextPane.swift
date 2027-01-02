@@ -284,51 +284,25 @@ struct UpNextPane: View {
     }
 
     private func queueListRow(_ item: QueueRow, section: Int, index: Int, rows: [QueueRow]) -> some View {
-        VStack(spacing: 0) {
-            if item.index > controller.playingIndex && !controller.bitPerfectOutput {
-                QueueTransitionMenu(index: item.index, revision: controller.roomQueueRevision,
-                                    mode: controller.queue.transition(before: item.index))
-            }
-            HStack(spacing: 10) {
-                Image(systemName: "line.3.horizontal")
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.white.opacity(0.4))
+                .frame(width: 20, height: 44)
+                .contentShape(.rect)
+                .onDrag { NSItemProvider(object: "\(section):\(index)" as NSString) }
+            QueueSongButton(item: item)
+            Button {
+                controller.removeFromQueue(at: item.index)
+            } label: {
+                Image(systemName: "xmark")
                     .font(.body.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.4))
-                    .frame(width: 20, height: 44)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .frame(width: 32, height: 44)
                     .contentShape(.rect)
-                    .onDrag { NSItemProvider(object: "\(section):\(index)" as NSString) }
-                Button {
-                    controller.playQueueItem(at: item.index)
-                } label: {
-                    HStack(spacing: 12) {
-                        ArtworkView(entry: item.entry, side: 44)
-                            .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.entry.title)
-                                .font(.body.weight(.medium))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
-                            Text(item.entry.artist)
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.65))
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                Button {
-                    controller.removeFromQueue(at: item.index)
-                } label: {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .frame(width: 32, height: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove \(item.entry.title) from queue")
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove \(item.entry.title) from queue")
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
@@ -454,50 +428,184 @@ private struct QueueRow: Identifiable {
     var id: String { "\(index)-\(entry.id)" }
 }
 
-private struct QueueTransitionMenu: View {
+private struct QueueSongButton: View {
     @Environment(PlaybackController.self) private var controller
-    let index: Int
-    let revision: UUID
-    let mode: QueueBoundary.Mode
+    let item: QueueRow
+    @State private var target: Target?
+
+    private struct Target: Identifiable {
+        let id: UUID
+        let index: Int
+        let from: String
+        let to: String
+        let mode: QueueBoundary.Mode
+    }
+
+    private var song: some View {
+        Button {
+            // A long press can also deliver a button release.
+            guard target == nil else { return }
+            controller.playQueueItem(at: item.index)
+        } label: {
+            HStack(spacing: 12) {
+                ArtworkView(entry: item.entry, side: 44)
+                    .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.entry.title)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Text(item.entry.artist)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.65))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
 
     var body: some View {
-        Menu {
-            Picker("Song transition", selection: Binding(
-                get: { mode },
-                set: { controller.chooseTransition($0, before: index, revision: revision) }
-            )) {
-                ForEach(QueueBoundary.Mode.allCases, id: \.self) { option in
-                    title(option).tag(option)
+        if item.index > controller.playingIndex && !controller.bitPerfectOutput {
+            song
+                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in open() })
+                .accessibilityAction(named: Text("Song transition")) { open() }
+                #if os(macOS)
+                .contextMenu {
+                    Button("Song transition") { open() }
                 }
+                #endif
+                .popover(item: $target) { selection in
+                    QueueTransitionMenu(from: selection.from, to: selection.to, mode: selection.mode) { mode in
+                        target = nil
+                        controller.chooseTransition(mode, before: selection.index, revision: selection.id)
+                    }
+                    #if os(iOS)
+                    .presentationCompactAdaptation(.popover)
+                    #endif
+                }
+                .onChange(of: controller.roomQueueRevision) { _, revision in
+                    if let target, target.id != revision { self.target = nil }
+                }
+        } else {
+            song
+        }
+    }
+
+    private func open() {
+        let index = item.index
+        guard index > controller.playingIndex, index > 0, controller.queue.indices.contains(index),
+              controller.queue[index].id == item.entry.id else { return }
+        target = Target(id: controller.roomQueueRevision, index: index,
+                        from: controller.queue[index - 1].title, to: item.entry.title,
+                        mode: controller.queue.transition(before: index))
+    }
+}
+
+private struct QueueTransitionMenu: View {
+    typealias Mode = QueueBoundary.Mode
+    let from: String
+    let to: String
+    let mode: Mode
+    let choose: (Mode) -> Void
+    @State private var expanded: GroupKind?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private enum GroupKind {
+        case fade, gap
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            choices
+            ScrollView { choices }
+        }
+        .frame(width: 288)
+        .padding(12)
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Song transition").font(.headline).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    Text(from)
+                    Image(systemName: "arrow.forward")
+                    Text(to)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: mode == .automatic ? "waveform" : mode.fade != nil ? "arrow.triangle.merge" : "pause")
-                    .frame(width: 20)
-                title(mode)
-                    .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "chevron.down").font(.caption2)
-                Rectangle().frame(height: 1).opacity(0.22)
+            .padding(8)
+            Divider()
+            option(.automatic, "Use playback settings", "slider.horizontal.3")
+            option(.finish, "Let song finish", "play.end")
+            Divider()
+            times(.fade, "Crossfade", "waveform")
+            times(.gap, "Silent gap", "pause")
+        }
+        .font(.subheadline)
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func option(_ value: Mode, _ title: LocalizedStringKey, _ symbol: String) -> some View {
+        Button { choose(value) } label: {
+            HStack {
+                Image(systemName: symbol).frame(width: 24)
+                Text(title)
+                Spacer(minLength: 4)
+                if mode == value { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
-            .font(.caption.weight(.medium))
-            .foregroundStyle(.white.opacity(mode == .automatic ? 0.65 : 1))
+            .padding(.horizontal, 6)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
-        .accessibilityLabel("Song transition")
-        .accessibilityValue(title(mode))
+        .accessibilityAddTraits(mode == value ? .isSelected : [])
     }
 
-    private func title(_ choice: QueueBoundary.Mode) -> Text {
-        switch choice {
-        case .automatic: return Text("Use playback settings")
-        case .finish: return Text("Let song finish")
-        default:
-            let seconds = Int(choice.fade ?? choice.gap ?? 0)
-            let duration = Text(Duration.seconds(seconds), format: .units(allowed: [.seconds], width: .abbreviated))
-            let name = choice.fade != nil ? Text("Crossfade") : Text("Silent gap")
-            return Text("\(name) · \(duration)")
+    @ViewBuilder
+    private func times(_ group: GroupKind, _ title: LocalizedStringKey, _ symbol: String) -> some View {
+        let options = group == .fade ? Mode.crossfades : Mode.silentGaps
+        let isOpen = expanded == group
+        Button {
+            expanded = isOpen ? nil : group
+        } label: {
+            HStack {
+                Image(systemName: symbol).frame(width: 24)
+                Text(title)
+                Spacer(minLength: 4)
+                if options.contains(mode) { duration(mode).foregroundStyle(.tint) }
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 6)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
         }
+        .accessibilityAddTraits(options.contains(mode) ? .isSelected : [])
+        if isOpen {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+            layout {
+                ForEach(options, id: \.self) { choice in
+                    Button { choose(choice) } label: {
+                        duration(choice)
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(mode == choice ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.1), in: Capsule())
+                    }
+                    .accessibilityAddTraits(mode == choice ? .isSelected : [])
+                }
+            }
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func duration(_ choice: Mode) -> Text {
+        Text(Duration.seconds(Int(choice.fade ?? choice.gap ?? 0)),
+             format: .units(allowed: [.seconds], width: .abbreviated))
     }
 }
