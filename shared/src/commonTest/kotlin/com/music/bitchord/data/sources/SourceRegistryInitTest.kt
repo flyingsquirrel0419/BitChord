@@ -17,6 +17,14 @@ class SourceRegistryInitTest {
     private fun config(kind: SourceKind, id: String = kind.name, enabled: Boolean = kind != SourceKind.JIOSAAVN) =
         SourceConfig(id = id, kind = kind, enabled = enabled)
 
+    @Test
+    fun `addon status counts only enabled addons independently of the sources screen`() {
+        val builtins = listOf(config(SourceKind.YOUTUBE))
+        assertEquals(false, SourceRegistry.containsEnabledAddon(builtins))
+        assertEquals(false, SourceRegistry.containsEnabledAddon(builtins + config(SourceKind.ADDON, enabled = false)))
+        assertTrue(SourceRegistry.containsEnabledAddon(builtins + config(SourceKind.ADDON)))
+    }
+
     // ---- Seeding -----------------------------------------------------------
 
     @Test

@@ -11,6 +11,11 @@ struct UsagePeriods: Codable {
     var seconds = 0.0
     var minutes = "unknown"
 
+    static func buildNumber(_ raw: String?) -> UInt32? {
+        guard let raw, let number = UInt32(raw), (1...999999).contains(number) else { return nil }
+        return number
+    }
+
     static func token() -> String {
         UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
     }

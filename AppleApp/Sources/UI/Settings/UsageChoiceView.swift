@@ -35,7 +35,7 @@ struct UsageChoiceView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
                 VStack(alignment: .leading, spacing: 20) {
-                    detail("iphone", "App version and channel, iOS, device type, first participation and weekly returns.")
+                    detail("iphone", "App version, build number and channel, iOS, device type, first participation and weekly returns.")
                     detail("slider.horizontal.3", "AutoMix, Live Lyrics, add-ons, quality settings and yesterday’s playback time range.")
                     detail("lock.shield", "Random IDs expire after 2, 8 and 32 days. We keep totals, not IP addresses. Turn sharing off in Settings.")
                     detail("arrow.triangle.2.circlepath", "ID rotation never counts as a new participant. Reinstalling or opting in again can.")
