@@ -81,6 +81,27 @@ fn diagnostic_stage_signature(state: &MixerState) -> u32 {
     signature
 }
 
+// Account for the gap in output frames, so pause and ring backpressure freeze it.
+fn take_queue_gap(state: &mut MixerState) -> usize {
+    if !state.playing || state.hold_end {
+        return 0;
+    }
+    let plan = match state.transition.as_mut() {
+        Some(t) if t.phase == Phase::Arming && !t.swap => &mut t.plan,
+        Some(_) => return 0,
+        None => match state.pending_next.as_mut() {
+            Some(request) => &mut request.plan,
+            None => return 0,
+        },
+    };
+    let Some(seconds) = &mut plan.queue_gap_seconds else { return 0 };
+    let rate = state.device_rate.max(1) as f64;
+    let remaining = (*seconds * rate).round() as usize;
+    let frames = remaining.min(CHUNK_FRAMES);
+    *seconds = (remaining - frames) as f64 / rate;
+    frames
+}
+
 /// True only when this pass actually wrote samples to the output ring.
 pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>) -> bool {
     if state.underrun_counter.is_some()
@@ -147,7 +168,11 @@ pub(super) fn render_available(state: &mut MixerState, ring: &mut Producer<f32>)
             .current
             .as_ref()
             .is_some_and(|c| c.finished && c.pending_dev_cursor >= c.pending_dev.len());
-        if current_finished && state.transition.is_none() {
+        let gap = if current_finished { take_queue_gap(state) } else { 0 };
+        if gap > 0 {
+            audible = true;
+            produced = gap * 2;
+        } else if current_finished && state.transition.is_none() {
             if state.incoming.is_some() {
                 state.promote_incoming();
             } else if state.pending_next.is_some() {

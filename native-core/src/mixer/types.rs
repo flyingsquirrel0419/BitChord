@@ -130,6 +130,8 @@ pub struct TransitionPlan {
     pub vocal_overlap: f64,
     /// Explicit fade length for this pair; 0 = engine's crossfade window.
     pub fade_seconds: f64,
+    /// An explicit queue boundary waits for decoded EOF, then inserts this much silence.
+    pub queue_gap_seconds: Option<f64>,
     /// Seconds from the blend start during which the outgoing stays at unity
     /// before it begins to fall; 0 = the normal equal-power crossing.
     ///
@@ -203,6 +205,7 @@ impl Default for TransitionPlan {
             filter_sweep: 0.0,
             vocal_overlap: 0.0,
             fade_seconds: 0.0,
+            queue_gap_seconds: None,
             outgoing_hold_seconds: 0.0,
             bridge_start_seconds: 0.0,
             bridge_seconds: 0.0,

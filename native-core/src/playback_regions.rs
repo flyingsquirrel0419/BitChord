@@ -240,6 +240,10 @@ pub fn constrain(
     out_duration: f64,
     in_duration: f64,
 ) -> crate::TransitionPlanRec {
+    if plan.queue_gap_seconds.is_some() {
+        // The voices still apply configured playback regions. Do not synthesize a fade.
+        return plan;
+    }
     if out.audible_start_seconds == 0.0
         && out.audible_end_seconds.is_none()
         && out.excluded.is_empty()

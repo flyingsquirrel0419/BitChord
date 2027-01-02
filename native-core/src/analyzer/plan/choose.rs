@@ -321,6 +321,7 @@ pub(super) fn plan_from_with_phrase_bars(
         filter_sweep: if same_beat { 0.0 } else { FILTER_SWEEP },
         vocal_overlap,
         fade_seconds,
+        queue_gap_seconds: None,
         outgoing_hold_seconds: 0.0,
         bridge_start_seconds: 0.0,
         bridge_seconds: 0.0,

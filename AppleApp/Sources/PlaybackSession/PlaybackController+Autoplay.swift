@@ -279,7 +279,13 @@ extension PlaybackController {
                 ordered, at: autoplayPositions,
                 with: PlaybackQueuePolicy.ranked(autoplayPositions, scores: scores).map { snapshot[$0] }
             )
-            guard ordered != self.queue else { return }
+            // Never split a manually linked pair when late scoring finishes.
+            guard ordered != self.queue,
+                  snapshot.indices.dropFirst(index + 1).allSatisfy({ i in
+                      snapshot.transition(before: i) == .automatic ||
+                          (ordered[i].incomingBoundary == snapshot[i].incomingBoundary &&
+                           ordered.transition(before: i) == snapshot.transition(before: i))
+                  }) else { return }
             self.queue = ordered
             self.persistSession()
             self.syncEngineQueueNext()

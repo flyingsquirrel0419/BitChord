@@ -234,14 +234,17 @@ extension PlaybackController {
     /// Repeat-one *with* Automix arms a self-mix into the same track.
     func syncEngineQueueNext(force: Bool = false) {
         let next = nextEntry
+        let boundary = queuedTransition
+        let automix = automixEnabled && boundary == .automatic
         let signature = NextPreparationSignature(
             playGeneration: playGeneration, currentID: current?.id,
             loadedID: engineLoadedId, nextID: next?.id,
             currentSource: loadedSourcePath, nextSource: next?.source,
             nextTitle: next?.title, nextArtist: next?.artist, nextAlbum: next?.albumName,
-            repeatMode: repeatMode.rawValue, automix: automixEnabled,
+            repeatMode: repeatMode.rawValue, automix: automix,
             performanceMode: automixPerformanceMode, shuffle: shuffleEnabled,
-            crossfadeSeconds: Int(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
+            crossfadeSeconds: Int(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0)),
+            boundary: boundary
         )
         // Autoplay can append several later songs while this exact next pair
         // is still being resolved or analysed. Keep its one preparation task.
@@ -319,7 +322,15 @@ extension PlaybackController {
         // re-plans the same pair up to twelve times as the files grow.
         let transitionPair = TransitionPair(outgoing: outgoingId ?? "", incoming: nextId)
         let engine = self.engine
-        let automix = automixEnabled
+        if boundary != .automatic {
+            pendingAutomixPlan = nil
+            smartTransitionWindow = nil
+            transitionReason = nil
+            analysisTier = nil
+            analysisConfidence = nil
+            analysisSources = nil
+            automixCueSeconds = nil
+        }
         let allowMusicUnderstanding = automixPerformanceMode != "EFFICIENT"
         // The *file* the engine opened, not `current.source` — which for a
         // YouTube track is `yt:<videoId>` and not something the planner can
@@ -341,7 +352,7 @@ extension PlaybackController {
         // Spend spare playback time on quality, but keep a short-track transition
         // out of the twelve-second preparation window.
         let fadeSeconds = automix ? max(pendingAutomixPlan?.fadeSeconds ?? 8, 8)
-            : Double(PlatformSettings.shared.getInt(key: "crossfade_seconds", default: 0))
+            : (boundary.fade ?? (boundary.gap == nil ? Double(signature.crossfadeSeconds) : 0))
         let preparationBudget = PlaybackPreparationPolicy.lookupBudget(
             remainingSeconds: initialDuration - position, transitionSeconds: fadeSeconds
         )
@@ -422,14 +433,19 @@ extension PlaybackController {
                 // Queue a real overlap as soon as the source is resolved. Beat
                 // and vocal analysis can take seconds and must not be on the
                 // critical path to hearing the next record under this one.
-                let initialSafetyPlan: TransitionPlanRec? = automix ? TransitionPlanRec(
-                    style: .equalPower, bassSwap: false, bassSwapFraction: 0.7,
-                    filterSweep: 0, vocalOverlap: 0, fadeSeconds: safetyFade,
+                let manualFade = boundary.fade.map { seconds in
+                    min(seconds, outgoingDuration > 0 ? outgoingDuration / 3 : seconds,
+                        incomingDuration > 0 ? incomingDuration / 3 : seconds)
+                }
+                let initialSafetyPlan: TransitionPlanRec? = (automix || boundary != .automatic) ? TransitionPlanRec(
+                    style: boundary.gap == nil ? .equalPower : .gapless, bassSwap: false, bassSwapFraction: 0.7,
+                    filterSweep: 0, vocalOverlap: 0, fadeSeconds: automix ? safetyFade : (manualFade ?? 0),
+                    queueGapSeconds: boundary.gap,
                     outgoingHoldSeconds: 0,
                     transitionEndSeconds: 0, cueSeconds: 0, playbackRate: 1,
                     bedFraction: 0, bedGainDb: 0, dipDepth: 0, dipWidth: 0,
                     postGlideSeconds: 0, outgoingDurationSeconds: outgoingDuration,
-                    reason: "safety:"
+                    reason: automix ? "safety:" : "queue"
                 ) : nil
                 let safetyPlan = initialSafetyPlan
                     .map { constrainAutomixPlanForSources(plan: $0, outgoingSource: currentSource, incomingSource: resolved.source, outgoingDuration: outgoingDuration, incomingDuration: incomingDuration) }
@@ -441,7 +457,7 @@ extension PlaybackController {
                     loudnessDb: resolved.loudnessDb, durationSeconds: declaredDuration
                 ), expectedSource: currentSource)
                 }) != nil else { return }
-                if let safetyPlan {
+                if automix, let safetyPlan {
                     await MainActor.run { [weak self] in
                         guard let self, self.playGeneration == generation,
                               self.queueNextRevision == revision, self.current?.id == outgoingId else { return }
