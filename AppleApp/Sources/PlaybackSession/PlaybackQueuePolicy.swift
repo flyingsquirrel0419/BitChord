@@ -208,7 +208,7 @@ struct AutoplayRefreshState {
 }
 
 /// Absolute slots distinguish duplicate occurrences. A queue edit invalidates a held slot.
-struct QueueHandleDrag {
+struct QueueRowDrag {
     let index: Int
     let revision: UUID
 
