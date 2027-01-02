@@ -250,6 +250,7 @@ final class LiveLyricsController {
                                                         duration: player.playerDuration, rate: rate) : nil, row: row)
         let uptime = ProcessInfo.processInfo.systemUptime
         var retry = false
+        state.style = LiveLyricsStyle(defaults: defaults)
         // Interpolate progress in the widget. A steady clock isn't a content change.
         if let card, let previous = lastState {
             state.stabilizeProgress(against: previous)

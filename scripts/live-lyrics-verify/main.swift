@@ -40,6 +40,22 @@ precondition(LiveLyricsState.interval(at: now, position: .nan, duration: 12, rat
 let normal = LiveLyricsState(title: "Track", artist: "Artist", line: "첫 줄", next: "다음 줄",
     translation: "First", playing: true, tint: true, cover: Data(repeating: 15, count: 1100), progress: interval)
 precondition(normal.bounded() == normal)
+let suite = UUID().uuidString
+let preferences = UserDefaults(suiteName: suite)!
+defer { preferences.removePersistentDomain(forName: suite) }
+let legacy = try JSONDecoder().decode(LiveLyricsState.self, from: JSONEncoder().encode(normal))
+precondition(legacy.style == nil)
+preferences.set(1, forKey: "live_lyrics_size")
+preferences.set(2, forKey: "live_lyrics_alignment")
+preferences.set(1, forKey: "live_lyrics_color")
+var styled = legacy
+styled.style = LiveLyricsStyle(defaults: preferences)
+let encoded = try JSONEncoder().encode(styled.bounded())
+let decoded = try JSONDecoder().decode(LiveLyricsState.self, from: encoded)
+precondition(encoded.count <= 3600 && decoded.style?.size == 1 &&
+             decoded.style?.alignment == 2 && decoded.style?.color == 1)
+precondition(styled.shouldPublish(after: normal, age: 2) && styled.matchesLyrics(normal))
+print("PASS legacy and styled activity payloads")
 var update = normal
 update.progress = LiveLyricsState.interval(at: now + 1, position: 31.6, duration: 120, rate: 1.5)
 update.stabilizeProgress(against: normal)

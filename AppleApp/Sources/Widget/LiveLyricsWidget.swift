@@ -35,6 +35,12 @@ struct LiveLyricsWidget: Widget {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(.white)
+            .background {
+                if state.tint && state.cover != nil {
+                    LinearGradient(colors: [.clear, .black.opacity(0.46)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+                }
+            }
             .activityBackgroundTint(backgroundTint(state))
             .activitySystemActionForegroundColor(.white)
             .widgetURL(link)
@@ -98,14 +104,35 @@ private struct LiveLines: View {
     let state: LiveLyricsState
     let stale: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var placement: HorizontalAlignment {
+        switch state.style?.alignment {
+        case 1: .center
+        case 2: .trailing
+        default: .leading
+        }
+    }
+    private var emphasis: Color {
+        switch state.style?.color {
+        case 1: Color(red: 0.64, green: 1, blue: 0.87)
+        case 2: Color(red: 1, green: 0.88, blue: 0.59)
+        default: .white
+        }
+    }
+    private var lineFont: Font {
+        switch state.style?.size {
+        case -1: .subheadline.bold()
+        case 1: .title3.bold()
+        default: .headline
+        }
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: placement, spacing: 3) {
             if stale {
                 Text("Open BitChord to refresh lyrics").widgetLanguage().font(.subheadline)
             } else {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: placement, spacing: 3) {
                     (state.line.map { Text(verbatim: $0) } ?? (state.playing ? Text(verbatim: "♪") : Text("Paused"))).widgetLanguage()
-                        .font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+                        .font(lineFont).foregroundStyle(emphasis).lineLimit(2).minimumScaleFactor(0.8)
                     if let translation = state.translation {
                         Text(translation).font(.subheadline).lineLimit(1).foregroundStyle(.mint)
                     }
@@ -113,12 +140,13 @@ private struct LiveLines: View {
                         Text(next).font(.subheadline).lineLimit(1).foregroundStyle(.white.opacity(0.72))
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(placement == .center ? .center : placement == .trailing ? .trailing : .leading)
+                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: placement, vertical: .center))
                 .id(state.row)
-                .transition(reduceMotion ? .opacity : .push(from: .bottom))
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: state.row)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.38), value: state.row)
         .clipped()
         .privacySensitive()
     }

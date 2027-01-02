@@ -13,6 +13,7 @@ struct BackupArchive: Codable {
         "equalizer_balance", "equalizer_bands", "equalizer_enabled", "equalizer_focused",
         "equalizer_mode", "equalizer_preset", "equalizer_tone_x", "equalizer_tone_y",
         "hide_player_handle", "keep_player_awake", "live_lyrics_enabled", "live_lyrics_hide_paused",
+        "live_lyrics_size", "live_lyrics_alignment", "live_lyrics_color",
         "live_lyrics_next", "live_lyrics_tint", "live_lyrics_translation", "live_lyrics_extended_sync",
         "lyrics_offset_ms", "lyrics_auto_translate", "lyrics_cache_enabled", "lyrics_translation_engine",
         "mac.closeToTray", "mac_single_click_play", "menu_bar_player", "match_source_sample_rate",
