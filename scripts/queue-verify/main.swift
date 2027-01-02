@@ -167,6 +167,10 @@ old["tracks"] = (old["tracks"] as! [[String: Any]]).map { track in
 }
 defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: "bitchord_last_played")
 check(LastPlayed.load()?.contextID == nil && LastPlayed.load()?.tracks.count == queue.count, "Older snapshots remain readable")
+check(QueueBoundary.Mode.crossfades.compactMap(\.fade) == [4, 6, 8], "Crossfade menu durations")
+check(QueueBoundary.Mode.silentGaps.compactMap(\.gap) == [1, 2, 3], "Gap menu excludes the standalone finish choice")
+check([.automatic, .finish] + QueueBoundary.Mode.crossfades + QueueBoundary.Mode.silentGaps == QueueBoundary.Mode.allCases,
+      "Every mode is reachable exactly once")
 var paired = [track("a"), track("b"), track("a"), track("b")]
 paired.setTransition(.finish, before: 1)
 check(paired.transition(before: 1).gap == 0, "The selected song plays through")

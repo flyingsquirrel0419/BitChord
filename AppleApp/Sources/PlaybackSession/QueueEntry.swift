@@ -131,6 +131,9 @@ struct QueueBoundary: Hashable, Codable, Sendable {
     enum Mode: String, Codable, CaseIterable, Sendable {
         case automatic, finish, fade4, fade6, fade8, gap1, gap2, gap3
 
+        static let crossfades = allCases.filter { $0.fade != nil }
+        static let silentGaps = allCases.filter { ($0.gap ?? 0) > 0 }
+
         var fade: Double? {
             switch self {
             case .fade4: return 4
