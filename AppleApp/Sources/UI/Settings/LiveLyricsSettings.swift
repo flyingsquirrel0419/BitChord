@@ -10,6 +10,9 @@ struct LiveLyricsSettings: View {
     @AppStorage("live_lyrics_tint") private var tint = true
     @AppStorage("live_lyrics_hide_paused") private var hidePaused = true
     @AppStorage(LiveLyricsController.extendedKey) private var extended = false
+    @AppStorage("live_lyrics_size") private var size = 0
+    @AppStorage("live_lyrics_alignment") private var alignment = 0
+    @AppStorage("live_lyrics_color") private var color = 0
     @State private var allowed = ActivityAuthorizationInfo().areActivitiesEnabled
 
     var body: some View {
@@ -62,6 +65,31 @@ struct LiveLyricsSettings: View {
                         }
                     }
                 }
+                VStack(spacing: 4) {
+                    LabeledContent("Text size") {
+                        Picker("Text size", selection: $size) {
+                            Text("Small").tag(-1)
+                            Text("Medium").tag(0)
+                            Text("Large").tag(1)
+                        }
+                    }
+                    LabeledContent("Alignment") {
+                        Picker("Alignment", selection: $alignment) {
+                            Label("Leading", systemImage: "text.alignleft").tag(0)
+                            Label("Center", systemImage: "text.aligncenter").tag(1)
+                            Label("Trailing", systemImage: "text.alignright").tag(2)
+                        }
+                    }
+                    LabeledContent("Text color") {
+                        Picker("Text color", selection: $color) {
+                            Text("White").tag(0)
+                            Text("Mint").tag(1)
+                            Text("Gold").tag(2)
+                        }
+                    }
+                }
+                .font(.subheadline)
+                .pickerStyle(.menu)
                 SettingsSubToggle(title: "Show Next Line", isOn: $next)
                 SettingsSubToggle(title: "Show Translation When Available", isOn: $translation)
                 SettingsSubToggle(title: "Match Album Colors", isOn: $tint)

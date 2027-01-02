@@ -20,6 +20,7 @@ struct LiveLyricsState: Codable, Hashable {
     var cover: Data?
     var progress: ClosedRange<Date>?
     var row: Int? = nil
+    var style: LiveLyricsStyle? = nil
 
     // Leave headroom below ActivityKit's 4 KB limit, including JSON escaping.
     func bounded() -> Self {
@@ -83,5 +84,17 @@ extension LiveLyricsState {
         if playing != previous.playing || progress != previous.progress { return true }
         if self == previous { return false }
         return age >= 1.5
+    }
+}
+
+struct LiveLyricsStyle: Codable, Hashable {
+    var size = 0
+    var alignment = 0
+    var color = 0
+
+    init(defaults: UserDefaults) {
+        size = defaults.integer(forKey: "live_lyrics_size")
+        alignment = defaults.integer(forKey: "live_lyrics_alignment")
+        color = defaults.integer(forKey: "live_lyrics_color")
     }
 }
