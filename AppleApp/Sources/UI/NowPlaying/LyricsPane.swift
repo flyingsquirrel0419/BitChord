@@ -103,7 +103,9 @@ struct LyricsPane: View {
     @State private var photoSaveMessage = ""
     /// True while the listener is scrolling the list themselves, which stands the
     /// auto-scroll down until they have been still for a moment.
-    @State private var reading = false
+    @State private var following = LyricsFollowing.following
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var reading: Bool { following != .following }
     @State private var focus = LyricFocusState()
     @State private var cache = LyricsDocumentCache()
     @Environment(\.locale) private var locale
@@ -292,7 +294,7 @@ struct LyricsPane: View {
                             proxy.scrollTo(focus.lead, anchor: scrollAnchor)
                         }
                         .onChange(of: trackId) { _, _ in
-                            reading = false
+                            following = .following
                             proxy.scrollTo(focus.lead, anchor: scrollAnchor)
                         }
                         .onChange(of: translationIdentity) { _, _ in
@@ -305,21 +307,49 @@ struct LyricsPane: View {
                             // Not while the listener is reading. A list that
                             // snaps back to the playhead as soon as they let go
                             // is a list nobody can look anything up in.
-                            guard !reading else { return }
-                            withAnimation(LyricStyle.settle) {
+                            guard document.synced, !reading, !picking else { return }
+                            withAnimation(reduceMotion ? nil : LyricStyle.settle) {
                                 proxy.scrollTo(index, anchor: scrollAnchor)
                             }
                         }
-                        // The reader's own scroll stands the auto-scroll down
-                        // until they have been still for a moment. This is a
-                        // separate gesture rather than a `DragGesture` on the
-                        // ScrollView so it does not compete with the scroll
-                        // itself — simultaneous, and only asked whether a finger
-                        // is down.
+                        .onScrollPhaseChange { _, phase in
+                            guard document.synced else { return }
+                            if phase == .interacting || phase == .decelerating {
+                                following.userScrolled()
+                            } else if phase == .idle {
+                                following.becameIdle()
+                            }
+                        }
+                        .onChange(of: reading) { _, browsing in
+                            guard !browsing, document.synced, !picking else { return }
+                            withAnimation(reduceMotion ? nil : LyricStyle.settle) {
+                                proxy.scrollTo(focus.lead, anchor: scrollAnchor)
+                            }
+                        }
+                        .overlay(alignment: .bottom) {
+                            if following.canResume(synced: document.synced, selecting: picking) {
+                                Button {
+                                    following = .following
+                                } label: {
+                                    Label("Return to current line", systemImage: "waveform")
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 16)
+                                        .frame(minHeight: 44)
+                                        .background(.regularMaterial, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.bottom, 8)
+                                .task {
+                                    do { try await Task.sleep(for: .milliseconds(2500)) }
+                                    catch { return }
+                                    guard !Task.isCancelled, following == .waiting else { return }
+                                    following = .following
+                                }
+                            }
+                        }
                         .simultaneousGesture(
                             DragGesture(minimumDistance: 4)
                                 .onChanged { value in
-                                    reading = true
                                     // Advancing through the transcript (finger
                                     // moves up) gives the lyrics the whole view;
                                     // scrolling back reveals the deck again.
@@ -327,11 +357,6 @@ struct LyricsPane: View {
                                         onFocusLyrics?()
                                     } else if value.translation.height > 20, !sourceVisible {
                                         onRevealControls?()
-                                    }
-                                }
-                                .onEnded { _ in
-                                    withAnimation(.easeOut(duration: 1.6).delay(2.5)) {
-                                        reading = false
                                     }
                                 }
                         )

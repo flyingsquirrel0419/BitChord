@@ -14,6 +14,7 @@ required = {
     "Reorder", "Song transition", "Use playback settings", "Let song finish", "Silent gap", "Crossfade",
     "Work Out Genres", "Genre sources", "Top genres", "No API key needed", "Requires a Last.fm API key",
     "Replay reads local tags first. For missing genres, it sends artist names to the services you enable, in order.",
+    "Return to current line",
     "Songs added to the queue.",
     "Update the shared player to queue collections.",
     "This collection is too large to queue at once.",
