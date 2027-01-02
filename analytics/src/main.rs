@@ -21,6 +21,7 @@ struct Report {
     week: String,
     month: String,
     version: String,
+    build: Option<u32>,
     os: u8,
     device: String,
     channel: String,
@@ -47,6 +48,7 @@ impl Report {
                 .version
                 .split('.')
                 .all(|n| !n.is_empty() && n.len() <= 3 && n.bytes().all(|x| x.is_ascii_digit()))
+            && !matches!(self.build, Some(0 | 1_000_000..))
             && (18..=99).contains(&self.os)
             && matches!(self.device.as_str(), "iPhone" | "iPad")
             && matches!(self.channel.as_str(), "preview" | "stable")
@@ -88,6 +90,11 @@ fn save(db: &mut Connection, d: NaiveDate, r: &Report) -> rusqlite::Result<bool>
         )
     };
     count("active", "day")?;
+    if let Some(build) = r.build {
+        count("build", &build.to_string())?;
+    } else {
+        count("build", "unknown")?;
+    }
     if mark(&week, &r.week, 8)? == 1 {
         count("active", "week")?;
         if r.returning {
@@ -213,6 +220,13 @@ mod tests {
         let d = NaiveDate::from_ymd_opt(2026, 12, 31).unwrap();
         assert!(r.valid(d));
         assert!(save(&mut db, d, &r).unwrap());
+        assert!(r.build.is_none());
+        r.build = Some(0);
+        assert!(!r.valid(d));
+        r.build = Some(1_000_000);
+        assert!(!r.valid(d));
+        r.build = Some(112);
+        assert!(r.valid(d));
         assert!(!save(&mut db, d, &r).unwrap());
         r.day = "e".repeat(32);
         r.first = false;
@@ -231,6 +245,16 @@ mod tests {
                 .unwrap(),
                 n
             );
+        }
+        for build in ["unknown", "112"] {
+            let n: i32 = db
+                .query_row(
+                    "SELECT sum(n) FROM totals WHERE metric='build' AND value=?",
+                    [build],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert_eq!(n, 1);
         }
         r.wifi = "unexpected".into();
         assert!(!r.valid(tomorrow));
