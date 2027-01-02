@@ -57,3 +57,17 @@ The base project works without the proprietary SDK. Its Discord login stays disa
 4. After packaging, run `python3 scripts/verify-discord-ipa.py path/to/file.ipa` to check the original BitChord scheme, Discord callback scheme and embedded SDK.
 
 For GitHub Actions select `discord_sdk=true`. The installer reads the encrypted archive from draft release `internal-discord-sdk-1.11.25595` using the workflow token. Keep this draft unpublished. The installer verifies the encrypted asset, decrypts it with the Actions secret `DISCORD_SDK_1_11_25595_KEY`, verifies the original archive, and removes temporary files on exit. For an SDK upgrade, use a new draft asset, versioned key and both updated SHA-256 hashes. Never commit an SDK binary, signed URL or decryption key. Test OAuth on device before promoting a preview.
+
+## Update the product website
+
+The editable [website](website/) was recovered from the rendered GitHub Pages site at [b7d5d80](https://github.com/flyingsquirrel0419/BitChord/tree/b7d5d80). The original React project was unavailable. The site uses static HTML, CSS and JavaScript. Keep the asset credits and license files.
+
+After verifying the stable release above, build from its downloaded manifest in a new directory. The manifest supplies both the visible version and the exact IPA URL. Never use a preview manifest for the public site.
+
+```sh
+python3 scripts/check-website.py
+python3 scripts/build-website.py build/release/release.json build/site
+python3 -m http.server --bind 127.0.0.1 --directory build/site 8000
+```
+
+Check the download button, store links and narrow layouts. Publish only the contents of `build/site`, including `.nojekyll`, to the root of the existing `gh-pages` branch. Verify the live [site](https://flyingsquirrel0419.github.io/BitChord/) against the stable release and both subscriptions.
