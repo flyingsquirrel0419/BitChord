@@ -167,6 +167,11 @@ old["tracks"] = (old["tracks"] as! [[String: Any]]).map { track in
 }
 defaults.set(try JSONSerialization.data(withJSONObject: old), forKey: "bitchord_last_played")
 check(LastPlayed.load()?.contextID == nil && LastPlayed.load()?.tracks.count == queue.count, "Older snapshots remain readable")
+for (source, target, allowed) in [(1,2,true), (2,3,true), (3,1,true), (4,5,true), (5,4,true),
+                                  (3,4,false), (4,3,false), (0,1,false), (2,0,false), (5,6,false), (2,2,false)] {
+    check(QueueHandleDrag.canMove(from: source, to: target, playing: 0, autoplay: 4, count: 6) == allowed,
+          "Handle move from \(source) to \(target)")
+}
 check(QueueBoundary.Mode.crossfades.compactMap(\.fade) == [4, 6, 8], "Crossfade menu durations")
 check(QueueBoundary.Mode.silentGaps.compactMap(\.gap) == [1, 2, 3], "Gap menu excludes the standalone finish choice")
 check([.automatic, .finish] + QueueBoundary.Mode.crossfades + QueueBoundary.Mode.silentGaps == QueueBoundary.Mode.allCases,

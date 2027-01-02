@@ -206,3 +206,14 @@ struct AutoplayRefreshState {
         retries = 0
     }
 }
+
+/// Absolute slots distinguish duplicate occurrences. A queue edit invalidates a held slot.
+struct QueueHandleDrag {
+    let index: Int
+    let revision: UUID
+
+    static func canMove(from: Int, to: Int, playing: Int, autoplay: Int, count: Int) -> Bool {
+        guard from != to, min(from, to) >= 0, min(from, to) > playing, max(from, to) < count else { return false }
+        return (from < autoplay) == (to < autoplay)
+    }
+}
