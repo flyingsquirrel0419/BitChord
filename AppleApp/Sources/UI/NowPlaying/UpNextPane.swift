@@ -20,7 +20,7 @@ struct UpNextPane: View {
 
     var showsCurrentTrackHeader = true
     var onOpenLyrics: () -> Void = {}
-    @State private var reorder: QueueHandleDrag?
+    @State private var reorder: QueueRowDrag?
     @State private var hasScrolledOnce = false
     @AppStorage("show_queue_history") private var showQueueHistory = false
 
@@ -285,31 +285,19 @@ struct UpNextPane: View {
     // Native row reordering also starts a drag on the title, competing with the transition hold.
     private func queueListRow(_ item: QueueRow) -> some View {
         HStack(spacing: 0) {
-            Image(systemName: "line.3.horizontal")
-                .font(.body.weight(.medium))
-                .foregroundStyle(.white.opacity(0.4))
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
-                .accessibilityLabel("Reorder")
-                .accessibilityValue(Text(verbatim: item.entry.title))
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: moveHandle(from: item.index, to: item.index + 1)
-                    case .decrement: moveHandle(from: item.index, to: item.index - 1)
-                    @unknown default: break
-                    }
+            QueueSongButton(item: item) { destination in
+                moveRow(from: item.index, to: destination)
+            }
+            .onDrag {
+                reorder = QueueRowDrag(index: item.index, revision: controller.roomQueueRevision)
+                let provider = NSItemProvider()
+                provider.registerDataRepresentation(forTypeIdentifier: QueueReorderDelegate.type.identifier,
+                                                    visibility: .ownProcess) { completion in
+                    completion(Data([1]), nil)
+                    return nil
                 }
-                .onDrag {
-                    reorder = QueueHandleDrag(index: item.index, revision: controller.roomQueueRevision)
-                    let provider = NSItemProvider()
-                    provider.registerDataRepresentation(forTypeIdentifier: QueueReorderDelegate.type.identifier,
-                                                        visibility: .ownProcess) { completion in
-                        completion(Data([1]), nil)
-                        return nil
-                    }
-                    return provider
-                }
-            QueueSongButton(item: item)
+                return provider
+            }
             Button {
                 controller.removeFromQueue(at: item.index)
             } label: {
@@ -327,15 +315,15 @@ struct UpNextPane: View {
         .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 20))
         .onDrop(of: [QueueReorderDelegate.type], delegate: QueueReorderDelegate(entered: {
             guard let drag = reorder, drag.revision == controller.roomQueueRevision,
-                  moveHandle(from: drag.index, to: item.index) else { return }
+                  moveRow(from: drag.index, to: item.index) else { return }
             // Each live move changes both the source slot and the queue revision.
-            reorder = QueueHandleDrag(index: item.index, revision: controller.roomQueueRevision)
+            reorder = QueueRowDrag(index: item.index, revision: controller.roomQueueRevision)
         }, ended: { reorder = nil }))
     }
 
     @discardableResult
-    private func moveHandle(from: Int, to: Int) -> Bool {
-        guard QueueHandleDrag.canMove(from: from, to: to, playing: controller.playingIndex,
+    private func moveRow(from: Int, to: Int) -> Bool {
+        guard QueueRowDrag.canMove(from: from, to: to, playing: controller.playingIndex,
                                       autoplay: autoplayStart, count: controller.queue.count) else { return false }
         controller.moveQueueItem(from: from, to: to)
         return true
@@ -411,9 +399,9 @@ struct UpNextPane: View {
     }
 }
 
-/// The handle registers a process-local marker. Never accept arbitrary text drops.
+/// The row registers a process-local marker. Never accept arbitrary text drops.
 private struct QueueReorderDelegate: DropDelegate {
-    static let type = UTType(exportedAs: "app.bitchord.queue-handle", conformingTo: .data)
+    static let type = UTType(exportedAs: "app.bitchord.queue-row", conformingTo: .data)
     let entered: () -> Void
     let ended: () -> Void
 
@@ -434,6 +422,7 @@ private struct QueueRow: Identifiable {
 private struct QueueSongButton: View {
     @Environment(PlaybackController.self) private var controller
     let item: QueueRow
+    let move: (Int) -> Void
     @State private var target: Target?
 
     private struct Target: Identifiable {
@@ -445,41 +434,65 @@ private struct QueueSongButton: View {
     }
 
     private var song: some View {
-        Button {
-            // A long press can also deliver a button release.
-            guard target == nil else { return }
-            controller.playQueueItem(at: item.index)
-        } label: {
-            HStack(spacing: 12) {
-                ArtworkView(entry: item.entry, side: 44)
-                    .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.entry.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    Text(item.entry.artist)
-                        .font(.caption)
-                        .foregroundStyle(.white.opacity(0.65))
-                        .lineLimit(1)
+        HStack(spacing: 0) {
+            Image(systemName: "line.3.horizontal")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.white.opacity(0.4))
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+                .accessibilityLabel("Reorder")
+                .accessibilityValue(Text(verbatim: item.entry.title))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: move(item.index + 1)
+                    case .decrement: move(item.index - 1)
+                    @unknown default: break
+                    }
                 }
-                Spacer(minLength: 0)
+            Button {
+                controller.playQueueItem(at: item.index)
+            } label: {
+                HStack(spacing: 12) {
+                    ArtworkView(entry: item.entry, side: 44)
+                        .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.entry.title)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(item.entry.artist)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.65))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
             }
-            .contentShape(.rect)
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
+        .contentShape(.rect)
     }
 
     var body: some View {
         if item.index > controller.playingIndex && !controller.bitPerfectOutput {
+            // Keep the system menu and drag interaction on the same surface.
+            // A separate long-press recognizer would present a popover during lift.
+            let selection = currentTarget
             song
-                .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in open() })
-                .accessibilityAction(named: Text("Song transition")) { open() }
-                #if os(macOS)
                 .contextMenu {
-                    Button("Song transition") { open() }
+                    if let selection {
+                        Section {
+                            transitionOption(.automatic, "Use playback settings", selection)
+                            transitionOption(.finish, "Let song finish", selection)
+                            durations("Crossfade", QueueBoundary.Mode.crossfades, selection)
+                            durations("Silent gap", QueueBoundary.Mode.silentGaps, selection)
+                        } header: {
+                            Text(verbatim: "\(selection.from) → \(selection.to)")
+                        }
+                    }
                 }
-                #endif
+                .accessibilityAction(named: Text("Song transition")) { target = currentTarget }
                 .popover(item: $target) { selection in
                     QueueTransitionMenu(from: selection.from, to: selection.to, mode: selection.mode) { mode in
                         target = nil
@@ -497,11 +510,41 @@ private struct QueueSongButton: View {
         }
     }
 
-    private func open() {
+    private func transitionOption(_ mode: QueueBoundary.Mode, _ label: LocalizedStringKey, _ selection: Target) -> some View {
+        Button {
+            controller.chooseTransition(mode, before: selection.index, revision: selection.id)
+        } label: {
+            if selection.mode == mode { Label(label, systemImage: "checkmark") }
+            else { Text(label) }
+        }
+    }
+
+    private func durations(_ label: LocalizedStringKey, _ modes: [QueueBoundary.Mode], _ selection: Target) -> some View {
+        Menu {
+            ForEach(modes, id: \.self) { mode in
+                Button {
+                    controller.chooseTransition(mode, before: selection.index, revision: selection.id)
+                } label: {
+                    duration(mode)
+                    if mode == selection.mode { Image(systemName: "checkmark") }
+                }
+            }
+        } label: {
+            Text(label)
+            if modes.contains(selection.mode) { Image(systemName: "checkmark") }
+        }
+    }
+
+    private func duration(_ mode: QueueBoundary.Mode) -> Text {
+        Text(Duration.seconds(Int(mode.fade ?? mode.gap ?? 0)),
+             format: .units(allowed: [.seconds], width: .abbreviated))
+    }
+
+    private var currentTarget: Target? {
         let index = item.index
         guard index > controller.playingIndex, index > 0, controller.queue.indices.contains(index),
-              controller.queue[index].id == item.entry.id else { return }
-        target = Target(id: controller.roomQueueRevision, index: index,
+              controller.queue[index].id == item.entry.id else { return nil }
+        return Target(id: controller.roomQueueRevision, index: index,
                         from: controller.queue[index - 1].title, to: item.entry.title,
                         mode: controller.queue.transition(before: index))
     }

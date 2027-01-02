@@ -21,7 +21,7 @@ detail = (root / "AppleApp/Sources/UI/DetailView.swift").read_text()
 snapshot = (root / "AppleApp/Sources/PlaybackSession/LastPlayed.swift").read_text()
 pane = (root / "AppleApp/Sources/UI/NowPlaying/UpNextPane.swift").read_text()
 checks = {
-    "only the queue handle starts a drag": ".onMove" not in pane and pane.count(".onDrag") == 1 and pane.index(".onDrag") < pane.index("QueueSongButton(item: item)") < pane.index("LongPressGesture("),
+    "the whole song owns drag and system menu without a competing hold": ".onMove" not in pane and "LongPressGesture(" not in pane and pane.count(".onDrag") == 1 and pane.index("QueueSongButton(item: item)") < pane.index(".onDrag") < pane.index("controller.removeFromQueue(at: item.index)") and ".contextMenu {" in pane,
     "live reordering follows the dragged occurrence": "drag.revision == controller.roomQueueRevision" in pane and "controller.moveQueueItem(from: from, to: to)" in pane,
     "detail playback uses a 25-ahead window and 12-item low water": "windowAhead = 25" in (root / "AppleApp/Sources/PlaybackSession/PlaybackQueueWindow.swift").read_text() and "lowWater = 12" in (root / "AppleApp/Sources/PlaybackSession/PlaybackQueueWindow.swift").read_text(),
     "context advances consume the canonical list before continuation": "contextWindowEntries[contextWindowCursor..<end]" in queue,
