@@ -152,3 +152,37 @@ struct LyricsSyncIntent {
         return true
     }
 }
+
+/// Only repeat a still-current payload. A delayed ActivityKit readback must
+/// never postpone a new line, a seek, or the switch to a different song.
+struct LiveLyricsRetry {
+    private(set) var deferred = false
+    private(set) var attempts = 0
+    private var lastRetry: TimeInterval?
+    private(set) var checkAt: TimeInterval?
+
+    mutating func submitted(at now: TimeInterval, retry: Bool) {
+        deferred = false
+        if retry {
+            attempts += 1
+            lastRetry = now
+        } else {
+            attempts = 0
+        }
+        checkAt = now + 1
+    }
+
+    mutating func observe(at now: TimeInterval, matched: Bool, eligible: Bool) -> Bool {
+        checkAt = nil
+        if matched { lastRetry = nil }
+        guard !matched, eligible, attempts < 2 else { return false }
+        // After a missed retry, allow four seconds for delivery. A new
+        // submission replaces this deadline instead of replaying old words.
+        if let lastRetry, now < lastRetry + 4 {
+            checkAt = lastRetry + 4
+            deferred = true
+            return false
+        }
+        return true
+    }
+}

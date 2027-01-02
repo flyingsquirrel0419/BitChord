@@ -71,6 +71,7 @@ final class LiveLyricsController {
                              foreground: UIApplication.shared.applicationState == .active,
                              ready: playing && timed && card != nil) else { return }
         syncSession.start(ready: true)
+        delivery = LiveLyricsRetry()
         needsResync = true
     }
 
@@ -95,6 +96,7 @@ final class LiveLyricsController {
         // ActivityKit may still report the submitted content after the visible
         // presentation stopped advancing. Re-publish once on the serial worker.
         releasePendingTask()
+        delivery = LiveLyricsRetry()
         needsResync = true
         if failure != nil { recovery = LiveLyricsRecovery() }
         PlaybackDebugLog.shared.record("Live Lyrics foreground card=\(card != nil)")
@@ -108,11 +110,9 @@ final class LiveLyricsController {
         pendingTask = nil
     }
 
-    private var lastWasRetry = false
-    private var pendingReadback = false
+    private var delivery = LiveLyricsRetry()
     private var lastPayload: LiveLyricsState?
     private var lastUpdate = Date.distantPast
-    private var lastSubmission = Date.distantPast
     private var pausedAt: Date?
     private var artKey: String?
     private var cover: Data?
@@ -123,6 +123,7 @@ final class LiveLyricsController {
         intent = LyricsSyncIntent()
         enabled = value
         recovery = LiveLyricsRecovery()
+        delivery = LiveLyricsRetry()
         lastTrack = nil
         needsResync = false
         worker?.cancel()
@@ -182,6 +183,7 @@ final class LiveLyricsController {
             releasePendingTask()
             recovery = LiveLyricsRecovery()
             failure = nil
+            delivery = LiveLyricsRetry()
             lastTrack = track.id
             lastState = nil
         }
@@ -246,6 +248,7 @@ final class LiveLyricsController {
             tint: defaults.object(forKey: "live_lyrics_tint") as? Bool ?? true, cover: cover,
             progress: running ? LiveLyricsState.interval(at: now, position: position,
                                                         duration: player.playerDuration, rate: rate) : nil, row: row)
+        let uptime = ProcessInfo.processInfo.systemUptime
         var retry = false
         // Interpolate progress in the widget. A steady clock isn't a content change.
         if let card, let previous = lastState {
@@ -253,22 +256,23 @@ final class LiveLyricsController {
             let age = now.timeIntervalSince(lastUpdate)
             // A successful update can release its task on the first poll.
             // For a mismatch allow a second for delivery before retrying.
-            if pendingReadback, let lastPayload,
-               now.timeIntervalSince(lastSubmission) >= 1 ||
-                (pendingTask != nil && card.content.state.matchesLyrics(lastPayload)) {
-                pendingReadback = false
+            if let deadline = delivery.checkAt, let lastPayload,
+               uptime >= deadline || (pendingTask?.granted == true && card.content.state.matchesLyrics(lastPayload)) {
                 let observed = card.content.state
-                if UIApplication.shared.applicationState == .background {
-                    LoadingMonitor.shared.readback(observed.matchesLyrics(lastPayload))
-                }
+                let matched = observed.matchesLyrics(lastPayload)
                 let active = UIApplication.shared.applicationState == .active
-                if !active && !needsResync && !lastWasRetry {
-                    retry = state.shouldRetry(sent: lastPayload, observed: observed)
+                let lastWasRetry = delivery.attempts > 0
+                let eligible = !active && !needsResync && state.progress == previous.progress &&
+                    state.shouldRetry(sent: lastPayload, observed: observed)
+                let firstCheck = !delivery.deferred
+                retry = delivery.observe(at: uptime, matched: matched, eligible: eligible)
+                if firstCheck && UIApplication.shared.applicationState == .background {
+                    LoadingMonitor.shared.readback(matched)
                 }
                 if !retry { releasePendingTask() }
-                if !observed.matchesLyrics(lastPayload) || lastWasRetry || now.timeIntervalSince(lastReadbackReport) >= 15 {
+                if !matched || lastWasRetry || now.timeIntervalSince(lastReadbackReport) >= 15 {
                     lastReadbackReport = now
-                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(observed.matchesLyrics(lastPayload)) wasRetry=\(lastWasRetry) retry=\(retry) foreground=\(active) extended=\(syncSession.running) stale=\(card.activityState == .stale)")
+                    PlaybackDebugLog.shared.record("Live Lyrics readback sentRow=\(lastPayload.row ?? -1) observedRow=\(observed.row ?? -1) matched=\(matched) wasRetry=\(lastWasRetry) attempts=\(delivery.attempts) retry=\(retry) foreground=\(active) extended=\(syncSession.running) stale=\(card.activityState == .stale)")
                 }
             }
             if !retry && !needsResync && !state.shouldPublish(after: previous, age: age) { return }
@@ -276,12 +280,11 @@ final class LiveLyricsController {
         let validity = synced ? player.lyricPreview.liveValidity(position: position, offsetMs: offset,
             rate: rate, duration: player.playerDuration) : 35
         let content = ActivityContent(state: state.bounded(), staleDate: now.addingTimeInterval(running ? validity : 120))
-        lastWasRetry = retry
-        pendingReadback = true
+        if card == nil { delivery = LiveLyricsRetry() }
+        delivery.submitted(at: uptime, retry: retry)
         needsResync = false
         lastPayload = content.state
         lastState = state
-        lastSubmission = now
         if !retry { lastUpdate = now }
         if let card {
             let report = now.timeIntervalSince(lastReport) >= 15

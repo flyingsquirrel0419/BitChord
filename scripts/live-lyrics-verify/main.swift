@@ -151,3 +151,39 @@ precondition(!consume("a", 16, foreground: false) && !consume("a", 17))
 intent.request(track: "a", now: 18)
 precondition(!consume("a", 38))
 print("Automatic sync waits for lyrics, consumes one play action and rejects stale requests")
+
+var delivery = LiveLyricsRetry()
+delivery.submitted(at: 0, retry: false)
+precondition(delivery.checkAt == 1)
+precondition(delivery.observe(at: 1, matched: false, eligible: true))
+delivery.submitted(at: 1, retry: true)
+precondition(!delivery.observe(at: 2, matched: false, eligible: true))
+precondition(delivery.checkAt == 5)
+precondition(delivery.observe(at: 5, matched: false, eligible: true))
+delivery.submitted(at: 5, retry: true)
+precondition(!delivery.observe(at: 6, matched: false, eligible: true))
+precondition(delivery.checkAt == nil)
+delivery.submitted(at: 6, retry: false)
+precondition(!delivery.observe(at: 7, matched: false, eligible: true))
+precondition(delivery.checkAt == 9)
+delivery.submitted(at: 7.5, retry: false)
+precondition(delivery.checkAt == 8.5 && delivery.attempts == 0)
+precondition(!delivery.observe(at: 8.5, matched: true, eligible: false))
+precondition(delivery.checkAt == nil)
+delivery.submitted(at: 9, retry: false)
+precondition(!delivery.observe(at: 10, matched: false, eligible: false))
+precondition(delivery.checkAt == nil)
+print("PASS bounded recovery, backoff, superseded deadlines, delivery and ineligible updates")
+
+var rapid = LiveLyricsRetry()
+var repeats = 0
+for index in 0..<30 {
+    let time = Double(index * 2)
+    rapid.submitted(at: time, retry: false)
+    if rapid.observe(at: time + 1, matched: false, eligible: true) {
+        rapid.submitted(at: time + 1, retry: true)
+        repeats += 1
+    }
+}
+precondition(repeats == 15)
+print("PASS 15 retries across 30 two-second lines with persistent readback lag")
