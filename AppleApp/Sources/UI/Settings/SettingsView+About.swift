@@ -10,6 +10,11 @@ import AppKit
 // Your data, miscellaneous and advanced options, About, and updates.
 extension SettingsView {
     func buildYourDataRows(_ rows: inout SettingsRows) {
+        #if os(iOS)
+        rows.row("Share usage statistics", "analytics", "privacy", "statistics") {
+            PushLink("Share usage statistics") { UsageChoiceView() }
+        }
+        #endif
         rows.row("Replay", "top songs", "top artists", "stats", "year", "listening") {
             Button {
                 appModel.replayPresented = true
@@ -29,36 +34,10 @@ extension SettingsView {
             ReplayGenrePreferences(enabled: $replayGenres, loginPresented: $loginPresented)
         }
         rows.row("Export Data", "export", "backup", "json", "data", "history", "reset", "erase", "privacy") {
-            Button {
-                pendingBackup = nil
-                backupPassword = ""
-                backupPrompt = true
-            } label: {
-                SettingsLine(
-                    glyph: .export,
-                    title: "Export Data",
-                    subtitle: backupNote ?? "Encrypted settings, addons and listening history"
-                ) {
-                    if backupBusy { ProgressView() }
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(backupBusy)
+            BackupActionRow(importing: false).id("backup.export")
         }
         rows.row("Import Data", "import", "backup", "restore", "data", "reset", "erase") {
-            Button {
-                confirmImport = true
-            } label: {
-                SettingsLine(
-                    glyph: .importData,
-                    title: "Import Data",
-                    subtitle: backupNote ?? "Encrypted settings, addons and listening history"
-                ) {
-                    if backupBusy { ProgressView() }
-                }
-            }
-            .buttonStyle(.plain)
-            .disabled(backupBusy)
+            BackupActionRow(importing: true).id("backup.import")
         }
     }
 

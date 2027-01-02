@@ -33,49 +33,63 @@ enum BitChordBackup {
         return BackupArchive.additionalKeys.union(shared.keys)
     }
 
-    static func snapshot() throws -> BackupArchive {
-        guard let sources = SourceRegistry.shared.backupSources(),
-              let history = ListeningStore.shared.exportJSON() else { throw CocoaError(.fileWriteUnknown) }
+    static func snapshot() async throws -> BackupArchive {
+        guard let sources = SourceRegistry.shared.backupSources() else { throw CocoaError(.fileWriteUnknown) }
+        let history = try await ListeningStore.shared.backupData()
         return BackupArchive(settings: try BackupArchive.snapshot(defaults: .standard, keys: keys()),
                              sources: sources, listening: history)
     }
 
-    static func restore(_ archive: BackupArchive) throws {
+    static func restore(_ archive: BackupArchive) async throws {
         let allowed = try keys()
         let values = try archive.preferences(keys: allowed)
-        try ListeningStore.shared.importJSON(archive.listening, allowLegacy: false) {
+        try await ListeningStore.shared.restoreBackup(archive.listening) {
             SourceRegistry.shared.restoreBackupSources(raw: archive.sources)
         }
         // Absence in a full snapshot restores the app default on the destination.
         for key in allowed { UserDefaults.standard.set(values[key], forKey: key) }
     }
 
-    static func importText(_ raw: String) throws -> Bool {
-        guard let data = raw.data(using: .utf8),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            return false
-        }
-        if obj["app"] != nil && (obj["app"] as? String != "bitchord" || obj["version"] as? Int != 1) { return false }
+    private struct LegacyImport {
+        let prefs: String
+        let listening: Data?
+        let genres: Bool?
+    }
+
+    static func importLegacy(_ data: Data) async throws -> Bool {
         let exported = Data(AppSettings.shared.exportPrefsJson().utf8)
-        guard let known = try? JSONSerialization.jsonObject(with: exported) as? [String: Any] else { return false }
-        if obj["settings"] != nil {
-            guard let preferences = PortablePreferences.android(obj, allowed: Set(known.keys)) else { return false }
-            AppSettings.shared.importPrefsJson(raw: preferences)
-            return true
+        let plan = try await Task.detached(priority: .userInitiated) {
+            try parseLegacy(data, exported: exported)
+        }.value
+        guard let plan else { return false }
+        if let listening = plan.listening {
+            try await ListeningStore.shared.restoreBackup(listening, allowLegacy: true)
         }
-        guard let prefs = (obj["prefs"] ?? obj) as? [String: Any] else { return false }
+        AppSettings.shared.importPrefsJson(raw: plan.prefs)
+        if let genres = plan.genres { PlatformSettings.shared.putBoolean(key: "replay_genres", value: genres) }
+        return true
+    }
+
+    private nonisolated static func parseLegacy(_ data: Data, exported: Data) throws -> LegacyImport? {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        if obj["app"] != nil && (obj["app"] as? String != "bitchord" || obj["version"] as? Int != 1) { return nil }
+        guard let known = try? JSONSerialization.jsonObject(with: exported) as? [String: Any] else { return nil }
+        if obj["settings"] != nil {
+            guard let preferences = PortablePreferences.android(obj, allowed: Set(known.keys)) else { return nil }
+            return LegacyImport(prefs: preferences, listening: nil, genres: nil)
+        }
+        guard let prefs = (obj["prefs"] ?? obj) as? [String: Any] else { return nil }
         let compatible = prefs.filter { key, value in
             (known[key] != nil || key == "replay_genres") && (value is String || value is NSNumber)
         }
         guard !compatible.isEmpty,
-              let payload = try? JSONSerialization.data(withJSONObject: compatible) else { return false }
-        if let listening = obj["listening"] {
-            guard JSONSerialization.isValidJSONObject(listening) else { return false }
-            try ListeningStore.shared.importJSON(JSONSerialization.data(withJSONObject: listening))
+              let payload = try? JSONSerialization.data(withJSONObject: compatible) else { return nil }
+        let listening = try obj["listening"].map { value -> Data in
+            guard JSONSerialization.isValidJSONObject(value) else { throw CocoaError(.fileReadCorruptFile) }
+            return try JSONSerialization.data(withJSONObject: value)
         }
-        AppSettings.shared.importPrefsJson(raw: String(decoding: payload, as: UTF8.self))
         let flag = (compatible["replay_genres"] as? String) ?? (compatible["replay_genres"] as? Bool).map { $0 ? "true" : "false" }
-        if let flag { PlatformSettings.shared.putBoolean(key: "replay_genres", value: flag == "true") }
-        return true
+        return LegacyImport(prefs: String(decoding: payload, as: UTF8.self), listening: listening,
+                            genres: flag.map { $0 == "true" })
     }
 }

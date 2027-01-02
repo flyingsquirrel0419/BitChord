@@ -12172,22 +12172,6 @@
         }
       }
     },
-    "Non-music segments and audible boundaries are always used by Automix.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AutoMix는 항상 음악이 아닌 구간과 소리가 시작되고 끝나는 지점을 고려합니다."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non-music segments and audible boundaries are always used by Automix."
-          }
-        }
-      }
-    },
     "Normalization": {
       "localizations": {
         "ko": {
@@ -17192,16 +17176,118 @@
     },
     "Reorder": {
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reorder"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neu anordnen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reordenar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réorganiser"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שינוי סדר"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्रम बदलें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urutkan ulang"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riordina"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "並べ替え"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "순서 변경"
           }
         },
-        "en": {
+        "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reorder"
+            "value": "Zmień kolejność"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reordenar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить порядок"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "จัดลำดับใหม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden sırala"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sắp xếp lại"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新排序"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新排序"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新排序"
           }
         }
       }
@@ -29056,19 +29142,597 @@
         }
       }
     },
+    "Song transition": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Song transition"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titelübergang"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transición entre canciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transition entre les morceaux"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מעבר בין שירים"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "गानों के बीच बदलाव"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transisi lagu"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transizione tra brani"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲の切り替え"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "곡 전환"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przejście między utworami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transição entre músicas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переход между треками"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปลี่ยนเพลง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şarkı geçişi"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyển bài"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲过渡"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲轉場"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "歌曲過渡"
+          }
+        }
+      }
+    },
+    "Use playback settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use playback settings"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabeeinstellungen verwenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar ajustes de reproducción"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivre les réglages de lecture"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שימוש בהגדרות הנגינה"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "प्लेबैक सेटिंग इस्तेमाल करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gunakan pengaturan pemutaran"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usa impostazioni di riproduzione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生設定に従う"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "재생 설정 따르기"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Użyj ustawień odtwarzania"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usar ajustes de reprodução"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Как в настройках воспроизведения"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้การตั้งค่าการเล่น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalma ayarlarını kullan"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng cài đặt phát"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用播放设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用播放設定"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用播放設定"
+          }
+        }
+      }
+    },
+    "Let song finish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let song finish"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel zu Ende spielen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reproducir hasta el final"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laisser le morceau se terminer"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נגינה עד סוף השיר"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "गाना पूरा चलाएँ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putar lagu sampai selesai"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Riproduci fino alla fine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲を最後まで再生"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝까지 재생"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odtwórz utwór do końca"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tocar até o fim"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доиграть до конца"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เล่นเพลงจนจบ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şarkıyı sonuna kadar çal"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phát hết bài"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放至歌曲结束"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放至歌曲結束"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放至歌曲結束"
+          }
+        }
+      }
+    },
+    "Silent gap": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Silent gap"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stille Pause"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intervalo de silencio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intervalle de silence"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מרווח שקט"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मौन अंतराल"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeda hening"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausa silenziosa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無音区間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무음 간격"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przerwa między utworami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intervalo de silêncio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пауза между треками"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ช่วงเงียบ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessiz aralık"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khoảng lặng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静音间隔"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "靜音間隔"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "靜音間隔"
+          }
+        }
+      }
+    },
     "Crossfade": {
       "extractionState": "manual",
       "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crossfade"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überblenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fundido cruzado"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fondu enchaîné"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מעבר הדרגתי"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "क्रॉसफ़ेड"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pudar silang"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dissolvenza incrociata"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クロスフェード"
+          }
+        },
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "크로스페이드"
           }
         },
-        "en": {
+        "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Crossfade"
+            "value": "Przenikanie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transição gradual"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Плавный переход"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ครอสเฟด"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çapraz geçiş"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuyển tiếp mượt"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交叉淡化"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交叉淡化"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交叉淡化"
           }
         }
       }
@@ -36838,6 +37502,1068 @@
           "stringUnit": {
             "state": "translated",
             "value": "無法儲存聆聽記錄。請檢查可用空間後再試。"
+          }
+        }
+      }
+    },
+    "When enabled, SponsorBlock receives YouTube video IDs for current and queued songs and can see your IP address. AutoMix detects silence locally even when this is off.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When enabled, SponsorBlock receives YouTube video IDs for current and queued songs and can see your IP address. AutoMix detects silence locally even when this is off."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn aktiviert, erhält SponsorBlock die YouTube-Video-IDs des aktuellen Titels und der Warteschlange und kann deine IP-Adresse sehen. AutoMix erkennt Stille auch bei deaktivierter Option lokal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al activar esta opción, SponsorBlock recibe los ID de vídeo de YouTube de la canción actual y las de la cola y puede ver tu dirección IP. AutoMix detecta el silencio localmente incluso con la opción desactivada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si cette option est activée, SponsorBlock reçoit les identifiants vidéo YouTube du titre en cours et des titres en attente et peut voir votre adresse IP. AutoMix détecte les silences sur l’appareil même si cette option est désactivée."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "כשהאפשרות מופעלת, SponsorBlock מקבל את מזהי סרטוני YouTube של השיר הנוכחי והשירים בתור ויכול לראות את כתובת ה־IP שלך. גם כשהאפשרות כבויה, AutoMix מזהה שקט במכשיר."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसे चालू करने पर SponsorBlock को मौजूदा और कतार में लगे गानों के YouTube वीडियो आईडी मिलते हैं और वह आपका आईपी पता देख सकता है। इसे बंद रखने पर भी AutoMix डिवाइस पर खामोशी पहचानता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jika diaktifkan, SponsorBlock menerima ID video YouTube lagu saat ini dan lagu dalam antrean serta dapat melihat alamat IP Anda. AutoMix tetap mendeteksi keheningan di perangkat saat opsi ini mati."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se attivi questa opzione, SponsorBlock riceve gli ID video di YouTube del brano attuale e di quelli in coda e può vedere il tuo indirizzo IP. AutoMix rileva i silenzi sul dispositivo anche con questa opzione disattivata."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オンにすると、再生中およびキュー内の曲の YouTube 動画 ID が SponsorBlock に送信され、IP アドレスも相手に見えます。オフでも AutoMix は端末上で無音を検出します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 옵션을 켜면 재생 중인 곡과 대기열에 있는 곡의 YouTube 동영상 ID가 SponsorBlock에 전송되며, SponsorBlock에서 IP 주소를 볼 수 있습니다. 꺼도 AutoMix는 기기에서 무음 구간을 감지합니다."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gdy opcja jest włączona, SponsorBlock otrzymuje identyfikatory filmów YouTube bieżącego utworu i utworów w kolejce oraz może zobaczyć Twój adres IP. AutoMix wykrywa ciszę na urządzeniu także po wyłączeniu tej opcji."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ao ativar esta opção, o SponsorBlock recebe os IDs dos vídeos do YouTube da música atual e das músicas na fila e pode ver seu endereço IP. O AutoMix detecta silêncio no dispositivo mesmo com a opção desativada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если включить эту функцию, SponsorBlock получит идентификаторы видео YouTube текущей песни и песен в очереди и сможет видеть ваш IP-адрес. Даже при отключённой функции AutoMix распознаёт тишину на устройстве."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เมื่อเปิดใช้ SponsorBlock จะได้รับรหัสวิดีโอ YouTube ของเพลงที่เล่นอยู่และเพลงในคิว และจะเห็นที่อยู่ IP ของคุณได้ แม้ปิดตัวเลือกนี้ AutoMix ยังตรวจจับช่วงเงียบบนอุปกรณ์ได้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu seçenek açıldığında SponsorBlock, çalan ve sıradaki şarkıların YouTube video kimliklerini alır ve IP adresinizi görebilir. Seçenek kapalıyken de AutoMix sessizliği cihazda algılar."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi bật tùy chọn này, SponsorBlock nhận mã video YouTube của bài đang phát và các bài trong hàng đợi, đồng thời có thể thấy địa chỉ IP của bạn. AutoMix vẫn phát hiện khoảng lặng trên thiết bị khi tắt tùy chọn này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后，SponsorBlock 会收到当前歌曲和队列中歌曲的 YouTube 视频 ID，并能看到你的 IP 地址。关闭后，AutoMix 仍会在设备上检测静音片段。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，SponsorBlock 會收到目前歌曲和佇列中歌曲的 YouTube 影片 ID，並可看到你的 IP 位址。關閉後，AutoMix 仍會在裝置上偵測靜音片段。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟後，SponsorBlock 會收到正在播放及輪候播放歌曲的 YouTube 影片 ID，並可查看你的 IP 位址。關閉後，AutoMix 仍會在裝置上偵測靜音片段。"
+          }
+        }
+      }
+    },
+    "Share usage statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share usage statistics"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsstatistiken teilen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir estadísticas de uso"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager les statistiques d’utilisation"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "שיתוף נתוני שימוש"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उपयोग के आँकड़े साझा करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bagikan statistik penggunaan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi statistiche di utilizzo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用統計を共有"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용 통계 공유"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Udostępnij statystyki użycia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar estatísticas de uso"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Делиться статистикой использования"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "แชร์สถิติการใช้งาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım istatistiklerini paylaş"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chia sẻ thống kê sử dụng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享使用统计"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享使用統計"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享使用統計資料"
+          }
+        }
+      }
+    },
+    "Help improve BitChord with one daily report. No songs, accounts or logs.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Help improve BitChord with one daily report. No songs, accounts or logs."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hilf BitChord mit einem täglichen Bericht. Keine Titel, Konten oder Protokolle."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mejora BitChord con un informe diario sin canciones, cuentas ni registros."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aidez BitChord avec un rapport quotidien sans titres, comptes ni journaux."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "עזרו לשפר את BitChord בדיווח יומי ללא שירים, חשבונות או יומנים."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रोज़ एक रिपोर्ट से BitChord को बेहतर बनाएँ। इसमें गाने, खाते या लॉग शामिल नहीं हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bantu tingkatkan BitChord dengan satu laporan harian tanpa lagu, akun, atau log."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Migliora BitChord con un rapporto giornaliero senza brani, account o registri."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1日1回のレポートでBitChordの改善にご協力ください。曲、アカウント、ログは含みません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하루 한 번 통계를 보내 BitChord 개선에 참여하세요. 곡 정보, 계정, 로그는 보내지 않아요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pomóż ulepszyć BitChord dzięki codziennemu raportowi bez utworów, kont i dzienników."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajude a melhorar o BitChord com um relatório diário sem músicas, contas ou registros."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помогите улучшить BitChord с помощью ежедневного отчёта без песен, аккаунтов и журналов."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ช่วยปรับปรุง BitChord ด้วยรายงานวันละครั้ง ไม่มีข้อมูลเพลง บัญชี หรือบันทึกระบบ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şarkı, hesap veya günlük içermeyen günde bir raporla BitChord’u geliştirmeye yardımcı olun."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giúp cải thiện BitChord qua một báo cáo mỗi ngày, không gồm bài hát, tài khoản hay nhật ký."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天发送一次报告，帮助改进 BitChord。不含歌曲、账号或日志。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每天傳送一份報告，協助改善 BitChord。不含歌曲、帳號或記錄檔。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日傳送一份報告，協助改善 BitChord。不包括歌曲、帳户或記錄檔。"
+          }
+        }
+      }
+    },
+    "App version, build number and channel, iOS, device type, first participation and weekly returns.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App version, build number and channel, iOS, device type, first participation and weekly returns."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App-Version, Buildnummer und Kanal, iOS, Gerätetyp, erste Teilnahme und wöchentliche Rückkehr."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versión, número de compilación y canal de la app, iOS, tipo de dispositivo, primera participación y retornos semanales."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version, numéro de compilation et canal de l’app, iOS, type d’appareil, première participation et retours hebdomadaires."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "גרסת היישום, מספר הבנייה וערוץ ההפצה, iOS, סוג המכשיר, השתתפות ראשונה וחזרה שבועית."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऐप संस्करण, बिल्ड नंबर और चैनल, iOS, डिवाइस का प्रकार, पहली भागीदारी और साप्ताहिक वापसी।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versi, nomor build, dan saluran aplikasi, iOS, jenis perangkat, partisipasi pertama dan kunjungan kembali mingguan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versione, numero di build e canale dell’app, iOS, tipo di dispositivo, prima partecipazione e ritorni settimanali."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリのバージョン、ビルド番号、配信区分、iOS、端末の種類、初参加、週ごとの再利用。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱 버전, 빌드 번호 및 배포 채널, iOS 버전, 기기 유형, 첫 참여와 주간 재방문 여부를 집계해요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wersja, numer kompilacji i kanał aplikacji, iOS, typ urządzenia, pierwszy udział i cotygodniowe powroty."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versão, número da compilação e canal do app, iOS, tipo de dispositivo, primeira participação e retornos semanais."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Версия, номер сборки и канал приложения, iOS, тип устройства, первое участие и еженедельные возвраты."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เวอร์ชัน หมายเลขบิลด์ และช่องทางเผยแพร่แอป iOS ประเภทอุปกรณ์ การเข้าร่วมครั้งแรกและการกลับมาใช้รายสัปดาห์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulama sürümü, derleme numarası ve kanalı, iOS, cihaz türü, ilk katılım ve haftalık geri dönüşler."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phiên bản, số bản dựng và kênh ứng dụng, iOS, loại thiết bị, lần đầu tham gia và việc quay lại hằng tuần."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用版本、构建号及发布渠道、iOS、设备类型、首次参与和每周回访情况。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 版本、建置版本號和發行管道、iOS、裝置類型、首次參與及每週回訪情況。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 版本、建置編號及發佈渠道、iOS、裝置類型、首次參與及每週回訪情況。"
+          }
+        }
+      }
+    },
+    "AutoMix, Live Lyrics, add-ons, quality settings and yesterday’s playback time range.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, add-ons, quality settings and yesterday’s playback time range."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, Add-ons, Qualität und gestrige Wiedergabedauer in Stufen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, complementos, calidad e intervalo de tiempo de reproducción de ayer."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, extensions, qualité et tranche de durée d’écoute de la veille."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, תוספים, הגדרות איכות וטווח זמן ההשמעה אתמול."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, ऐड-ऑन, गुणवत्ता सेटिंग और कल के प्लेबैक समय की श्रेणी।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, pengaya, pengaturan kualitas dan rentang durasi pemutaran kemarin."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, componenti aggiuntivi, qualità e fascia di durata di riproduzione di ieri."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix、Live Lyrics、アドオン、音質設定、前日の再生時間の区分。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, 애드온 활성화 여부와 음질 설정, 어제의 재생 시간 구간도 포함해요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, dodatki, ustawienia jakości i przedział czasu odtwarzania wczoraj."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, complementos, qualidade e faixa de tempo de reprodução de ontem."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, дополнения, настройки качества и диапазон времени воспроизведения за вчера."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, ส่วนเสริม การตั้งค่าคุณภาพ และช่วงระยะเวลาเล่นเมื่อวาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, eklentiler, kalite ayarları ve dünkü çalma süresi aralığı."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix, Live Lyrics, tiện ích bổ sung, cài đặt chất lượng và khoảng thời lượng phát hôm qua."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix、Live Lyrics、插件、音质设置和昨天的播放时长范围。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix、Live Lyrics、附加元件、音質設定和昨天的播放時長範圍。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AutoMix、Live Lyrics、附加元件、音質設定及昨日的播放時長範圍。"
+          }
+        }
+      }
+    },
+    "Random IDs expire after 2, 8 and 32 days. We keep totals, not IP addresses. Turn sharing off in Settings.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Random IDs expire after 2, 8 and 32 days. We keep totals, not IP addresses. Turn sharing off in Settings."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zufallskennungen verfallen nach 2, 8 und 32 Tagen. Gespeichert werden Summen ohne IP-Adressen. In den Einstellungen deaktivierbar."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los ID aleatorios caducan a los 2, 8 y 32 días. Guardamos totales sin direcciones IP. Puedes desactivarlo en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les identifiants aléatoires expirent après 2, 8 et 32 jours. Nous gardons les totaux sans les adresses IP. Désactivation dans Réglages."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "מזהים אקראיים פגים אחרי 2, 8 ו־32 ימים. נשמרים סיכומים ללא כתובות IP. ניתן לכבות בהגדרות."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यादृच्छिक आईडी 2, 8 और 32 दिन में समाप्त होती हैं। हम कुल आँकड़े रखते हैं, IP पते नहीं। सेटिंग में इसे बंद करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID acak kedaluwarsa setelah 2, 8 dan 32 hari. Kami menyimpan total tanpa alamat IP. Matikan di Pengaturan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli ID casuali scadono dopo 2, 8 e 32 giorni. Conserviamo i totali senza indirizzi IP. Disattiva in Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ランダムなIDは2日、8日、32日で失効します。集計値を保存し、IPアドレスは保存しません。設定で停止できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "무작위 ID는 각각 2일, 8일, 32일 후 만료돼요. 집계 결과는 보관하고 IP 주소는 저장하지 않아요. 설정에서 언제든 공유를 끌 수 있어요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Losowe identyfikatory wygasają po 2, 8 i 32 dniach. Zachowujemy sumy bez adresów IP. Wyłącz w ustawieniach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os IDs aleatórios expiram após 2, 8 e 32 dias. Guardamos totais sem endereços IP. Desative nos Ajustes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Случайные идентификаторы истекают через 2, 8 и 32 дня. Сохраняются итоги без IP-адресов. Отключить можно в настройках."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รหัสสุ่มหมดอายุใน 2, 8 และ 32 วัน เราเก็บยอดรวมโดยไม่เก็บที่อยู่ IP ปิดได้ในการตั้งค่า"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rastgele kimlikler 2, 8 ve 32 gün sonra silinir. Toplamları saklarız, IP adreslerini saklamayız. Ayarlar’dan kapatabilirsiniz."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mã ngẫu nhiên hết hạn sau 2, 8 và 32 ngày. Chúng tôi lưu số liệu tổng hợp, không lưu địa chỉ IP. Tắt trong Cài đặt."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机标识符分别在 2、8 和 32 天后失效。我们保留汇总数据，不保存 IP 地址。可在设置中关闭。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隨機識別碼會在 2、8 和 32 天後失效。我們保留統計結果，不儲存 IP 位址。可在設定中關閉。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隨機識別碼分別於 2、8 及 32 日後失效。我們保留統計結果，不會儲存 IP 位址。可在設定中關閉。"
+          }
+        }
+      }
+    },
+    "Don’t share": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don’t share"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht teilen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No compartir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ne pas partager"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "לא לשתף"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साझा न करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jangan bagikan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non condividere"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有しない"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유하지 않기"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie udostępniaj"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não compartilhar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не делиться"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่แชร์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paylaşma"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không chia sẻ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不共享"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不要分享"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不分享"
+          }
+        }
+      }
+    },
+    "Usage statistics": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usage statistics"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzungsstatistiken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estadísticas de uso"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistiques d’utilisation"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "נתוני שימוש"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "उपयोग के आँकड़े"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistik penggunaan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statistiche di utilizzo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用統計"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용 통계"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statystyki użytkowania"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estatísticas de uso"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статистика использования"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สถิติการใช้งาน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanım istatistikleri"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thống kê sử dụng"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用统计"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用統計"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用統計"
+          }
+        }
+      }
+    },
+    "ID rotation never counts as a new participant. Reinstalling or opting in again can.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID rotation never counts as a new participant. Reinstalling or opting in again can."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Zufallskennungen zählen nicht als neue Teilnahme. Eine Neuinstallation oder erneute Zustimmung kann dagegen als neue Teilnahme zählen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El cambio de ID no cuenta como una nueva participación. Reinstalar la app o volver a aceptar sí puede contar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changer d’identifiant ne compte pas comme une nouvelle participation. Réinstaller l’app ou redonner son accord peut compter."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "החלפת מזהים אינה נספרת כהצטרפות חדשה. התקנה מחדש או הסכמה חוזרת עשויות להיספר כהצטרפות חדשה."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आईडी बदलने पर आपको नया प्रतिभागी नहीं गिना जाता। दोबारा इंस्टॉल करने या फिर सहमति देने पर ऐसा हो सकता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergantian ID tidak dihitung sebagai peserta baru. Menginstal ulang atau menyetujui lagi dapat dihitung sebagai partisipasi baru."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il cambio degli ID non conta come nuova partecipazione. Reinstallare l’app o dare di nuovo il consenso potrebbe invece contare."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID が変わっても新規参加にはなりません。再インストールや再同意は新規参加として数える場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ID가 바뀌어도 신규 참여로 집계되지 않아요. 앱을 다시 설치하거나 공유를 껐다 켜면 신규로 집계될 수 있어요."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zmiana identyfikatorów nie oznacza nowego udziału. Ponowna instalacja lub ponowne wyrażenie zgody mogą zostać uznane za nowy udział."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A troca de IDs não conta como nova participação. Reinstalar o app ou ativar o compartilhamento novamente pode contar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Смена идентификаторов не считается новым участием. Повторная установка или новое согласие могут считаться новым участием."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การเปลี่ยนรหัสไม่นับเป็นผู้เข้าร่วมใหม่ การติดตั้งใหม่หรือการยินยอมอีกครั้งอาจนับเป็นผู้เข้าร่วมใหม่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimlik değişimi yeni katılım sayılmaz. Yeniden yükleme veya tekrar izin verme yeni katılım sayılabilir."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đổi mã không được tính là tham gia mới. Cài đặt lại hoặc đồng ý lần nữa có thể được tính là tham gia mới."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更换标识符不会算作新参与者。重新安装或再次同意共享可能会算作新参与者。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更換識別碼不會算作新參與者。重新安裝或再次同意分享可能會算作新參與者。"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更換識別碼不會計作新參與者。重新安裝或再次同意分享可能會計作新參與者。"
           }
         }
       }

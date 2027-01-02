@@ -20,6 +20,7 @@ struct UpNextPane: View {
 
     var showsCurrentTrackHeader = true
     var onOpenLyrics: () -> Void = {}
+    @State private var reorder: QueueRowDrag?
     @State private var hasScrolledOnce = false
     @AppStorage("show_queue_history") private var showQueueHistory = false
 
@@ -109,10 +110,9 @@ struct UpNextPane: View {
                                 .listRowBackground(Color.clear)
                                 .listRowSeparator(.hidden)
                                 .listRowInsets(EdgeInsets(top: 16, leading: 24, bottom: 6, trailing: 24))
-                            ForEach(Array(manualUpcoming.enumerated()), id: \.element.id) { localIndex, item in
-                                queueListRow(item, section: 0, index: localIndex, rows: manualUpcoming)
+                            ForEach(manualUpcoming) { item in
+                                queueListRow(item)
                             }
-                            .onMove { source, dest in move(source, dest, rows: manualUpcoming) }
                             .onDelete { offsets in remove(offsets, rows: manualUpcoming) }
                         }
                         if controller.autoplayEnabled || !autoplayUpcoming.isEmpty {
@@ -138,10 +138,9 @@ struct UpNextPane: View {
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24))
                             if !autoplayUpcoming.isEmpty {
-                                ForEach(Array(autoplayUpcoming.enumerated()), id: \.element.id) { localIndex, item in
-                                    queueListRow(item, section: 1, index: localIndex, rows: autoplayUpcoming)
+                                ForEach(autoplayUpcoming) { item in
+                                    queueListRow(item)
                                 }
-                                .onMove { source, dest in move(source, dest, rows: autoplayUpcoming) }
                                 .onDelete { offsets in remove(offsets, rows: autoplayUpcoming) }
                             }
                         }
@@ -283,35 +282,22 @@ struct UpNextPane: View {
         .listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 20))
     }
 
-    private func queueListRow(_ item: QueueRow, section: Int, index: Int, rows: [QueueRow]) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .font(.body.weight(.medium))
-                .foregroundStyle(.white.opacity(0.4))
-                .frame(width: 20, height: 44)
-                .contentShape(.rect)
-                .onDrag { NSItemProvider(object: "\(section):\(index)" as NSString) }
-            Button {
-                controller.playQueueItem(at: item.index)
-            } label: {
-                HStack(spacing: 12) {
-                    ArtworkView(entry: item.entry, side: 44)
-                        .clipShape(.rect(cornerRadius: 6, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.entry.title)
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text(item.entry.artist)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.65))
-                            .lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .contentShape(.rect)
+    // Native row reordering also starts a drag on the title, competing with the transition hold.
+    private func queueListRow(_ item: QueueRow) -> some View {
+        HStack(spacing: 0) {
+            QueueSongButton(item: item) { destination in
+                moveRow(from: item.index, to: destination)
             }
-            .buttonStyle(.plain)
+            .onDrag {
+                reorder = QueueRowDrag(index: item.index, revision: controller.roomQueueRevision)
+                let provider = NSItemProvider()
+                provider.registerDataRepresentation(forTypeIdentifier: QueueReorderDelegate.type.identifier,
+                                                    visibility: .ownProcess) { completion in
+                    completion(Data([1]), nil)
+                    return nil
+                }
+                return provider
+            }
             Button {
                 controller.removeFromQueue(at: item.index)
             } label: {
@@ -326,10 +312,21 @@ struct UpNextPane: View {
         }
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
-        .listRowInsets(EdgeInsets(top: 6, leading: 24, bottom: 6, trailing: 20))
-        .onDrop(of: [.text], delegate: QueueReorderDelegate(section: section, rows: rows, destIndex: index) { from, dest in
-            move(IndexSet(integer: from), dest, rows: rows)
-        })
+        .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 20))
+        .onDrop(of: [QueueReorderDelegate.type], delegate: QueueReorderDelegate(entered: {
+            guard let drag = reorder, drag.revision == controller.roomQueueRevision,
+                  moveRow(from: drag.index, to: item.index) else { return }
+            // Each live move changes both the source slot and the queue revision.
+            reorder = QueueRowDrag(index: item.index, revision: controller.roomQueueRevision)
+        }, ended: { reorder = nil }))
+    }
+
+    @discardableResult
+    private func moveRow(from: Int, to: Int) -> Bool {
+        guard QueueRowDrag.canMove(from: from, to: to, playing: controller.playingIndex,
+                                      autoplay: autoplayStart, count: controller.queue.count) else { return false }
+        controller.moveQueueItem(from: from, to: to)
+        return true
     }
 
     private var autoplayStart: Int { controller.autoplaySectionStart }
@@ -396,54 +393,265 @@ struct UpNextPane: View {
         (manualUpcoming.map(\.id) + autoplayUpcoming.map(\.id)).joined(separator: "|")
     }
 
-    private func move(_ source: IndexSet, _ dest: Int, rows: [QueueRow]) {
-        guard let fromLocal = source.first, rows.indices.contains(fromLocal) else { return }
-        let fromQueue = rows[fromLocal].index
-        let clampedDest = min(max(dest, 0), rows.count)
-        let toQueue: Int
-        if clampedDest >= rows.count {
-            toQueue = (rows.last?.index ?? fromQueue) + 1
-        } else {
-            toQueue = rows[clampedDest].index
-        }
-        controller.moveQueue(from: IndexSet(integer: fromQueue), to: toQueue)
-    }
-
     private func remove(_ offsets: IndexSet, rows: [QueueRow]) {
         let indices = IndexSet(offsets.compactMap { rows.indices.contains($0) ? rows[$0].index : nil })
         controller.removeFromQueue(at: indices)
     }
 }
 
-/// Reorders within one queue section from the row's drag handle, like
-/// upstream: a drag never leaves its section, and neighbours trade slots
-/// live as the held row crosses them. The payload carries its section tag so
-/// a drop onto the other section's rows is ignored, not misfiled.
+/// The row registers a process-local marker. Never accept arbitrary text drops.
 private struct QueueReorderDelegate: DropDelegate {
-    let section: Int
-    let rows: [QueueRow]
-    let destIndex: Int
-    let onMove: (Int, Int) -> Void
+    static let type = UTType(exportedAs: "app.bitchord.queue-row", conformingTo: .data)
+    let entered: () -> Void
+    let ended: () -> Void
 
-    func validateDrop(info: DropInfo) -> Bool { true }
-
-    func dropEntered(info: DropInfo) {
-        guard let provider = info.itemProviders(for: [.text]).first else { return }
-        provider.loadObject(ofClass: NSString.self) { object, _ in
-            guard let text = object as? String else { return }
-            let parts = text.split(separator: ":").map(String.init).compactMap(Int.init)
-            guard parts.count == 2, parts[0] == section else { return }
-            let from = parts[1]
-            guard rows.indices.contains(from), rows.indices.contains(destIndex), from != destIndex else { return }
-            Task { @MainActor in onMove(from, destIndex) }
-        }
+    func dropEntered(info: DropInfo) { entered() }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool {
+        ended()
+        return true
     }
-
-    func performDrop(info: DropInfo) -> Bool { true }
 }
 
 private struct QueueRow: Identifiable {
     let index: Int
     let entry: QueueEntry
     var id: String { "\(index)-\(entry.id)" }
+}
+
+private struct QueueSongButton: View {
+    @Environment(PlaybackController.self) private var controller
+    let item: QueueRow
+    let move: (Int) -> Void
+    @State private var target: Target?
+
+    private struct Target: Identifiable {
+        let id: UUID
+        let index: Int
+        let from: String
+        let to: String
+        let mode: QueueBoundary.Mode
+    }
+
+    private var song: some View {
+        HStack(spacing: 0) {
+            Image(systemName: "line.3.horizontal")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.white.opacity(0.4))
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+                .accessibilityLabel("Reorder")
+                .accessibilityValue(Text(verbatim: item.entry.title))
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: move(item.index + 1)
+                    case .decrement: move(item.index - 1)
+                    @unknown default: break
+                    }
+                }
+            Button {
+                controller.playQueueItem(at: item.index)
+            } label: {
+                HStack(spacing: 12) {
+                    ArtworkView(entry: item.entry, side: 44)
+                        .clipShape(.rect(cornerRadius: 6, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.entry.title)
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                        Text(item.entry.artist)
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.65))
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .contentShape(.rect)
+    }
+
+    var body: some View {
+        if item.index > controller.playingIndex && !controller.bitPerfectOutput {
+            // Keep the system menu and drag interaction on the same surface.
+            // A separate long-press recognizer would present a popover during lift.
+            let selection = currentTarget
+            song
+                .contextMenu {
+                    if let selection {
+                        Section {
+                            transitionOption(.automatic, "Use playback settings", selection)
+                            transitionOption(.finish, "Let song finish", selection)
+                            durations("Crossfade", QueueBoundary.Mode.crossfades, selection)
+                            durations("Silent gap", QueueBoundary.Mode.silentGaps, selection)
+                        } header: {
+                            Text(verbatim: "\(selection.from) → \(selection.to)")
+                        }
+                    }
+                }
+                .accessibilityAction(named: Text("Song transition")) { target = currentTarget }
+                .popover(item: $target) { selection in
+                    QueueTransitionMenu(from: selection.from, to: selection.to, mode: selection.mode) { mode in
+                        target = nil
+                        controller.chooseTransition(mode, before: selection.index, revision: selection.id)
+                    }
+                    #if os(iOS)
+                    .presentationCompactAdaptation(.popover)
+                    #endif
+                }
+                .onChange(of: controller.roomQueueRevision) { _, revision in
+                    if let target, target.id != revision { self.target = nil }
+                }
+        } else {
+            song
+        }
+    }
+
+    private func transitionOption(_ mode: QueueBoundary.Mode, _ label: LocalizedStringKey, _ selection: Target) -> some View {
+        Button {
+            controller.chooseTransition(mode, before: selection.index, revision: selection.id)
+        } label: {
+            if selection.mode == mode { Label(label, systemImage: "checkmark") }
+            else { Text(label) }
+        }
+    }
+
+    private func durations(_ label: LocalizedStringKey, _ modes: [QueueBoundary.Mode], _ selection: Target) -> some View {
+        Menu {
+            ForEach(modes, id: \.self) { mode in
+                Button {
+                    controller.chooseTransition(mode, before: selection.index, revision: selection.id)
+                } label: {
+                    duration(mode)
+                    if mode == selection.mode { Image(systemName: "checkmark") }
+                }
+            }
+        } label: {
+            Text(label)
+            if modes.contains(selection.mode) { Image(systemName: "checkmark") }
+        }
+    }
+
+    private func duration(_ mode: QueueBoundary.Mode) -> Text {
+        Text(Duration.seconds(Int(mode.fade ?? mode.gap ?? 0)),
+             format: .units(allowed: [.seconds], width: .abbreviated))
+    }
+
+    private var currentTarget: Target? {
+        let index = item.index
+        guard index > controller.playingIndex, index > 0, controller.queue.indices.contains(index),
+              controller.queue[index].id == item.entry.id else { return nil }
+        return Target(id: controller.roomQueueRevision, index: index,
+                        from: controller.queue[index - 1].title, to: item.entry.title,
+                        mode: controller.queue.transition(before: index))
+    }
+}
+
+private struct QueueTransitionMenu: View {
+    typealias Mode = QueueBoundary.Mode
+    let from: String
+    let to: String
+    let mode: Mode
+    let choose: (Mode) -> Void
+    @State private var expanded: GroupKind?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private enum GroupKind {
+        case fade, gap
+    }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            choices
+            ScrollView { choices }
+        }
+        .frame(width: 288)
+        .padding(12)
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Song transition").font(.headline).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 6) {
+                    Text(from)
+                    Image(systemName: "arrow.forward")
+                    Text(to)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+            .padding(8)
+            Divider()
+            option(.automatic, "Use playback settings", "slider.horizontal.3")
+            option(.finish, "Let song finish", "play.end")
+            Divider()
+            times(.fade, "Crossfade", "waveform")
+            times(.gap, "Silent gap", "pause")
+        }
+        .font(.subheadline)
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func option(_ value: Mode, _ title: LocalizedStringKey, _ symbol: String) -> some View {
+        Button { choose(value) } label: {
+            HStack {
+                Image(systemName: symbol).frame(width: 24)
+                Text(title)
+                Spacer(minLength: 4)
+                if mode == value { Image(systemName: "checkmark").foregroundStyle(.tint) }
+            }
+            .padding(.horizontal, 6)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .accessibilityAddTraits(mode == value ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func times(_ group: GroupKind, _ title: LocalizedStringKey, _ symbol: String) -> some View {
+        let options = group == .fade ? Mode.crossfades : Mode.silentGaps
+        let isOpen = expanded == group
+        Button {
+            expanded = isOpen ? nil : group
+        } label: {
+            HStack {
+                Image(systemName: symbol).frame(width: 24)
+                Text(title)
+                Spacer(minLength: 4)
+                if options.contains(mode) { duration(mode).foregroundStyle(.tint) }
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 6)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .accessibilityAddTraits(options.contains(mode) ? .isSelected : [])
+        if isOpen {
+            let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout()) : AnyLayout(HStackLayout())
+            layout {
+                ForEach(options, id: \.self) { choice in
+                    Button { choose(choice) } label: {
+                        duration(choice)
+                            .font(.subheadline.weight(.medium))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .background(mode == choice ? Color.accentColor.opacity(0.2) : Color.secondary.opacity(0.1), in: Capsule())
+                    }
+                    .accessibilityAddTraits(mode == choice ? .isSelected : [])
+                }
+            }
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func duration(_ choice: Mode) -> Text {
+        Text(Duration.seconds(Int(choice.fade ?? choice.gap ?? 0)),
+             format: .units(allowed: [.seconds], width: .abbreviated))
+    }
 }

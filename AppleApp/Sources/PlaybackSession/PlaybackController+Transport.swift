@@ -379,6 +379,7 @@ extension PlaybackController {
                     self.loadCurrent(target, refreshAutoplay: false)
                     return
                 }
+                ListeningStore.shared.beginPlayback()
                 self.playGeneration &+= 1
                 self.resumeGeneration &+= 1
                 gate.invalidate(to: self.playGeneration)
@@ -421,6 +422,7 @@ extension PlaybackController {
     /// Going back to another song always plays it, so a restart does too.
     private func restartCurrent() {
         guard current != nil else { return }
+        ListeningStore.shared.beginPlayback()
         // A restored session would otherwise resume from its saved position.
         restoredStart = nil
         seek(to: 0)
@@ -439,11 +441,26 @@ extension PlaybackController {
     /// Reorders only list slots. Played tracks, manual additions and the separate
     /// recommendation tail keep their places when playback mode changes.
     func applyListOrder() {
+        queueEditRevision &+= 1
+        guard automixSequencingEnabled, !shuffleEnabled else {
+            finishListOrder(scores: [])
+            return
+        }
+        sequencingTask?.cancel()
+        let revision = queueEditRevision, index = playingIndex, snapshot = queue
+        Task { [weak self] in
+            let taste = await ListeningStore.shared.autoplayTaste()
+            guard let self, self.queueEditRevision == revision, self.playingIndex == index,
+                  self.queue == snapshot, self.automixSequencingEnabled, !self.shuffleEnabled else { return }
+            self.finishListOrder(scores: self.tasteScores(snapshot, taste: taste))
+        }
+    }
+
+    private func finishListOrder(scores: [Double]) {
         queue = PlaybackQueuePolicy.orderList(
             queue, after: playingIndex, automix: automixSequencingEnabled,
-            shuffle: shuffleEnabled, scores: shuffleEnabled ? [] : tasteScores(queue)
+            shuffle: shuffleEnabled, scores: scores
         )
-        queueEditRevision &+= 1
         persistSession()
         syncEngineQueueNext()
         scheduleSequencing()

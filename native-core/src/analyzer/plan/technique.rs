@@ -248,6 +248,7 @@ pub(super) fn clean_crossfade(
         filter_sweep: FILTER_SWEEP,
         vocal_overlap: 0.0,
         fade_seconds: fall,
+        queue_gap_seconds: None,
         outgoing_hold_seconds: 0.0,
         bridge_start_seconds: 0.0,
         bridge_seconds: 0.0,
@@ -551,6 +552,7 @@ pub(super) fn technique_plan(
         // until the technique takes it out: an echo thrown, a beat rolled or
         // a wash sent from a record already faded most of the way down was
         // 20–40 dB under the mix.
+        queue_gap_seconds: None,
         outgoing_hold_seconds: (blend_fade - effect_seconds).max(0.0),
         bridge_start_seconds: 0.0,
         bridge_seconds: 0.0,

@@ -46,7 +46,7 @@ impl MixerState {
         };
         let glide = request.plan.post_glide_seconds.max(0.0);
         if let Some(transition) = &mut self.transition {
-            if fade_s > 0.0 {
+            if fade_s > 0.0 || request.plan.queue_gap_seconds.is_some() {
                 transition.fade_frames = (fade_s * self.device_rate as f64) as u64;
             }
             transition.plan = request.plan;
@@ -103,6 +103,7 @@ impl MixerState {
         let start = current.emitted_position_seconds();
         let info = incoming.info.clone();
         transition.fade_frames = fade_frames;
+        transition.plan.queue_gap_seconds = None;
         transition.plan.style = TransitionStyle::EchoOut;
         transition.plan.fade_seconds = fade_seconds;
         transition.plan.transition_end_seconds = start + fade_seconds;
@@ -211,7 +212,9 @@ impl MixerState {
         let Some(request) = self.pending_next.as_ref() else { return };
         let plan = &request.plan;
         let window_s = self.effective_fade_seconds(current.known_duration.unwrap_or(0.0));
-        let fade_s = if plan.fade_seconds > 0.0 {
+        let fade_s = if plan.queue_gap_seconds.is_some() {
+            0.0
+        } else if plan.fade_seconds > 0.0 {
             self.plan_seconds(plan, current.known_duration.unwrap_or(0.0))
         } else {
             window_s
@@ -359,6 +362,14 @@ impl MixerState {
         let Some(_incoming) = &self.incoming else {
             return;
         };
+        if !t.swap {
+            if let Some(gap) = t.plan.queue_gap_seconds {
+                // A duration estimate must never cut off the last decoded samples.
+                if !current.finished || current.pending_dev_cursor < current.pending_dev.len() || gap > 0.0 {
+                    return;
+                }
+            }
+        }
         // Container duration can outlast the last decoded sample. The clock
         // cannot advance at EOF. Keep the normal handoff events and gains,
         // but never discard a ready successor while waiting for that clock.

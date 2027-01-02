@@ -95,15 +95,14 @@ extension SettingsView {
                     controller.refreshPlaybackRegions()
                 }
         }
-        rows.row("Skip Non-Music Segments", "non-music", "segments", "skit", "intro", "podcast") {
+        rows.row("Skip Non-Music Segments", "SponsorBlock", "automix", "non-music", "segments", "skit", "intro", "podcast") {
             Toggle("Skip Non-Music Segments", isOn: $skipNonMusic)
                 .onChange(of: skipNonMusic) { _, value in
                     PlatformSettings.shared.putBoolean(key: "skip_non_music", value: value)
+                    if !value { Task { await SponsorBlockStore.shared.cancelIfDisabled() } }
                     controller.refreshPlaybackRegions()
                 }
-        }
-        rows.row("Non-music Segments", "automix", "boundaries", "segments") {
-            Text("Non-music segments and audible boundaries are always used by Automix.")
+            Text("When enabled, SponsorBlock receives YouTube video IDs for current and queued songs and can see your IP address. AutoMix detects silence locally even when this is off.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         rows.row("Diagnostics", "debug", "log", "report", "diagnostics") {

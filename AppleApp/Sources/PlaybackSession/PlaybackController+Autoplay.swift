@@ -60,6 +60,8 @@ extension PlaybackController {
                     PlaybackDebugLog.shared.record("autoplay: recommendations fetch returned nothing", about: videoId)
                     return
                 }
+                let taste = await ListeningStore.shared.autoplayTaste()
+                guard self.autoplayRefresh.isLatest(request) else { return }
                 guard let currentContext = self.recommendationContext,
                       self.autoplayRefresh.accepts(request, current: currentContext) else {
                     self.retryAutoplay(request)
@@ -98,7 +100,7 @@ extension PlaybackController {
                     )
                 }
                 // Ordered by taste once, as a batch, before anyone has seen it.
-                let scores = extras.count > 1 ? self.tasteScores(extras) : []
+                let scores = extras.count > 1 ? self.tasteScores(extras, taste: taste) : []
                 let ordered = PlaybackQueuePolicy.ranked(Array(extras.indices), scores: scores).prefix(room).map { extras[$0] }
                 PlaybackDebugLog.shared.record("autoplay: \(songs.count) candidates, \(ordered.count) appended (room=\(room))", about: videoId)
                 guard !ordered.isEmpty else { self.retryAutoplay(request); return }
@@ -119,14 +121,13 @@ extension PlaybackController {
         autoplayFetch = AutoPlayBridge.shared.related(videoId: videoId, callback: AutoPlayAdapter(response))
     }
 
-    func tasteScores(_ entries: [QueueEntry], transitionFits: [Int: Double] = [:]) -> [Double] {
-        let taste = ListeningStore.shared.summary(includeGenres: true)
-        let lastPlayed = ListeningStore.shared.lastPlayedByTrack()
+    func tasteScores(_ entries: [QueueEntry], taste: ListeningStore.Taste, transitionFits: [Int: Double] = [:]) -> [Double] {
+        let lastPlayed = taste.lastPlayed
         let now = Date().timeIntervalSince1970 * 1000
         return entries.enumerated().map { index, entry in
             let primaryArtist = ListeningStore.primaryArtist(entry.artist) ?? entry.artist
             let artistRank = taste.artists.firstIndex {
-                $0.name.caseInsensitiveCompare(primaryArtist) == .orderedSame
+                $0.caseInsensitiveCompare(primaryArtist) == .orderedSame
             }
             let artistAffinity = artistRank.map { max(0, 1.0 - Double($0) / 10.0) } ?? 0
             let artistGenres = ListeningStore.shared.knownGenres[primaryArtist] ?? []
@@ -161,8 +162,9 @@ extension PlaybackController {
         guard listPositions.count > 1 || autoplayPositions.count > 1 else { return }
         // Taste/freshness is the fallback and stable tie-break. Sequencing never
         // resolves a stream: it analyzes only local or completed cached files.
-        let fallback = tasteScores(snapshot)
         sequencingTask = Task(priority: .utility) { [weak self] in
+            let taste = await ListeningStore.shared.autoplayTaste()
+            guard !Task.isCancelled, let fallback = self?.tasteScores(snapshot, taste: taste) else { return }
             var transitionFits: [Int: Double] = [:]
             var analyzedChain: [Int] = []
             var analyzedTracks = 0
@@ -267,7 +269,7 @@ extension PlaybackController {
                   self.playGeneration == playbackGeneration, self.current?.id == current.id,
                   PageSession.generation() == sessionGeneration else { return }
             self.settledAutoplayIds.formUnion(autoplayPositions.map { snapshot[$0].id })
-            let scores = transitionFits.isEmpty ? fallback : self.tasteScores(snapshot, transitionFits: transitionFits)
+            let scores = transitionFits.isEmpty ? fallback : self.tasteScores(snapshot, taste: taste, transitionFits: transitionFits)
             var ordered = snapshot
             let analyzedPositions = analyzedChain.sorted()
             ordered = PlaybackQueuePolicy.replacing(
@@ -277,7 +279,13 @@ extension PlaybackController {
                 ordered, at: autoplayPositions,
                 with: PlaybackQueuePolicy.ranked(autoplayPositions, scores: scores).map { snapshot[$0] }
             )
-            guard ordered != self.queue else { return }
+            // Never split a manually linked pair when late scoring finishes.
+            guard ordered != self.queue,
+                  snapshot.indices.dropFirst(index + 1).allSatisfy({ i in
+                      snapshot.transition(before: i) == .automatic ||
+                          (ordered[i].incomingBoundary == snapshot[i].incomingBoundary &&
+                           ordered.transition(before: i) == snapshot.transition(before: i))
+                  }) else { return }
             self.queue = ordered
             self.persistSession()
             self.syncEngineQueueNext()

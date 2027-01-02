@@ -50,6 +50,8 @@ extension PlaybackController {
         let useShuffle = shuffleRequested ?? shuffleEnabled
         let canonicalEntries = entries.enumerated().map { offset, value in
             var value = value
+            value.incomingBoundary = nil
+            value.outgoingBoundary = nil
             value.contextOrder = offset
             value.fromAutoplay = false
             return value
@@ -61,9 +63,13 @@ extension PlaybackController {
             index = 0
         }
         let rank = automixEnabled && !useShuffle && PlatformSettings.shared.getBoolean(key: "automix_smart_sequence", default: true)
+        // Never wait for Replay on a tap. On a cold start, applyListOrder
+        // checks that the selected row and queue still match after the read.
+        let needsTaste = rank && entries.count - index > 2
+        let cached = needsTaste ? ListeningStore.shared.latestTaste : nil
         let ordered = PlaybackQueuePolicy.orderList(
             entries, after: index, automix: rank, shuffle: useShuffle,
-            scores: rank && entries.count - index > 2 ? tasteScores(entries) : []
+            scores: cached.map { tasteScores(entries, taste: $0) } ?? []
         )
         contextContinuationTask?.cancel()
         contextContinuationTask = nil
@@ -103,6 +109,9 @@ extension PlaybackController {
         playingIndex = materializedIndex
         contextWindowInstalling = false
         playbackContextRevision &+= 1
+        defer {
+            if needsTaste && cached == nil { applyListOrder() }
+        }
         startEngineIfNeeded()
         if engineLoadedId == selected.id, current?.source == selected.source, state == .playing {
             current = queue[materializedIndex]
@@ -483,6 +492,8 @@ extension PlaybackController {
         let wasEmpty = queue.isEmpty
         let prepared = entries.map { entry -> QueueEntry in
             var entry = entry
+            entry.incomingBoundary = nil
+            entry.outgoingBoundary = nil
             entry.contextOrder = nil
             entry.fromAutoplay = false
             return entry
@@ -511,6 +522,29 @@ extension PlaybackController {
     }
 
     /// SwiftUI `onMove` entry: destination is the pre-remove insertion index.
+    var queuedTransition: QueueBoundary.Mode {
+        let mode = queue.transition(before: playingIndex + 1)
+        guard mode != .automatic, repeatMode != .one,
+              nextPlayableIndex(after: playingIndex) == playingIndex + 1 else {
+            return .automatic
+        }
+        return mode
+    }
+
+    func chooseTransition(_ mode: QueueBoundary.Mode, before index: Int, revision: UUID) {
+        guard revision == roomQueueRevision, index > playingIndex, queue.indices.contains(index),
+              queue.transition(before: index) != mode else { return }
+        queue.setTransition(mode, before: index)
+        queueEditRevision &+= 1
+        persistSession()
+        if debugLog.developerEnabled {
+            debugLog.record("Queue transition selected mode=\(mode.rawValue)")
+        }
+        if index == playingIndex + 1 && repeatMode != .one {
+            syncEngineQueueNext(force: true)
+        }
+    }
+
     func moveQueue(from source: IndexSet, to destination: Int) {
         guard let from = source.first else { return }
         let media3 = destination > from ? destination - 1 : destination
@@ -577,6 +611,8 @@ extension PlaybackController {
         noteLocalIntent()
         let wasEmpty = queue.isEmpty
         var entry = entry
+        entry.incomingBoundary = nil
+        entry.outgoingBoundary = nil
         entry.contextOrder = nil
         entry.fromAutoplay = false
         removeAutoplayDuplicate(of: entry)

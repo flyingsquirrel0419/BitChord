@@ -1,0 +1,5 @@
+[Unit]
+Description=Renew BitChord TLS certificate
+[Service]
+Type=oneshot
+ExecStart=/opt/bitchord-acme/bin/certbot renew --quiet --config-dir /etc/bitchord-acme --work-dir /var/lib/bitchord-acme --logs-dir /var/log/bitchord-acme --deploy-hook "/usr/bin/systemctl restart bitchord-usage"

@@ -190,6 +190,7 @@ pub(super) fn plan_wsola_transition(
         filter_sweep: 0.0,
         vocal_overlap,
         fade_seconds,
+        queue_gap_seconds: None,
         outgoing_hold_seconds: 0.0,
         bridge_start_seconds: 0.0,
         bridge_seconds: 0.0,

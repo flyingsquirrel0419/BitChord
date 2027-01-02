@@ -21,3 +21,5 @@
 | Review the project’s software and asset notices | [Third-party notices](../THIRD_PARTY_NOTICES.md) |
 | Report a vulnerability privately | [Security policy](../SECURITY.md) |
 | Report a community concern | [Code of Conduct](../CODE_OF_CONDUCT.md) |
+
+- [Optional usage statistics and privacy](USAGE.md)

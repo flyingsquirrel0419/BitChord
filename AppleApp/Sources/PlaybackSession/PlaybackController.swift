@@ -95,6 +95,7 @@ struct NextPreparationSignature: Equatable {
     let performanceMode: String
     let shuffle: Bool
     let crossfadeSeconds: Int
+    let boundary: QueueBoundary.Mode
 }
 
 enum PlaybackLatencySignposts {
@@ -138,8 +139,12 @@ final class PlaybackController {
     var state: PlaybackState = .stopped {
         didSet {
 #if os(iOS)
+            if (oldValue == .playing) != (state == .playing) {
+                UsageSharing.shared.playback(state == .playing)
+            }
             if oldValue == .playing && state != .playing { nowPlaying.haptics.suspend() }
 #endif
+            if oldValue == .playing && state != .playing { ListeningStore.shared.suspendSampling() }
             if oldValue != state { LoadingMonitor.shared.playbackChanged() }
             if state == .playing && oldValue != state { debugLog.health(.recovered) }
         }

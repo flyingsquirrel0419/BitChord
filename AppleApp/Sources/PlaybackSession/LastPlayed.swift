@@ -132,8 +132,12 @@ enum LastPlayed {
         var contextOrder: Int?
         var isVideo: Bool?
         var isExplicit: Bool?
+        var incomingBoundary: UUID?
+        var outgoingBoundary: QueueBoundary?
 
         init(_ entry: QueueEntry) {
+            incomingBoundary = entry.incomingBoundary
+            outgoingBoundary = entry.outgoingBoundary
             id = entry.id
             title = entry.title
             artist = entry.artist
@@ -153,6 +157,7 @@ enum LastPlayed {
 
         var entry: QueueEntry {
             QueueEntry(
+                incomingBoundary: incomingBoundary, outgoingBoundary: outgoingBoundary,
                 id: id, title: title, artist: isLocal ? artist : QueueEntry.youtubeArtist(artist), source: source,
                 thumbnailUrl: thumbnailUrl, durationText: durationText,
                 albumName: albumName, artworkData: nil, isLocal: isLocal,

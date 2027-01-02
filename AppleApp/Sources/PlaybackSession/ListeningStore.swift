@@ -90,9 +90,8 @@ final class ListeningStore {
     ///
     /// Updating the in-memory model is cheap and stays where it is. Encoding and
     /// writing it is not, so that half moves to a serial background queue, and
-    /// bursts are coalesced: only the newest snapshot is written, and a write
-    /// that lands while another is queued replaces it rather than joining a
-    /// queue. State below is main-thread only; the writer hops back to clear it.
+    /// bursts are coalesced before taking a snapshot. State below is
+    /// main-thread only. The writer hops back to schedule any pending work.
     private let persistQueue = DispatchQueue(
         label: "app.bitchord.BitChord.listening-persist",
         qos: .utility
@@ -101,13 +100,14 @@ final class ListeningStore {
     /// model is in memory regardless, so the exposure is at most this much
     /// listening time if the app is killed outright.
     private let persistInterval: TimeInterval = 2
-    private var pendingPersist: (month: StoredBucket, bucket: Bucket)?
+    private var persistDirty = false
     private var persistRunning = false
     // Only the serial writer accesses the flag. A restore invalidates queued snapshots.
     private final class Generation { var obsolete = false }
     private var generation = Generation()
     #if DEBUG
     var beforeRestoreWrite: ((URL) throws -> Void)?
+    private(set) var persistSnapshotCount = 0
     var capturePersist: ((DispatchWorkItem) -> Void)?
     #endif
     private var lastPersistAt = Date.distantPast
@@ -259,6 +259,11 @@ final class ListeningStore {
         migrateV1IfNeeded()
     }
 
+    // Preserve the current play threshold across pauses and buffering.
+    func suspendSampling() {
+        lastSampleAt = nil
+    }
+
     func onSample(
         id: String, title: String, artist: String, album: String?,
         albumId: String?, artistId: String?, art: String?, duration: Double,
@@ -289,6 +294,11 @@ final class ListeningStore {
         persist()
     }
 
+    // A new queue entry or repeat can have the same media ID.
+    func beginPlayback() {
+        currentId = nil
+    }
+
     func onStopped() {
         currentId = nil
         lastSampleAt = nil
@@ -299,20 +309,28 @@ final class ListeningStore {
         #if DEBUG
         if Self.persistenceDisabled { return }
         #endif
-        pendingPersist = (open.snapshot(), bucket)
+        persistDirty = true
         schedulePersist()
     }
 
-    /// Starts a writer unless one is already running or the interval has not
-    /// elapsed. The snapshot taken in `persist` is always the newest, so a
-    /// burst of samples collapses into one write of the final state — and the
-    /// write that lands while another is queued replaces it instead of queueing
-    /// behind it.
+    // Coalesce before copying the dictionaries. Samples arriving during a
+    // write or its cooldown only mark the live state dirty.
     private func schedulePersist() {
-        guard !persistRunning, let snapshot = pendingPersist else { return }
-        pendingPersist = nil
+        guard !persistRunning, persistDirty else { return }
         persistRunning = true
-        let wait = max(0, persistInterval - Date().timeIntervalSince(lastPersistAt))
+        let wait = persistInterval - Date().timeIntervalSince(lastPersistAt)
+        if wait > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                self?.persistRunning = false
+                self?.schedulePersist()
+            }
+            return
+        }
+        persistDirty = false
+        #if DEBUG
+        persistSnapshotCount += 1
+        #endif
+        let snapshot = (month: open.snapshot(), bucket: bucket)
         let captured = generation
         let write = DispatchWorkItem { [weak self] in
             guard let self else { return }
@@ -332,7 +350,7 @@ final class ListeningStore {
         #if DEBUG
         if let capturePersist { capturePersist(write); return }
         #endif
-        persistQueue.asyncAfter(deadline: .now() + wait, execute: write)
+        persistQueue.async(execute: write)
     }
 
     func rankedGenres(_ artists: [(String, Double)]) -> [Ranked] {
@@ -607,19 +625,74 @@ final class ListeningStore {
     }
 
     /// Latest recorded play time for each track, in milliseconds since epoch.
-    /// Replay's display summary intentionally keeps only its ten top songs;
-    /// Autoplay needs the full recency map so repeats outside that short list
-    /// still count as recently heard.
-    func lastPlayedByTrack() -> [String: Double] {
-        persist()
-        var result: [String: Double] = [:]
-        for month in collected(period: .allTime) {
-            for track in month.tracks {
-                guard let last = track.last else { continue }
-                result[track.id] = max(result[track.id] ?? 0, last)
+    struct Taste {
+        let artists: [String]
+        let genres: [Ranked]
+        let lastPlayed: [String: Double]
+    }
+
+    private struct History: Sendable {
+        var artists: [String: (name: String, ms: Double)] = [:]
+        var last: [String: Double] = [:]
+        var legacy: [String: Double] = [:]
+
+        mutating func add(_ tracks: some Sequence<Track>, _ credits: some Sequence<NameEntry>) {
+            for row in credits {
+                let name = ListeningStore.primaryArtist(row.name) ?? row.name
+                artists[name.lowercased(), default: (name, 0)].ms += row.ms
+            }
+            for track in tracks {
+                if let time = track.last { last[track.id] = max(last[track.id] ?? 0, time) }
+                if artists.isEmpty {
+                    let lead = ListeningStore.primaryArtist(track.artist) ?? track.artist
+                    legacy[lead, default: 0] += track.ms
+                }
             }
         }
-        return result
+    }
+
+    private(set) var latestTaste: Taste?
+    private var closedHistory: Task<History, Never>?
+    private var historyRevision = 0
+    private func invalidateHistory() {
+        historyRevision &+= 1
+        closedHistory?.cancel()
+        closedHistory = nil
+        latestTaste = nil
+    }
+
+    // Coalesce cold reads. Only immutable months survive between requests.
+    @MainActor func autoplayTaste() async -> Taste {
+        while true {
+            let revision = historyRevision
+            let key = open.key
+            let closed = closedHistory ?? Task.detached(priority: .utility) {
+                var history = History()
+                for month in Self.monthFiles() where month != key {
+                    if Task.isCancelled { break }
+                    if let saved = Self.readMonth(month) { history.add(saved.tracks, saved.artists) }
+                }
+                return history
+            }
+            closedHistory = closed
+            let result = await Task.detached(priority: .utility) { [tracks = open.tracks, artists = open.artists] in
+                var history = await closed.value
+                history.add(tracks.values, artists.values)
+                if history.artists.isEmpty {
+                    for (name, ms) in history.legacy { history.artists[name.lowercased()] = (name, ms) }
+                }
+                let ranked = history.artists.values.sorted {
+                    $0.ms == $1.ms ? $0.name < $1.name : $0.ms > $1.ms
+                }
+                return (ranked, history.last)
+            }.value
+            guard revision == historyRevision else { continue }
+            let taste = Taste(artists: result.0.prefix(10).map { $0.name },
+                         genres: ArtistFacts.genresEnabled ? rankedGenres(result.0) : [],
+                         lastPlayed: result.1)
+            latestTaste = taste
+            return taste
+        }
     }
 
     func exportJSON() -> Data? {
@@ -631,6 +704,10 @@ final class ListeningStore {
     enum RestoreFailure: Error { case storage, sources }
 
     func importJSON(_ data: Data, allowLegacy: Bool = true, commitSources: () -> Bool = { true }) throws {
+        try importMonths(Self.decodeMonths(data, allowLegacy: allowLegacy), commitSources: commitSources)
+    }
+
+    private static func decodeMonths(_ data: Data, allowLegacy: Bool) throws -> [StoredBucket] {
         let decoder = JSONDecoder()
         let months: [StoredBucket]
         if let envelope = try? decoder.decode(ExportEnvelope.self, from: data), envelope.version == 2 {
@@ -642,7 +719,36 @@ final class ListeningStore {
         } else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        try importMonths(months, commitSources: commitSources)
+        return months
+    }
+
+    /// Capture value types before leaving the playback actor. Never silently omit a damaged month.
+    @MainActor func backupData() async throws -> Data {
+        let current = open
+        return try await Task.detached(priority: .userInitiated) {
+            let files = FileManager.default
+            let directory = Self.folder
+            try files.createDirectory(at: directory, withIntermediateDirectories: true)
+            let urls = try files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            var months = [current.snapshot()]
+            for url in urls where url.pathExtension == "json" {
+                let key = url.deletingPathExtension().lastPathComponent
+                guard key != current.key, key.range(of: #"^\d{4}-\d{2}$"#, options: .regularExpression) != nil else { continue }
+                let month = try JSONDecoder().decode(StoredBucket.self, from: Data(contentsOf: url))
+                guard month.month == key else { throw CocoaError(.fileReadCorruptFile) }
+                months.append(month)
+            }
+            months.sort { $0.month < $1.month }
+            return try JSONEncoder().encode(ExportEnvelope(months: months))
+        }.value
+    }
+
+    @MainActor func restoreBackup(_ data: Data, allowLegacy: Bool = false,
+                                  commitSources: () -> Bool = { true }) async throws {
+        let staged = try await Task.detached(priority: .userInitiated) {
+            try Self.stage(Self.decodeMonths(data, allowLegacy: allowLegacy))
+        }.value
+        try install(staged, commitSources: commitSources)
     }
 
     // MARK: - Record
@@ -739,9 +845,18 @@ final class ListeningStore {
     private func rolloverIfNeeded(_ at: Date) {
         let key = Self.monthKey(at)
         guard open.key != key else { return }
-        writeMonth(open.snapshot())
+        // A delayed writer may not have entered the queue yet. Drain any
+        // active write and invalidate delayed work before sealing the month.
+        let closing = open.snapshot()
+        let previous = generation
+        persistQueue.sync {
+            previous.obsolete = true
+            writeMonth(closing)
+        }
+        generation = Generation()
         open = Self.readMonth(key).map(OpenBucket.from) ?? OpenBucket(key: key)
         pruneFolder()
+        invalidateHistory()
     }
 
     /// How many days of per-day tracks a month bucket keeps. The week needs a
@@ -785,6 +900,22 @@ final class ListeningStore {
     }
 
     private func importMonths(_ months: [StoredBucket], commitSources: () -> Bool = { true }) throws {
+        #if DEBUG
+        let staged = try Self.stage(months, beforeWrite: beforeRestoreWrite)
+        #else
+        let staged = try Self.stage(months)
+        #endif
+        try install(staged, commitSources: commitSources)
+    }
+
+    private struct StagedRestore {
+        let directory: URL
+        let rebuilt: Bucket
+        let mirror: Data
+        let next: OpenBucket
+    }
+
+    private static func stage(_ months: [StoredBucket], beforeWrite: ((URL) throws -> Void)? = nil) throws -> StagedRestore {
         guard !months.isEmpty, Set(months.map(\.month)).count == months.count else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -815,6 +946,27 @@ final class ListeningStore {
         let live = Self.folder
         let staging = live.deletingLastPathComponent().appendingPathComponent(".restore-\(UUID())", isDirectory: true)
         let files = FileManager.default
+        do {
+            try files.createDirectory(at: live, withIntermediateDirectories: true)
+            try files.createDirectory(at: staging, withIntermediateDirectories: false)
+            for month in months {
+                let file = staging.appendingPathComponent("\(month.month).json")
+                try beforeWrite?(file)
+                try JSONEncoder().encode(month).write(to: file, options: .atomic)
+            }
+            return StagedRestore(directory: staging, rebuilt: rebuilt, mirror: mirror, next: next)
+        } catch {
+            try? files.removeItem(at: staging)
+            throw RestoreFailure.storage
+        }
+    }
+
+    // Only the final directory exchange, source commit and live state update touch playback.
+    private func install(_ staged: StagedRestore, commitSources: () -> Bool) throws {
+        let staging = staged.directory
+        let live = Self.folder
+        let files = FileManager.default
+        let rebuilt = staged.rebuilt, next = staged.next, mirror = staged.mirror
         var keepOriginal = false
         defer { if !keepOriginal { try? files.removeItem(at: staging) } }
         func exchange() throws {
@@ -822,16 +974,8 @@ final class ListeningStore {
                 throw RestoreFailure.storage
             }
         }
+        guard next.key == Self.monthKey() else { throw RestoreFailure.storage }
         do {
-            try files.createDirectory(at: live, withIntermediateDirectories: true)
-            try files.createDirectory(at: staging, withIntermediateDirectories: false)
-            for month in months {
-                let file = staging.appendingPathComponent("\(month.month).json")
-                #if DEBUG
-                try beforeRestoreWrite?(file)
-                #endif
-                try JSONEncoder().encode(month).write(to: file, options: .atomic)
-            }
             let previous = generation
             try persistQueue.sync {
                 try exchange()
@@ -851,9 +995,10 @@ final class ListeningStore {
         } catch {
             throw RestoreFailure.storage
         }
-        pendingPersist = nil
+        persistDirty = false
         bucket = rebuilt
         open = next
+        invalidateHistory()
         #if DEBUG
         if Self.persistenceDisabled { return }
         #endif
@@ -890,7 +1035,13 @@ final class ListeningStore {
         try? data.write(to: dest, options: .atomic)
     }
 
+    #if DEBUG
+    static var observeMonthRead: ((String) -> Void)?
+    #endif
     private static func readMonth(_ key: String) -> StoredBucket? {
+        #if DEBUG
+        observeMonthRead?(key)
+        #endif
         let url = folder.appendingPathComponent("\(key).json")
         guard let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(StoredBucket.self, from: data)

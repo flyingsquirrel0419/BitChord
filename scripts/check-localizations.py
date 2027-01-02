@@ -11,6 +11,7 @@ regions = set(re.search(r"knownRegions: \[(.+?)\]", project)[1].split(", "))
 assert catalog["sourceLanguage"] == "en" and "developmentLanguage: en" in project
 strings = catalog["strings"]
 required = {
+    "Reorder", "Song transition", "Use playback settings", "Let song finish", "Silent gap", "Crossfade",
     "Work Out Genres", "Genre sources", "Top genres", "No API key needed", "Requires a Last.fm API key",
     "Replay reads local tags first. For missing genres, it sends artist names to the services you enable, in order.",
     "Songs added to the queue.",
@@ -33,6 +34,10 @@ required.update(['Nothing queued', 'Shared storage unavailable', 'Ready to play'
 assert project.count("- path: Resources/Localization") == 2
 for channel in ["General", "Developer"]:
     required.update([f"Export {channel} Report", f"Share {channel} Report", f"Clear {channel} Logs"])
+
+required.update(['Share usage statistics', 'Help improve BitChord with one daily report. No songs, accounts or logs.', 'App version, build number and channel, iOS, device type, first participation and weekly returns.', 'AutoMix, Live Lyrics, add-ons, quality settings and yesterday’s playback time range.', 'Random IDs expire after 2, 8 and 32 days. We keep totals, not IP addresses. Turn sharing off in Settings.', 'Don’t share'])
+
+required.update(['Usage statistics', 'ID rotation never counts as a new participant. Reinstalling or opting in again can.'])
 
 def arguments(text):
     tokens = re.findall(r"%(?:(\d+)\$)?(lld|d|@|%)", text)
